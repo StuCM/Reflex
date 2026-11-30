@@ -8,6 +8,7 @@ import { clone, fill, pick, put, span, svg } from './dom';
 /** .menu-row, in CSS pixels. */
 /** .menu-row and .menu-list in css/base.css, per 7b. */
 const ROW_H = 94;
+const PICKER_ROW_H = 104;
 const ROWS_SHOWN = 4;
 
 /** phosphor check — the chosen row's mark, per 7b. */
@@ -37,6 +38,10 @@ export interface MenuRow {
   on?: boolean;
   off?: boolean;
   value?: unknown;
+  /** The pill at the row's end, in the server picker. */
+  tag?: string;
+  /** Draws the tag in the accent colour. */
+  accent?: boolean;
   /** Inline SVG for this row alone, where the tab's one icon will not do. */
   icon?: string;
 }
@@ -50,7 +55,7 @@ export interface MenuHead {
 
 export interface MenuTab {
   label: string;
-  note?: string;
+  note?: string | Node;
   /** Inline SVG, drawn beside every row. The caller supplies it: this file
       draws a menu and has no opinion about what the menu is of. */
   icon?: string;
@@ -104,11 +109,13 @@ function paint(): void {
       line.className =
         `menu-row${at === selected ? ' sel' : ''}` +
         (row.on ? ' on' : '') +
-        (row.off ? ' off' : '');
+        (row.off ? ' off' : '') +
+        (row.accent ? ' accent' : '');
       const icon = row.icon ?? tabs[tab]?.icon;
       if (icon) put(pick(line, 'menu-icon'), svg(icon));
       pick(line, 'menu-label').textContent = row.label;
       pick(line, 'menu-row-note').textContent = row.note ?? '';
+      pick(line, 'menu-tag').textContent = row.tag ?? '';
       if (row.on) put(pick(line, 'menu-check'), svg(CHECK));
       return line;
     }),
@@ -116,8 +123,11 @@ function paint(): void {
 
   /* Keep the selection in view without a scrollbar the remote cannot use. */
   const top = clamp(selected - 1, 0, Math.max(0, built.length - ROWS_SHOWN));
-  innerElement.style.setProperty('--wind', `${-top * ROW_H}px`);
-  noteElement.textContent = tabs[tab]?.note ?? '';
+  const pitch = host?.classList.contains('picker') ? PICKER_ROW_H : ROW_H;
+  innerElement.style.setProperty('--wind', `${-top * pitch}px`);
+  const note = tabs[tab]?.note;
+  if (note && typeof note !== 'string') fill(noteElement, note);
+  else noteElement.textContent = note ?? '';
 }
 
 function scrim(): HTMLElement | null {

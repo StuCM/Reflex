@@ -32,7 +32,7 @@ import type { LegendEntry } from '../view/legend';
 import * as menu from '../view/menu';
 import * as personView from '../view/person';
 import { div, span, fill, put, must, svg } from '../view/dom';
-import type { MenuTab } from '../view/menu';
+import type { MenuHead, MenuTab } from '../view/menu';
 
 const viewElement = must('detail');
 const eyebrowElement = must('dt-eyebrow');
@@ -417,17 +417,45 @@ function part() {
   return verdict && verdict.part;
 }
 
+function sizeLabel(media: PlexMedia | null | undefined): string {
+  const bytes = media?.Part?.[0]?.size ?? 0;
+  if (!bytes) return '';
+  return bytes >= 1e9 ? `${Math.round(bytes / 1e9)} GB` : `${Math.round(bytes / 1e6)} MB`;
+}
+
+/** The board's radio: empty ring, or a check on the chosen row. */
+const RADIO_CHECK =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="#1A1030" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
 function sourceRows() {
   return sources.map((source, at) => {
     let name = (source.server && source.server.name) || 'server';
     if (servers.count() > 1 && servers.isPreferred(source.server)) name += ' · preferred';
+    const said = guard.label(source.verdict);
     return {
-      label: versionLabel(source.media) + ' · ' + name,
-      note: guard.label(source.verdict),
+      label: name,
+      note: [versionLabel(source.media), sizeLabel(source.media)].filter(Boolean).join(' · '),
+      tag: said.charAt(0).toUpperCase() + said.slice(1),
+      accent: said === 'direct play',
+      icon: at === sel ? RADIO_CHECK : '',
       on: at === sel,
       value: at,
     };
   });
+}
+
+/* The picker's footer: the board's two keycaps. */
+function pickerKeys(): HTMLElement {
+  const keys = div('pick-keys');
+  [
+    ['OK', 'Select'],
+    ['Back', 'Close'],
+  ].forEach(([cap, what]) => {
+    const entry = div('pick-key');
+    put(entry, span('pick-cap', cap), what);
+    put(keys, entry);
+  });
+  return keys;
 }
 
 /* Would choosing this track mean giving up direct play? Only when the panel
@@ -578,7 +606,8 @@ function legendEntries(): LegendEntry[] {
 
 /* The chooser sits under the button that opened it, clamped so a button near
    the end of the row does not push it off the screen. */
-function openChooser<T>(tab: MenuTab, onChoose: (value: T) => void) {
+function openChooser<T>(tab: MenuTab, onChoose: (value: T) => void, head?: MenuHead) {
+  menuElement.classList.toggle('picker', !!head);
   const button = actionsElement.children[index] as HTMLElement | undefined;
   menuElement.style.setProperty(
     '--menu-left',
@@ -587,22 +616,24 @@ function openChooser<T>(tab: MenuTab, onChoose: (value: T) => void) {
   menu.open({
     host: menuElement,
     tabs: [tab],
+    head,
     onChoose: (value) => onChoose(value as T),
     onClose: render,
   });
 }
 
 function openSource() {
+  const names = new Set(sources.map((source) => source.server && source.server.name));
+  const where = names.size > 1 ? `on ${names.size} of your servers` : 'on one server';
   openChooser<number>(
-    {
-      label: 'Play from',
-      icon: glyphs.serverLine,
-      rows: sourceRows,
-      note: 'Every copy on every server, each already checked.',
-    },
+    { label: 'Play from', rows: sourceRows, note: pickerKeys() },
     (at) => {
       if (at === sel) return;
       choose({ sel: at, audio: null, forceStream: false });
+    },
+    {
+      kicker: `${(item && item.title) || 'This film'} is ${where}`,
+      title: 'Play from which server?',
     },
   );
 }

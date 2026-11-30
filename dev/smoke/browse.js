@@ -1028,7 +1028,7 @@ module.exports = function (h) {
               '(function(){var r=document.querySelectorAll(' +
                 '"#dt-menu:not(.hidden) .menu-row");' +
                 'if (!r.length) return false;' +
-                'for (var i=0;i<r.length;i++) if (/checking/.test(r[i].textContent)) return false;' +
+                'for (var i=0;i<r.length;i++) if (/checking/i.test(r[i].textContent)) return false;' +
                 'return true;})()',
               'every copy of ' + entry.title + ' checked',
               20000,

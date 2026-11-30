@@ -316,3 +316,6 @@
 #detail.fr.down #dt-extras-label, #detail.fr.down #dt-extras {
   opacity: 1; -webkit-transform: translateY(-420px); transform: translateY(-420px);
 }
+
+.menu-tag { display: none; }
+.menu-tag:empty { display: none; }
