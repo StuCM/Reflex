@@ -27,12 +27,18 @@ const background = must('bg');
 let shown = 0;
 let lastUrl = '';
 
+let waiting = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let wanted: PlexItem | null = null;
 
+/* The picture comes back only on rest: facts landing mid-move also reach paintArt. */
+function settle(): void {
+  if (!waiting) background.classList.remove('moving');
+}
+
 function clearArt(): void {
   lastUrl = '';
-  background.classList.remove('moving');
+  settle();
   layers.forEach((layer) => layer.classList.remove('on'));
   background.classList.remove('hero-on');
 }
@@ -47,7 +53,7 @@ function paintArt(): void {
     return;
   }
   if (url === lastUrl) {
-    background.classList.remove('moving');
+    settle();
     return;
   }
   lastUrl = url;
@@ -62,7 +68,7 @@ function paintArt(): void {
     next.classList.add('on');
     shown = shown ? 0 : 1;
     background.classList.add('hero-on');
-    background.classList.remove('moving');
+    settle();
   };
   const swap = () => {
     if (lastUrl !== url) return;
@@ -147,7 +153,6 @@ art.onReady((id) => {
 });
 
 const masthead = must('masthead');
-let waiting = false;
 let shownText = '';
 
 /* A new title's text waits hidden while the focus moves, and fades in once on rest:
