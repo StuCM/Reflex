@@ -93,6 +93,11 @@ function cancelSettle(): void {
   settleTimer = null;
 }
 
+/** Whether the focus is still moving across the tiles, so a page offered unsettled should ask the servers nothing. */
+export function settling(): boolean {
+  return settleTimer !== null;
+}
+
 /** Loads the focused tile now if it is still waiting to settle. */
 export function flush(load: (id: string, settled: boolean) => void): void {
   if (!settleTimer) return;

@@ -53,8 +53,8 @@ body.on-browse #bg.hero-on:not(.menu) .glow { opacity: 0; }
   opacity: var(--noise, .05);
 }
 
-.nowc #rows, .nowc .strip, .nowc .glow, .nowc .hero-layer { will-change: auto; }
-.hero-layer { will-change: opacity; }
+.nowc #rows, .nowc .strip, .nowc .glow, .nowc .hero-layer, .nowc #masthead { will-change: auto; }
+.hero-layer, #masthead { will-change: opacity; }
 
 #browse.shadows .tile-inner { box-shadow: 0 14px 30px rgba(0, 0, 0, .55); }
 

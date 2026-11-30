@@ -2,6 +2,7 @@
 import { tmdbId } from '../api/plex/library';
 import * as art from '../data/art';
 import { railSub, railTitle } from '../rules/labels';
+import { applyDrift } from '../core/ui';
 import { heroHold, heroOn } from './hud';
 
 function must(id: string): HTMLElement {
@@ -73,7 +74,11 @@ function paintArt(): void {
 export function showFacts(item: PlexItem | null): void {
   wanted = item;
   if (timer) clearTimeout(timer);
-  timer = setTimeout(paintArt, heroHold());
+  timer = setTimeout(() => {
+    reveal();
+    applyDrift();
+    paintArt();
+  }, heroHold());
 }
 
 function onBoard(): boolean {
@@ -137,8 +142,17 @@ art.onReady((id) => {
 });
 
 const masthead = must('masthead');
-let fadeB = false;
+let waiting = false;
 let shownText = '';
+
+/* A new title's text waits hidden while the focus moves, and fades in once on rest:
+   a fade restarted per key repaints every layer under the masthead. */
+function reveal(): void {
+  if (!waiting) return;
+  waiting = false;
+  masthead.classList.remove('wait');
+  masthead.classList.add('fade');
+}
 
 export function render(
   row: { title?: string; ranked?: true; focus?: number } | null,
@@ -148,16 +162,15 @@ export function render(
   rowElement.textContent =
     row?.ranked && item ? `#${(row.focus ?? 0) + 1} in the top 10 today` : (row?.title ?? '');
   masthead.classList.toggle('board', onBoard());
-  masthead.style.setProperty('--hold', `${heroHold()}ms`);
   const text = item
     ? `${railTitle(item)}|${(item as DiscoveryEntry)._availability ?? railSub(item)}`
     : `|${hasRows}`;
-  if (text !== shownText) {
-    shownText = text;
-    fadeB = !fadeB;
-    masthead.classList.remove(fadeB ? 'fb' : 'fa');
-    masthead.classList.add(fadeB ? 'fa' : 'fb');
+  if (text !== shownText && !waiting) {
+    waiting = true;
+    masthead.classList.remove('fade');
+    masthead.classList.add('wait');
   }
+  shownText = text;
 
   if (!item) {
     titleElement.textContent = hasRows ? '…' : (row?.title ?? '');

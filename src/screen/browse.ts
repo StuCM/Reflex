@@ -180,9 +180,7 @@ function viewSection(name = viewKey): BrowseSection | undefined {
 /* A guard any in-flight load can check before it paints. */
 function generationGuard() {
   const mine = generation;
-  return () => {
-    return mine === generation;
-  };
+  return () => mine === generation;
 }
 
 export function render() {
@@ -327,6 +325,7 @@ function goToTile(id: string, settled: boolean): void {
   if (index < 0) return;
   if (!settled) setPage(index);
   router.goTo(index, settled);
+  if (settled) render();
 }
 
 function menuKey(code: number): boolean {
@@ -1015,7 +1014,7 @@ function loadPageRows(name: 'movies' | 'tv', allowFetch: boolean): void {
 function scheduleWalk() {
   if (pageTimer) clearTimeout(pageTimer);
   pageTimer = setTimeout(() => {
-    const row = focusedRow();
+    const row = menubar.settling() ? undefined : focusedRow();
     if (row?.kind === 'paged') {
       void walkPaged(row);
       return;
@@ -1220,6 +1219,7 @@ function scheduleResolve(item: PlexItem) {
   if (!discovery.isEntry(item) || entry._resolved !== undefined) return;
   const mine = generation;
   resolveTimer = setTimeout(() => {
+    if (menubar.settling()) return;
     void discovery.resolve(entry).then(() => {
       if (mine === generation && focusedItem() === item) render();
     });

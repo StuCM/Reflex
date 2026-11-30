@@ -981,7 +981,11 @@ module.exports = function (h) {
           await page.evaluate('window.__fades = 0');
           await press('ArrowRight');
           await page.waitForTimeout(300);
-          assertEqual(await fades(), 2, 'a new title restarts the fade once (remove + add)');
+          assertEqual(
+            await fades(),
+            4,
+            'a new title waits on the key and fades on rest, once each',
+          );
 
           await press('ArrowLeft', 60);
           await page.waitForTimeout(600);
@@ -989,6 +993,133 @@ module.exports = function (h) {
           await press('ArrowLeft', 5);
           await page.waitForTimeout(300);
           assertEqual(await fades(), 0, 'five presses on the same title restart no fade');
+        },
+      );
+    })
+
+    .then(function () {
+      /* Page-side, so a reading cannot land after the rest it is meant to precede:
+         every event is stamped, and "during the pan" ends with the last key's handler. */
+      const OBSERVE =
+        'window.__pan = { keys: [], style: [], starts: [] };' +
+        'var stamp = function (list) { return function () { list.push(performance.now()); }; };' +
+        'document.addEventListener("keydown", stamp(window.__pan.keys));' +
+        '["masthead", "bg"].forEach(function (id) {' +
+        ' new MutationObserver(function (m) { m.forEach(stamp(window.__pan.style)); })' +
+        '.observe(document.getElementById(id), { attributes: true, attributeFilter: ["style"] }); });' +
+        'document.getElementById("mh-title").addEventListener("animationstart", stamp(window.__pan.starts));';
+      const counts = () =>
+        page.evaluate(function () {
+          const p = window.__pan;
+          const last = p.keys[p.keys.length - 1];
+          const upTo = (list) => list.filter((at) => at <= last + 50).length;
+          return {
+            keys: p.keys.length,
+            style: upTo(p.style),
+            starts: upTo(p.starts),
+            restStyle: p.style.length,
+            restStarts: p.starts.length,
+          };
+        });
+      const drifting = () => page.evaluate('document.body.classList.contains("drift")');
+      const title = () => page.evaluate('document.getElementById("mh-title").textContent');
+      return step(
+        'a pan restarts no fade and writes no #masthead or #bg style until it rests',
+        async function () {
+          await press('F6');
+          if (!(await drifting())) await press('3');
+          if (!(await drifting())) await press('3');
+          await press('F6');
+          assertEqual(await drifting(), true, 'drift on');
+          /* Recently Added: Continue watching is too short to take twelve presses. */
+          await h.topRow();
+          await press('ArrowDown', 2);
+          await press('ArrowLeft', 60);
+          await page.waitForTimeout(800);
+          const from = await title();
+          await page.evaluate(OBSERVE);
+          await press('ArrowRight', 12);
+          const pan = await counts();
+          assertEqual(pan.keys, 12, 'keys seen');
+          assertEqual(pan.style, 0, '#masthead and #bg style writes during the pan');
+          assertEqual(pan.starts, 0, 'fades started during the pan');
+          await page.waitForTimeout(800);
+          const rest = await counts();
+          assertEqual((await title()) !== from, true, 'the pan reached another title');
+          assertEqual(rest.restStarts, 1, 'fades started once at rest');
+          assertEqual(rest.restStyle > 0, true, 'the drift is written on rest (control)');
+
+          await page.evaluate(OBSERVE);
+          await press('ArrowRight');
+          await page.waitForTimeout(600);
+          await press('ArrowRight');
+          await page.waitForTimeout(600);
+          await press('ArrowRight');
+          await page.waitForTimeout(600);
+          assertEqual((await counts()).restStarts, 3, 'one fade per title at 600ms gaps');
+          await press('F6');
+          await press('3', 2);
+          await press('F6');
+          assertEqual(await drifting(), false, 'drift back off');
+        },
+      );
+    })
+
+    .then(function () {
+      const LOADS = /\/__plex2?\/(library|hubs)\//;
+      const tileAt = () =>
+        page.evaluate(function () {
+          const tiles = Array.prototype.slice.call(document.querySelectorAll('#menubar .mb-tile'));
+          return tiles.findIndex((t) => t.classList.contains('on'));
+        });
+      const visit = async (index) => {
+        await h.topRow();
+        await press('ArrowUp');
+        await press('ArrowRight', (index - (await tileAt()) + 9) % 9);
+        await page.waitForTimeout(400);
+        await waitFor(
+          'document.querySelectorAll("#rows .tile:not(.hidden)").length > 0',
+          'tiles',
+          15000,
+        );
+        await page.waitForTimeout(1500);
+        await press('Escape');
+      };
+      return step(
+        'a fast walk across the open menu asks the servers nothing until it rests on a page',
+        async function () {
+          /* From a reload, so Collections has never loaded and resting on it must ask. */
+          await page.reload();
+          await h.ready();
+          await visit(5);
+          await visit(4);
+          await visit(1);
+          await visit(0);
+          const seen = [];
+          const listen = (r) => {
+            if (LOADS.test(r.url())) seen.push(r.url().replace(/^.*?\/\/[^/]+/, ''));
+          };
+          page.on('request', listen);
+          try {
+            await press('ArrowUp');
+            assertEqual(await tileAt(), 0, 'the menu opens on Home');
+            await press('ArrowRight', 7);
+            await page.waitForTimeout(800);
+            assertEqual(await tileAt(), 7, 'the walk rests on Settings');
+            assertEqual(seen.length, 0, 'server requests during the walk: ' + seen.join(', '));
+            assertEqual(
+              await page.evaluate('document.getElementById("sidebar").classList.contains("open")'),
+              false,
+              'resting on Settings opens no sidebar',
+            );
+            await press('ArrowLeft', 4);
+            await page.waitForTimeout(1500);
+            assertEqual(await tileAt(), 3, 'the walk rests on Collections');
+            assertEqual(seen.length > 0, true, 'resting on Collections asks the servers (control)');
+          } finally {
+            page.off('request', listen);
+            await press('Escape');
+          }
         },
       );
     })
