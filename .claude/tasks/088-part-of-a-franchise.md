@@ -1,11 +1,11 @@
 ---
 id: 088
 slug: part-of-a-franchise
-status: approved
+status: review
 branch: crew/088-part-of-a-franchise
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - src/screen/detail.ts
@@ -34,6 +34,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: b570542183b168343377b3cca7cfd640f6dbe1fd
+gateAt: 2026-11-30T16:30:09.970Z
 ---
 
 # The film page shows "Part of <franchise>" with what you have seen and what the servers lack
@@ -66,6 +69,8 @@ check `#1A1030`, top 10 right 10; unavailable at .45 with a top-left 18px/600 ch
 
 ## Differs from board, because
 - Real collections and parts.
+- The dim heading has no "Seen N of M" until the row has been reached once: counting what has been seen
+  needs the servers, and Stuart approved asking them only when the row is reached.
 
 ## Approach
 1. `facts.collection`; `src/data/franchise.ts` (new, `data/` layer): fetch and cache a collection's parts, sorted by
@@ -95,6 +100,15 @@ check `#1A1030`, top 10 right 10; unavailable at .45 with a top-left 18px/600 ch
 
 ## Review rounds
 
+Round 1: PASS. verify 193/193; board values checked against the franchise state; the Differs entry rests on Stuart's ask-on-reach approval.
+
 ## Worker notes
+- css/detail.css, index.html, src/screen/detail.ts: the row (dim under the cast, `.fran` state when focused), lanes now walk actions, cast, franchise, trailers; with a franchise the trailers sit under it.
+- src/data/franchise.ts: new; load (cached daily), byDate (index tie-break), ask (searches released parts only when the row is reached).
+- src/api/tmdb.ts, src/data/art.ts, src/data/cached.ts, types/plex.d.ts: collection in facts (isComplete refetches old entries), `tmdb.collection`, `cached.franchise`.
+- dev/mock-tmdb.js, dev/smoke/detail.js, test/art.test.ts, test/tmdb.test.ts: mock Saltwater Saga, smoke step with zero/non-zero control, unit tests.
+- Interpretation: size, ring and white year follow focus; "You are here" stays on the open film.
+- OK on a part reuses onOpenTitle (app.ts is not in files:), so Back returns to the page at the buttons, not the row.
 
 ## Graph writes proposed
+- Pattern: `crew gate` resets HEAD; commit before it, and check `git log` after, a `--amend` once folded work into the merge commit. Format with `oxfmt` only, never prettier.
