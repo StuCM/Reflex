@@ -42,6 +42,7 @@ module.exports = function (h) {
         return {
           label: el.querySelector('.row-label').textContent.trim(),
           tiles: el.querySelectorAll('.tile:not(.hidden)').length,
+          first: el._rowRef.items[0].title,
           types: el._rowRef.items.map(function (m) {
             return m.type;
           }),
@@ -220,9 +221,11 @@ module.exports = function (h) {
     });
   }
 
-  const SERVICES = ['Netflix', 'Prime Video', 'Apple TV+', 'Disney+'].map(
-    (name) => 'Popular on ' + name,
-  );
+  const NAMES = ['Netflix', 'Prime Video', 'Apple TV+', 'Disney+'];
+  const SERVICES = [
+    ...NAMES.map((name) => 'Popular on ' + name),
+    ...NAMES.map((name) => 'New on ' + name),
+  ];
   const top = (names) => names.map((name) => 'Top ' + name);
 
   let deck;
@@ -248,7 +251,7 @@ module.exports = function (h) {
 
     .then(function () {
       return step(
-        "Movies is the board's thirteen TMDB rows, a Top 10 of ten, and no hub",
+        "Movies is the board's seventeen TMDB rows, a Top 10 of ten, and no hub",
         async function () {
           const rowsBefore = await cachedRows('Movies');
           assertEqual(rowsBefore === 'no database', false, 'the cache is readable');
@@ -270,6 +273,8 @@ module.exports = function (h) {
           );
           seen.forEach((row) => assertEqual(row.tiles > 0, true, row.label + ' has tiles'));
           assertEqual(seen[1].tiles, 10, 'the Top 10 tiles');
+          const fresh = seen.find((r) => r.label === 'New on Prime Video').first;
+          assertEqual(fresh, 'Just Released', 'the newest title leads New on Prime Video');
           assertEqual(hubCalls.slice(hubsAfterHome), [], 'hub requests made by Movies');
           assertEqual(await cachedRows('Movies'), rowsBefore, 'rows:Movies after the page');
         },
@@ -278,7 +283,7 @@ module.exports = function (h) {
 
     .then(function () {
       return step(
-        "TV is the board's fourteen rows with Your next episodes third, and no hub",
+        "TV is the board's eighteen rows with Your next episodes third, and no hub",
         async function () {
           const rowsBefore = await cachedRows('TV Shows');
           const from = trace.length;
@@ -458,7 +463,7 @@ module.exports = function (h) {
           await openTile('Movies');
           await landed('Top documentaries', from);
           const movies = (await walk()).map((r) => r.label);
-          assertEqual(movies.length, 12, 'the Movies rows without a seed: ' + movies);
+          assertEqual(movies.length, 16, 'the Movies rows without a seed: ' + movies);
           assertEqual(
             movies.some((label) => label.startsWith('Because')),
             false,
@@ -468,7 +473,7 @@ module.exports = function (h) {
           await openTile('TV');
           await landed('Top animation', from);
           const tv = (await walk()).map((r) => r.label);
-          assertEqual(tv.length, 12, 'the TV rows without a deck: ' + tv);
+          assertEqual(tv.length, 16, 'the TV rows without a deck: ' + tv);
           assertEqual(
             tv.slice(0, 3),
             ['Trending this week', 'Top 10 today', 'Popular on Netflix'],

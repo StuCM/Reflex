@@ -285,6 +285,8 @@ interface DiscoveryCategory {
   media?: 'movie' | 'tv';
   params?: Record<string, string | number>;
   minVotes?: number;
+  /** Provider rows only: newest release first, including titles with few votes. */
+  newest?: true;
   /** Trending only: the day's list rather than the week's. */
   window?: 'day' | 'week';
   /** Most entries the row shows; a capped row has no further pages. */

@@ -77,21 +77,28 @@ export async function trending(
   return paged(await get(`/trending/${media}/${window}`, { page }), media);
 }
 
-/** What is on a streaming service right now, in this region. */
+/** What is on a streaming service in this region; `newest` sorts by release date, released so far. */
 export async function onProvider(
   providerId: number,
   page = 1,
   media: Media = 'movie',
+  minVotes = MIN_VOTES,
+  newest = false,
 ): Promise<TmdbPage> {
+  const dated = media === 'tv' ? 'first_air_date' : 'primary_release_date';
+  const order: Record<string, string> = newest
+    ? { [`${dated}.lte`]: new Date().toISOString().slice(0, 10), sort_by: `${dated}.desc` }
+    : { sort_by: 'popularity.desc' };
   return paged(
     await get(`/discover/${media}`, {
       with_watch_providers: providerId,
       watch_region: REGION,
-      sort_by: 'popularity.desc',
-      'vote_count.gte': MIN_VOTES,
+      ...order,
+      'vote_count.gte': minVotes,
       page,
     }),
     media,
+    minVotes,
   );
 }
 
@@ -181,7 +188,8 @@ export async function catalogue(
 ): Promise<TmdbPage> {
   const media = category?.media ?? 'movie';
   if (category?.kind === 'trending') return trending(page, media, category.window);
-  if (category?.kind === 'provider') return onProvider(category.id as number, page, media);
+  if (category?.kind === 'provider')
+    return onProvider(category.id as number, page, media, category.minVotes, category.newest);
   if (category?.kind === 'genre') return byGenre(category.id as number, page, media);
   const parameters = category?.params ?? {};
   if (category?.kind === 'discover') {
