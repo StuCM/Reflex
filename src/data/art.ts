@@ -74,6 +74,14 @@ function serviceOf(payload: TmdbDetails | null | undefined): ArtFacts['service']
   return null;
 }
 
+/* The UK certificate: a film's first dated release that names one, a show's rating. */
+function certificateOf(payload: TmdbDetails | null | undefined): string {
+  const shows = payload?.content_ratings?.results?.find((entry) => entry.iso_3166_1 === 'GB');
+  if (shows?.rating) return shows.rating;
+  const release = payload?.release_dates?.results?.find((entry) => entry.iso_3166_1 === 'GB');
+  return release?.release_dates?.find((one) => one.certification)?.certification ?? '';
+}
+
 /* What the header says about a title, out of the same payload. Never throws:
    anything missing gives empty. */
 export function facts(payload: TmdbDetails | null | undefined): ArtFacts {
@@ -97,6 +105,7 @@ export function facts(payload: TmdbDetails | null | undefined): ArtFacts {
   return {
     overview: typeof payload?.overview === 'string' ? payload.overview : '',
     runtime: typeof payload?.runtime === 'number' ? payload.runtime : null,
+    certificate: certificateOf(payload),
     /* Out of ten, one decimal. Zero is TMDB's "nobody has voted", not a score. */
     rating: score ? Math.round(score * 10) / 10 : null,
     cast,
@@ -221,11 +230,11 @@ export function isComplete(entry: ArtEntry | undefined): boolean {
   );
 }
 
-async function lookUp(id: string): Promise<ArtEntry> {
+async function lookUp(id: string, wanted = isComplete): Promise<ArtEntry> {
   /* An entry cached before the facts or the poster existed is a miss for them,
      or an old cache would leave a title short of one for ever. */
   const entry = (await cached.art.get(id)) as ArtEntry | undefined;
-  if (isComplete(entry)) return entry as ArtEntry;
+  if (wanted(entry)) return entry as ArtEntry;
   const payload = (await details(id)) as TmdbDetails;
   const got = pick(payload);
   got.facts = facts(payload);
@@ -251,6 +260,20 @@ export async function series(item: PlexItem | null | undefined): Promise<ArtFact
   const key = id.startsWith('tv/') ? id : `tv/${id}`;
   try {
     return (await lookUp(key)).facts ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/* A credit's facts, for the actor board's hero: asked of a title being rested
+   on, never of one passed over. An entry cached before certificates is asked again. */
+export async function credit(film: TmdbFilm): Promise<ArtFacts | null> {
+  if (!enabled()) return null;
+  const key = film.media === 'tv' ? `tv/${film.id}` : film.id;
+  const hasCertificate = (entry: ArtEntry | undefined) =>
+    isComplete(entry) && entry?.facts?.certificate !== undefined;
+  try {
+    return (await lookUp(key, hasCertificate)).facts ?? null;
   } catch {
     return null;
   }

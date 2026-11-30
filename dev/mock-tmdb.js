@@ -208,6 +208,15 @@ function create(opts) {
       body.belongs_to_collection = { id: SAGA, name: 'Saltwater Saga' };
     }
     if (tv) {
+      body.content_ratings = { results: [{ iso_3166_1: 'GB', rating: '15' }] };
+    } else {
+      body.release_dates = {
+        results: [
+          { iso_3166_1: 'GB', release_dates: [{ certification: '' }, { certification: '12A' }] },
+        ],
+      };
+    }
+    if (tv) {
       body.number_of_seasons = 2 + (Number(id) % 3);
       /* Even shows are still running and aired last month, so they wear "New season";
          odd ones ended years ago. */
@@ -284,6 +293,8 @@ function create(opts) {
         media_type: media,
         vote_count: votes,
         vote_average: 7,
+        character: 'Part of ' + title,
+        overview: 'About ' + title + '.',
       };
       credit[media === 'tv' ? 'name' : 'title'] = title;
       credit[media === 'tv' ? 'first_air_date' : 'release_date'] = date;

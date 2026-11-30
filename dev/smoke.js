@@ -1313,7 +1313,7 @@ function drive(page, titles, port) {
         lifted: document.getElementById('sh-strip').classList.contains('lifted'),
         html: strip.innerHTML.trim(),
         focused: on ? on.textContent.trim() : '',
-        cast: !!document.querySelector('.sh-actor.on'),
+        cast: document.getElementById('show').classList.contains('at-cast'),
         cards: Array.prototype.map.call(strip.querySelectorAll('.sh-recap'), function (c) {
           const thumb = c.querySelector('.sh-recap-thumb');
           const len = c.querySelector('.sh-recap-len');
