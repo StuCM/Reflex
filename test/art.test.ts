@@ -229,6 +229,14 @@ test('tmdb art picking', () => {
   delete unseasoned.facts.seasons;
   assert.strictEqual(Art.isComplete(unseasoned), false, 'cached before seasons existed: refetch');
 
+  const unstatused = { hero: null, poster: '/p', facts: { ...whole.facts } };
+  delete unstatused.facts.status;
+  assert.strictEqual(Art.isComplete(unstatused), false, 'cached before status existed: refetch');
+  const aired = Art.facts({ status: 'Ended', last_air_date: '2019-05-01' });
+  assert.strictEqual(aired.status, 'Ended', 'a show says whether it has ended');
+  assert.strictEqual(aired.lastAirDate, '2019-05-01', 'and when it last aired');
+  assert.strictEqual(Art.facts({ runtime: 90 }).lastAirDate, null, 'a film has no air date');
+
   const unvideoed = { hero: null, poster: '/p', facts: { ...whole.facts } };
   delete unvideoed.facts.videos;
   assert.strictEqual(Art.isComplete(unvideoed), false, 'cached before videos existed: refetch');

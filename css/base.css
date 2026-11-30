@@ -133,30 +133,6 @@ html, body {
 }
 .pill-icon { display: inline-block; vertical-align: -3px; margin-right: 12px; }
 
-/* Verdicts, on the detail and show pages: will this copy play, and at what cost
-   to a server we do not own. */
-.badge {
-  display: inline-block; vertical-align: top;
-  margin-right: 10px; padding: 6px 14px;
-  border-radius: var(--r-badge); font-size: 20px; letter-spacing: 0.04em;
-  background: var(--surface); color: var(--dim);
-}
-/* The only literals outside :root and the gradients: re-picked against the
-   lighter, bluer ground so good / caution / refused still read apart. */
-.badge.good { background: #1d4432; color: #86e2b0; }
-.badge.warn { background: #4d3721; color: #f0c081; }
-.badge.bad  { background: #4d2029; color: #ff9aa5; }
-
-/* Season chips, on the show page. */
-.chip {
-  display: inline-block; margin-right: 26px; padding-bottom: 6px;
-  font-size: 24px; color: var(--dim2); letter-spacing: 0.04em;
-  text-transform: uppercase;
-  border-bottom: 4px solid transparent;   /* reserved, so focus shifts nothing */
-}
-.chip.cur { color: var(--fg); }
-.chip.on { color: var(--fg); border-bottom-color: var(--ac); }
-
 /* The player's control row: it separates the button you are on from the panel
    that is open. */
 .osd-btn {

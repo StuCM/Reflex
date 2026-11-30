@@ -108,6 +108,8 @@ export function facts(payload: TmdbDetails | null | undefined): ArtFacts {
     })),
     service: serviceOf(payload),
     seasons: payload?.number_of_seasons ? payload.number_of_seasons : null,
+    status: typeof payload?.status === 'string' ? payload.status : null,
+    lastAirDate: typeof payload?.last_air_date === 'string' ? payload.last_air_date : null,
     collection: payload?.belongs_to_collection?.id
       ? {
           id: String(payload.belongs_to_collection.id),
@@ -212,6 +214,7 @@ export function isComplete(entry: ArtEntry | undefined): boolean {
     entry.facts.castIds !== undefined &&
     entry.facts.service !== undefined &&
     entry.facts.seasons !== undefined &&
+    entry.facts.status !== undefined &&
     entry.facts.videos !== undefined &&
     entry.facts.collection !== undefined &&
     entry.poster !== undefined
@@ -240,15 +243,15 @@ function landed(id: string, got: ArtEntry): void {
   listeners.forEach((listener) => listener(id));
 }
 
-/* A series' cast with TMDB person ids. Asked by the show's own `tv/` key, since
-   a Plex show's bare id is also some film's. */
-export async function castIds(item: PlexItem | null | undefined): Promise<CastId[]> {
+/* A series' facts, asked by the show's own `tv/` key, since a Plex show's bare
+   id is also some film's. Null without a key or an answer. */
+export async function series(item: PlexItem | null | undefined): Promise<ArtFacts | null> {
   const id = item ? tmdbId(item) : null;
-  if (!id || !enabled()) return [];
+  if (!id || !enabled()) return null;
   const key = id.startsWith('tv/') ? id : `tv/${id}`;
   try {
-    return (await lookUp(key)).facts?.castIds ?? [];
+    return (await lookUp(key)).facts ?? null;
   } catch {
-    return [];
+    return null;
   }
 }

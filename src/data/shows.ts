@@ -116,6 +116,18 @@ export function summary(entry: PlexItem): string {
   return bits.join('   ·   ');
 }
 
+function unstarted(episode: PlexItem): boolean {
+  return !episode.viewCount && !episode.viewOffset;
+}
+
+/* Unstarted episodes past the next one keep their titles to themselves. The
+   next one is the first unstarted, and a season after the one being watched
+   has none of its own. Pure, so it is unit tested. */
+export function hidden(list: PlexItem[], laterSeason: boolean): boolean[] {
+  const from = laterSeason ? 0 : list.findIndex(unstarted) + 1;
+  return list.map((episode, at) => at >= from && unstarted(episode));
+}
+
 /* The season a merged list should open on: the first with anything unwatched,
    else the first. Somebody part way through series three does not want to land
    on series one every time. */

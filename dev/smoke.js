@@ -1368,31 +1368,29 @@ function drive(page, titles, port) {
     });
   }
 
-  /* Walk the series chips and the episode list to a numbered episode and press
+  /* Walk the season bar and the episode list to a numbered episode and press
      OK. The numbers are read off the page rather than counted from an assumed
      start, because where the page lands is its own decision. */
   function playEpisode(seasonN, episodeN) {
-    return press('ArrowUp', 30) // out of the episodes, onto the chips
+    return press('ArrowUp', 30) // out of the episodes, onto the season bar
       .then(function () {
-        return waitFor(
-          'document.querySelector("#sh-seasons .chip.on") !== null',
-          'the series chips',
-        );
+        return waitFor('document.querySelector(".sh-season.on") !== null', 'the season bar');
       })
       .then(function () {
         return page.evaluate(function (want) {
-          const chips = document.querySelectorAll('#sh-seasons .chip');
+          const chips = document.querySelectorAll('.sh-season');
           let on = 0,
             to = -1;
           for (let i = 0; i < chips.length; i++) {
             if (chips[i].classList.contains('on')) on = i;
-            if (chips[i].textContent.trim() === 'Season ' + want) to = i;
+            const label = chips[i].textContent.trim();
+            if (label === 'Season ' + want || label === String(want)) to = i;
           }
           return [on, to];
         }, seasonN);
       })
       .then(function (idx) {
-        if (idx[1] < 0) throw new Error('no Season ' + seasonN + ' chip on the page');
+        if (idx[1] < 0) throw new Error('no season ' + seasonN + ' in the bar');
         return press(idx[1] > idx[0] ? 'ArrowRight' : 'ArrowLeft', Math.abs(idx[1] - idx[0]));
       })
       .then(function () {
@@ -1421,7 +1419,7 @@ function drive(page, titles, port) {
            than playing, so wait for the check to land first. */
         return waitFor(
           '(function(){var e=document.querySelector(".sh-episode.on");' +
-            'return e && e.querySelector(".sh-verdict") !== null;})()',
+            'return e && e.hasAttribute("data-verdict");})()',
           'a verdict on S' + seasonN + 'E' + episodeN,
           20000,
         );

@@ -994,6 +994,17 @@ function create(opts) {
         return true;
       }
       const cut = slice(kids, q);
+      /* A season with an episode on the deck has that one part-watched and the
+         ones before it watched, as a real viewer's would. */
+      const resumed = srv.deck.find(function (d) {
+        return d.parentRatingKey === parent.ratingKey;
+      });
+      const marked = cut.page.map(function (kid) {
+        const copy = stripStreams(kid);
+        if (resumed && copy.index === resumed.index) copy.viewOffset = resumed.viewOffset;
+        if (resumed && copy.index < resumed.index) copy.viewCount = 1;
+        return copy;
+      });
       json(
         res,
         200,
@@ -1004,7 +1015,7 @@ function create(opts) {
           title2: parent.type === 'show' ? '' : parent.title,
           parentTitle: parent.title,
           key: parent.ratingKey,
-          Metadata: cut.page.map(stripStreams),
+          Metadata: marked,
         }),
       );
       return true;

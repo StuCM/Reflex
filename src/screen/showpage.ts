@@ -1,11 +1,9 @@
-/* A show: its series across the top, its episodes across the middle and its
-   cast below them, which is screen 6d.
-   Each episode card carries the same verdict the film page would give it,
-   checked for the focused one as you move, and the header strip's chips say
-   what that copy would really play. Held, OK opens a menu against the card,
-   which is why OK here acts on release. */
-import { artUrl, photoUrl, posterUrl, themeUrl } from '../api/plex/images';
-import { scrobble as plexScrobble } from '../api/plex/library';
+/* A show, as the Series board draws it: a hero for whatever the focus is on,
+   the season bar, the episode strip and a dimmed peek at the cast. Each episode
+   is checked as you rest on it. Held, OK opens a menu against the card, which
+   is why OK here acts on release. */
+import { photoUrl, posterUrl, themeUrl } from '../api/plex/images';
+import { scrobble as plexScrobble, unscrobble as plexUnscrobble } from '../api/plex/library';
 import { createHold } from '../view/hold';
 import * as youtube from '../api/youtube';
 import { KEY, clamp, debug, isBack, show as showView, toast } from '../core/ui';
@@ -17,25 +15,32 @@ import * as meta from '../data/meta';
 import * as people from '../data/people';
 import * as servers from '../data/servers';
 import * as shows from '../data/shows';
-import { audioLabel } from '../rules/audio';
 import { identity } from '../rules/identity';
-import { div, span, fill, put, must } from '../view/dom';
+import { div, span, fill, put, must, svg } from '../view/dom';
 import * as glyphs from '../view/glyphs';
+import { legend } from '../view/legend';
+import type { LegendEntry } from '../view/legend';
 import * as menu from '../view/menu';
 import * as personView from '../view/person';
 
+const eyebrowElement = must('sh-eyebrow');
 const titleElement = must('sh-title');
+const serviceElement = must('sh-service');
+const logoElement = must('sh-logo-img') as HTMLImageElement;
+const serviceNameElement = must('sh-svc-name');
 const metaElement = must('sh-meta');
-const chipsElement = must('sh-chips');
+const pillElement = must('sh-pill');
 const summaryElement = must('sh-summary');
+const legendElement = must('sh-legend');
+const seasonsBar = must('sh-seasons');
+const seasonsWindow = must('sh-seasons-window');
 const seasonsElement = must('sh-seasons-row');
-const seasonsWindow = must('sh-seasons');
+const countAtElement = must('sh-count-at');
+const countOfElement = must('sh-count-of');
 const stripElement = must('sh-strip');
 const episodesElement = must('sh-episodes');
 const castLabelElement = must('sh-cast-label');
 const castElement = must('sh-cast');
-const artElement = must('sh-art');
-const hintElement = must('sh-hint');
 const recapsElement = must('sh-recaps');
 const headElement = must('sh-head');
 const themeElement = must('theme') as HTMLAudioElement;
@@ -44,15 +49,27 @@ const menuElement = div('hold-menu hidden');
 menuElement.id = 'sh-menu';
 put(viewElement, menuElement);
 
-/** 6d's card is 472 wide with 36 after it, so the strip steps by this. */
-const CARD_STRIDE = 508;
-/** Cards kept to the left of the focused one. */
-const CARD_LEAD = 1;
-/** Whole cards on screen at 1920 less the page margins. */
-const CARDS_VISIBLE = 3;
-/** Faces in the cast row — six fit across without the row having to wind. */
-const CAST_MAX = 6;
-/** Asked of Plex for a face drawn at 160px, twice over for the panel's own scaling. */
+const tickMark = svg(glyphs.tick);
+const arrowLeft = svg(glyphs.chevronLeft);
+const arrowRight = svg(glyphs.chevronRight);
+
+/** An unfocused card is 380 wide with 32 after it, so the strip steps by this. */
+const CARD_STRIDE = 412;
+/** The board's focused card is the fourth, so the strip winds only past it. */
+const FOCUS_SLOT = 3;
+/** Whole cards on screen with the focused one at 440. */
+const CARDS_VISIBLE = 4;
+/** More seasons than this and the bar names them by number alone. */
+const MANY_SEASONS = 6;
+/** Unstarted episodes past the next one hide their titles. Settings will own it. */
+const HIDE_TITLES = true;
+/** A returning show that aired within this many days wears "New season". */
+const NEW_SEASON_DAYS = 90;
+/** Milliseconds the season bar must rest before the servers are asked for its episodes. */
+const SETTLE = 300;
+/** Faces in the cast peek — nine fit across without the row having to wind. */
+const CAST_MAX = 9;
+/** Asked of Plex for a face drawn at 150px, near twice over for the panel's own scaling. */
 const FACE_ASKED = 240;
 /** Recap cards on screen at once, at 222px each. */
 const RECAP_POOL = 7;
@@ -76,9 +93,12 @@ interface ShowOptions {
 }
 
 let show: PlexItem | null = null;
+let facts: ArtFacts | null = null;
 let seasons: PlexItem[] = [];
 let seasonIndex = 0;
 let episodes: PlexItem[] = [];
+/** Per episode, whether its title is kept back. */
+let veiled: boolean[] = [];
 let episodeIndex = 0;
 /** Cards scrolled off the left of the strip. */
 let stripShift = 0;
@@ -103,6 +123,7 @@ let options: ShowOptions = {};
 let generation = 0;
 let verdicts: Record<string, Verdict> = {};
 let checkTimer: ReturnType<typeof setTimeout> | null = null;
+let seasonTimer: ReturnType<typeof setTimeout> | null = null;
 /** The hold menu is up against the focused card. */
 let holding = false;
 
@@ -110,40 +131,134 @@ function verdictKey(episode: PlexItem): string {
   return `${episode._server}:${episode.ratingKey}`;
 }
 
-function paintHeader(): void {
-  if (!show) return;
-  titleElement.textContent = show.title ?? '';
-  summaryElement.textContent = show.summary ?? '';
-  const bits: (string | number)[] = [];
-  const year = episodes[0]?.originallyAvailableAt?.slice(0, 4) || show.year;
-  if (year) bits.push(year);
-  const counts = shows.summary(show);
-  if (counts) bits.push(counts);
-  if (show.contentRating) bits.push(show.contentRating);
-  if (merge.isShared(show)) bits.push(`on ${merge.sources(show).length} servers`);
-  metaElement.textContent = bits.join('   ·   ');
-  const url = artUrl(show, 960, 540);
-  artElement.style.setProperty('--art', url ? `url("${url}")` : 'none');
+/* ---------- the hero ---------- */
+
+function ended(): boolean {
+  return !!facts?.status && /^(Ended|Canceled)$/.test(facts.status);
 }
 
+function isNew(): boolean {
+  const aired = facts?.lastAirDate ? Date.parse(facts.lastAirDate) : NaN;
+  return !ended() && Date.now() - aired < NEW_SEASON_DAYS * 86400000;
+}
+
+/* The board's pill: a returning show that aired lately is new, an ended one
+   says so. Anything else has nothing worth a pill. */
+function pill(): string {
+  if (isNew()) return 'New season';
+  return ended() ? 'Ended' : '';
+}
+
+function seasonName(season: PlexItem, at: number): string {
+  return season.title ?? `Season ${season.index ?? at + 1}`;
+}
+
+function episodeName(at: number): string {
+  const episode = episodes[at];
+  if (!episode) return '';
+  return veiled[at] ? `Episode ${episode.index ?? at + 1}` : (episode.title ?? '');
+}
+
+/* "Season 2 · Episode 4 · Resume", "The Tide Table · 44 min" and its synopsis,
+   unless the title is being kept back. */
+function episodeHero(at: number): [string, string, string] {
+  const episode = episodes[at] as PlexItem;
+  const eyebrow = [
+    `Season ${seasonNumber(episode)}`,
+    `Episode ${episode.index ?? at + 1}`,
+    episode.viewOffset ? 'Resume' : '',
+  ];
+  const line = [episodeName(at), minutes(episode)];
+  return [
+    eyebrow.filter(Boolean).join(' · '),
+    line.filter(Boolean).join(' · '),
+    veiled[at] ? '' : (episode.summary ?? ''),
+  ];
+}
+
+/* "Season 3 · 8 episodes" and "2026 · 15 · Returning"; an ended show counts
+   its seasons there instead, as the board's many state does. */
+function seasonHero(): [string, string, string] {
+  const season = seasons[seasonIndex] as PlexItem;
+  const leaves = (season as { leafCount?: number }).leafCount;
+  const year = episodes[0]?.originallyAvailableAt?.slice(0, 4) || season.year;
+  const running = facts?.status && !ended() ? 'Returning' : `${seasons.length} seasons`;
+  return [
+    [seasonName(season, seasonIndex), leaves ? `${leaves} episodes` : '']
+      .filter(Boolean)
+      .join(' · '),
+    [year, show?.contentRating, running].filter(Boolean).join(' · '),
+    season.summary || show?.summary || '',
+  ];
+}
+
+function paintHero(): void {
+  if (!show) return;
+  const words: [string, string, string] =
+    zone === 'seasons' && seasons[seasonIndex]
+      ? seasonHero()
+      : episodes[episodeIndex]
+        ? episodeHero(episodeIndex)
+        : ['', '', show.summary ?? ''];
+  eyebrowElement.textContent = words[0];
+  titleElement.textContent = show.title ?? '';
+  metaElement.textContent = words[1];
+  summaryElement.textContent = words[2];
+  const service = facts?.service ?? null;
+  serviceElement.classList.toggle('hidden', !service);
+  serviceNameElement.textContent = service ? service.name : '';
+  const logo = service?.logo ? art.url(service.logo, 'w92') : '';
+  logoElement.classList.toggle('hidden', !logo);
+  if (logo && logoElement.getAttribute('src') !== logo) logoElement.src = logo;
+  pillElement.textContent = pill();
+  pillElement.classList.toggle('hidden', !pill());
+  legend(legendElement, legendEntries(), true);
+  paintCount();
+}
+
+function legendEntries(): LegendEntry[] {
+  const episode = episodes[episodeIndex];
+  const okLabel = zone === 'seasons' ? 'Open season' : episode?.viewOffset ? 'Resume' : 'Play';
+  return [
+    { key: 'ok', label: okLabel },
+    { key: 'yellow', label: 'Add to list' },
+    { key: 'red', label: episode?.viewCount ? 'Mark unwatched' : 'Mark watched' },
+    { key: 'blue', label: 'Recap' },
+  ];
+}
+
+/* "4 of 10": the episode, or the season while the bar has the focus. */
+function paintCount(): void {
+  const onSeasons = zone === 'seasons';
+  const total = onSeasons ? seasons.length : episodes.length;
+  countAtElement.textContent = total ? String((onSeasons ? seasonIndex : episodeIndex) + 1) : '';
+  countOfElement.textContent = total ? String(total) : '';
+}
+
+/* ---------- the season bar ---------- */
+
 function renderSeasons(): void {
-  fill(
-    seasonsElement,
-    ...seasons.map((season, at) =>
-      span(
-        `chip${at === seasonIndex ? ' cur' : ''}` +
-          (zone === 'seasons' && at === seasonIndex ? ' on' : ''),
-        season.title ?? `Series ${at + 1}`,
-      ),
-    ),
-  );
+  const many = seasons.length > MANY_SEASONS;
+  seasonsBar.classList.toggle('many', many);
+  viewElement.classList.toggle('at-seasons', zone === 'seasons');
+  const items = seasons.map((season, at) => {
+    const label = many ? String(season.index ?? at + 1) : seasonName(season, at);
+    const item = span(`sh-season${at === seasonIndex ? ' cur' : ''}`, label);
+    item.classList.toggle('on', zone === 'seasons' && at === seasonIndex);
+    return item;
+  });
+  const left = span('sh-season-arrow');
+  const right = span('sh-season-arrow');
+  put(left, arrowLeft.cloneNode(true));
+  put(right, arrowRight.cloneNode(true));
+  fill(seasonsElement, many ? span('sh-season-word', 'Season') : null, left, ...items, right);
   slideSeasons();
 }
 
 let seasonsShift = 0;
 
 function slideSeasons(): void {
-  const chip = seasonsElement.children[seasonIndex] as HTMLElement | undefined;
+  const chip = seasonsElement.querySelector('.sh-season.cur') as HTMLElement | null;
   if (!chip) return;
   const room = seasonsWindow.clientWidth;
   if (chip.offsetLeft + chip.offsetWidth - seasonsShift > room) {
@@ -154,129 +269,90 @@ function slideSeasons(): void {
   seasonsElement.style.setProperty('--seasons-x', `${-seasonsShift}px`);
 }
 
-function verdictBadge(episode: PlexItem): HTMLSpanElement | null {
-  const verdict = verdicts[verdictKey(episode)];
-  if (!verdict) return null;
-  const state = verdict.ok ? 'good' : verdict.state === 'noaudio' ? 'bad' : 'warn';
-  return span(`badge ${state} sh-verdict`, guard.label(verdict));
-}
-
 function minutes(episode: PlexItem): string {
   return episode.duration ? `${Math.round(episode.duration / 60000)} min` : '';
 }
 
-function seenLabel(episode: PlexItem): string {
-  if (episode.viewOffset && episode.duration) {
-    return `${Math.round((100 * episode.viewOffset) / episode.duration)}%`;
-  }
-  return (episode as { viewCount?: number }).viewCount ? 'watched' : '';
-}
+/* ---------- the episodes ---------- */
 
-function hint(): string {
-  if (holding) return '↑ ↓ choose · OK confirms · ← → or BACK closes';
-  if (zone === 'seasons') return '← → choose a series · ↓ to the episodes · BACK to the rail';
-  if (zone === 'cast') return '← → along the cast · ↑ back to the episodes · BACK to the rail';
-  if (zone === 'person') return '← → along their work · OK to open it · ↑ or BACK to the cast';
-  if (zone === 'recaps') {
-    return recaps?.length
-      ? '← → choose a recap · OK to play it · ↑ back up the page'
-      : 'OK to look for season recaps · ↑ back up the page';
-  }
-  return '← → choose an episode · OK to play · hold OK for more · BACK to the rail';
-}
-
-/* The whole series, not a window: the strip slides on one transform, and a
+/* The whole season, not a window: the strip slides on one transform, and a
    window that moved with the focus would jump each time instead. */
 function renderEpisodes(): void {
   if (!episodes.length) {
-    fill(episodesElement, div('sh-episode', 'No episodes in this series.'));
+    fill(episodesElement, div('sh-episode', 'No episodes in this season.'));
+    paintHero();
     return;
   }
+  const later = seasonIndex > shows.openAt(seasons);
+  veiled = HIDE_TITLES ? shows.hidden(episodes, later) : episodes.map(() => false);
   fill(episodesElement, ...episodes.map(episodeCard));
   focusEpisodes();
 }
 
-function episodeCard(episode: PlexItem): HTMLDivElement {
+function sub(episode: PlexItem, at: number): string {
+  if (episode.viewOffset && episode.duration) {
+    return `${Math.max(1, Math.round((episode.duration - episode.viewOffset) / 60000))} min left`;
+  }
+  return veiled[at] ? 'Hidden until watched' : minutes(episode);
+}
+
+function episodeCard(episode: PlexItem, at: number): HTMLDivElement {
+  const part = !!(episode.viewOffset && episode.duration);
   const card = div('sh-episode');
+  card.classList.toggle('seen', !!episode.viewCount && !part);
+  card.classList.toggle('part', part);
+  card.classList.toggle('hid', veiled[at] === true);
+  const verdict = verdicts[verdictKey(episode)];
+  if (verdict) card.setAttribute('data-verdict', guard.label(verdict));
   /* An episode's thumb *is* its still, so the picture is already paid for. */
   const still = span('sh-ep-still');
   const url = posterUrl(episode, 480, 270);
   if (url) still.style.setProperty('--still', `url("${url}")`);
+  const tick = span('sh-ep-tick');
+  put(tick, tickMark.cloneNode(true));
+  const bar = span('sh-ep-bar');
+  const fillBar = span('');
+  if (part) {
+    fillBar.style.setProperty(
+      '--seen',
+      `${(100 * (episode.viewOffset ?? 0)) / (episode.duration ?? 1)}%`,
+    );
+  }
+  put(bar, fillBar);
   put(
     still,
+    span('sh-ep-shade'),
+    span('sh-ep-veil'),
     span('sh-ep-num', episode.index === undefined ? '·' : String(episode.index)),
-    span('sh-ep-mins', minutes(episode)),
-    span('sh-ep-seen', seenLabel(episode)),
+    tick,
+    bar,
   );
-  put(
-    card,
-    still,
-    span('sh-ep-title', episode.title ?? ''),
-    span('sh-ep-blurb', episode.summary ?? ''),
-  );
-  const badge = verdictBadge(episode);
-  if (badge) put(card, badge);
+  put(card, still, span('sh-ep-title', episodeName(at)), span('sh-ep-sub', sub(episode, at)));
   return card;
 }
 
-/* Moving along the strip is a ring, an offset and three chips — never a redraw
-   of the cards, which would refetch a still for every press. */
+/* Moving along the strip is a ring, an offset and the hero — never a redraw of
+   the cards, which would refetch a still for every press. */
 function focusEpisodes(): void {
   const cards = episodesElement.children;
   for (let at = 0; at < cards.length; at++) {
     const card = cards[at] as HTMLElement;
     card.classList.toggle('on', at === episodeIndex && zone === 'episodes');
   }
-  stripShift = clamp(episodeIndex - CARD_LEAD, 0, Math.max(0, episodes.length - CARDS_VISIBLE));
+  stripShift = clamp(episodeIndex - FOCUS_SLOT, 0, Math.max(0, episodes.length - CARDS_VISIBLE));
   episodesElement.style.setProperty('--strip-x', `${-stripShift * CARD_STRIDE}px`);
   /* The scrim, the dim on every other card and the ring on the held one are all
      this class: the menu is over the page, so nothing else redraws. */
   viewElement.classList.toggle('holding', holding);
-  renderChips();
-  hintElement.textContent = hint();
-}
-
-/* 6d's "4K HDR". HDR only when the server says so — a claim we cannot check is
-   worse than silence. */
-function qualityLabel(media: PlexMedia | null | undefined): string {
-  const resolution = String(media?.videoResolution ?? '').toLowerCase();
-  if (!resolution) return '';
-  const name =
-    resolution === '4k'
-      ? '4K'
-      : /^\d+$/.test(resolution)
-        ? `${resolution}p`
-        : resolution.toUpperCase();
-  return /hdr|dovi|dolby/i.test(media?.videoDynamicRange ?? '') ? `${name} HDR` : name;
-}
-
-/* What the focused episode would really play. The audio chip is the verdict's
-   own track — what pickAudio settled on — because naming the file's best track
-   beside a stream that will play something else is a lie nobody can act on. */
-function renderChips(): void {
-  const episode = episodes[episodeIndex];
-  const verdict = episode ? verdicts[verdictKey(episode)] : null;
-  if (!verdict) {
-    fill(chipsElement);
-    return;
-  }
-  const quality = qualityLabel(verdict.media);
-  fill(
-    chipsElement,
-    quality ? span('sh-chip', quality) : null,
-    span('sh-chip', audioLabel(verdict.audio)),
-    span('sh-chip', 'Subtitles off'),
-  );
+  paintHero();
 }
 
 /* Plex's Role first rather than TMDB's names: the row wants the character and
-   the photograph, and only Plex carries those. TMDB is the fallback the header
-   line already uses. */
+   the photograph, and only Plex carries those. */
 function castFrom(metadata: PlexItem | null): PlexTag[] {
   const roles = metadata?.Role ?? [];
   if (roles.length) return roles.slice(0, CAST_MAX);
-  const facts = art.factsFor(show);
-  return castNamed(facts?.castIds ?? []);
+  return castNamed(castIds);
 }
 
 function castNamed(list: CastId[]): PlexTag[] {
@@ -342,7 +418,6 @@ function renderRecaps(): void {
     return;
   }
   const showing = zone === 'recaps';
-  hintElement.textContent = hint();
   recapsElement.classList.toggle('open', showing);
   /* The whole page moves, or the cast would sit under the recap cards. */
   headElement.classList.toggle('lifted', showing);
@@ -506,42 +581,51 @@ function playTheme(): void {
 
 /* ---------- loading ---------- */
 
-function loadEpisodes(): void {
+async function loadEpisodes(): Promise<void> {
   const mine = generation;
   const season = seasons[seasonIndex];
   if (!season) return;
-  /* The episode we were opened at is for this load only: switching series
+  /* The episode we were opened at is for this load only: switching season
      afterwards goes back to landing on the first unfinished one. */
   const want = wantEpisode;
   wantEpisode = null;
-  episodes = [];
-  episodeIndex = 0;
-  paintHeader();
-  fill(episodesElement, div('sh-episode', 'Loading…'));
-  focusEpisodes();
+  let list: PlexItem[];
+  try {
+    list = await shows.episodes(season);
+  } catch (error) {
+    if (mine !== generation || season !== seasons[seasonIndex]) return;
+    debug(`episodes: ${(error as Error).message}`);
+    fill(episodesElement, div('sh-episode', 'Could not read the episode list.'));
+    return;
+  }
+  if (mine !== generation || season !== seasons[seasonIndex]) return;
+  episodes = list;
+  /* Land on the episode we were opened at, or failing that the first
+     unfinished one: what you want is almost always the next one. */
+  const at = list.findIndex((episode) =>
+    want === null ? episode.viewOffset || !episode.viewCount : episode.index === want,
+  );
+  episodeIndex = Math.max(0, at);
+  renderEpisodes();
+  scheduleCheck();
+}
 
-  void shows
-    .episodes(season)
-    .then((list) => {
-      if (mine !== generation) return;
-      episodes = list;
-      paintHeader();
-      /* Land on the episode we were opened at, or failing that the first
-         unfinished one: what you want is almost always the next one. */
-      const at = list.findIndex((episode) =>
-        want === null
-          ? episode.viewOffset || !(episode as { viewCount?: number }).viewCount
-          : episode.index === want,
-      );
-      if (at >= 0) episodeIndex = at;
-      renderEpisodes();
-      scheduleCheck();
-    })
-    .catch((error: Error) => {
-      if (mine !== generation) return;
-      debug(`episodes: ${error.message}`);
-      fill(episodesElement, div('sh-episode', 'Could not read the episode list.'));
-    });
+/* A new season empties the strip at once and asks the servers only once the
+   bar has stopped moving: every press would otherwise cost a request each. */
+function changeSeason(to: number): void {
+  if (to < 0 || to >= seasons.length || to === seasonIndex) return;
+  seasonIndex = to;
+  episodes = [];
+  veiled = [];
+  episodeIndex = 0;
+  fill(episodesElement, div('sh-episode', 'Loading…'));
+  renderSeasons();
+  focusEpisodes();
+  if (seasonTimer) clearTimeout(seasonTimer);
+  seasonTimer = setTimeout(() => {
+    seasonTimer = null;
+    void loadEpisodes();
+  }, SETTLE);
 }
 
 /* The focused episode gets checked once you have stopped moving. Everything the
@@ -556,7 +640,8 @@ function scheduleCheck(): void {
     void guard.check(episode, 0).then((verdict) => {
       if (mine !== generation) return;
       verdicts[verdictKey(episode)] = verdict;
-      renderEpisodes();
+      const card = episodesElement.children[episodes.indexOf(episode)];
+      if (card) card.setAttribute('data-verdict', guard.label(verdict));
     });
   }, 300);
 }
@@ -575,11 +660,13 @@ function openSeason(list: PlexItem[]): number {
 export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
   if (!entry) return;
   show = entry;
+  facts = null;
   options = chosen ?? {};
   wantEpisode = options.at?.episode ?? null;
   generation++;
   seasons = [];
   episodes = [];
+  veiled = [];
   cast = [];
   castIds = [];
   opened = null;
@@ -593,16 +680,15 @@ export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
   recaps = null;
   recapIndex = 0;
   searching = false;
+  if (seasonTimer) clearTimeout(seasonTimer);
   okHold.cancel();
   holding = false;
 
   showView('show');
-  paintHeader();
   silence(); // whatever the last series was, it is over
   playTheme();
   renderRecaps();
   renderCast();
-  fill(chipsElement);
   fill(seasonsElement);
   fill(episodesElement, div('sh-episode', 'Loading…'));
   focusEpisodes();
@@ -616,13 +702,15 @@ export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
     renderCast();
     resumeActor();
   });
-  void art.castIds(entry).then((list) => {
+  void art.series(entry).then((got) => {
     if (mine !== generation) return;
-    castIds = list;
+    facts = got;
+    castIds = got?.castIds ?? [];
     if (!cast.length) {
-      cast = castNamed(list);
+      cast = castNamed(castIds);
       renderCast();
     }
+    paintHero();
     resumeActor();
   });
 
@@ -634,20 +722,21 @@ export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
       seasonIndex = openSeason(list);
       renderSeasons();
       if (!list.length) {
-        fill(episodesElement, div('sh-episode', 'This server lists no series for this show.'));
+        fill(episodesElement, div('sh-episode', 'This server lists no seasons for this show.'));
         return;
       }
-      loadEpisodes();
+      void loadEpisodes();
     })
     .catch((error: Error) => {
       if (mine !== generation) return;
       debug(`seasons: ${error.message}`);
-      fill(episodesElement, div('sh-episode', 'Could not read the series list.'));
+      fill(episodesElement, div('sh-episode', 'Could not read the season list.'));
     });
 }
 
 function close(): void {
   if (checkTimer) clearTimeout(checkTimer);
+  if (seasonTimer) clearTimeout(seasonTimer);
   okHold.cancel();
   silence();
   show = null;
@@ -744,7 +833,7 @@ function openHoldMenu(): void {
 
   menu.open({
     host: menuElement,
-    head: { kicker: tag(episode), title: episode.title ?? '' },
+    head: { kicker: tag(episode), title: episodeName(episodeIndex) },
     tabs: [{ label: '', rows: () => holdRows(episode) }],
     onChoose: (value) => {
       chose(String(value), episode);
@@ -758,42 +847,43 @@ function openHoldMenu(): void {
 }
 
 function chose(value: string, episode: PlexItem): void {
-  if (value === 'watched') markWatched([episode]);
-  else if (value === 'upto') markWatched(episodes.slice(0, episodeIndex + 1));
+  if (value === 'watched') void setWatched([episode], true);
+  else if (value === 'upto') void setWatched(episodes.slice(0, episodeIndex + 1), true);
   else if (value === 'restart') playFocused(0);
   else openCopies();
 }
 
 /* Every copy, because each server keeps its own watch state — the same reason
    the deck scrobbles each copy it clears rather than only the shown one. */
-function markWatched(list: PlexItem[]): void {
+async function setWatched(list: PlexItem[], watched: boolean): Promise<void> {
+  const write = watched ? plexScrobble : plexUnscrobble;
   const writes: Promise<unknown>[] = [];
   list.forEach((episode) => {
     merge.sources(episode).forEach((copy) => {
       const server = servers.of(copy);
-      if (server) writes.push(plexScrobble(server, copy.ratingKey));
+      if (server) writes.push(write(server, copy.ratingKey));
     });
   });
   if (!writes.length) {
     toast('No server to mark it on');
     return;
   }
-
-  void Promise.all(writes).then(
-    () => {
-      list.forEach((episode) => {
-        const seen = episode as { viewCount?: number; viewOffset?: number };
-        seen.viewCount = 1;
-        seen.viewOffset = 0;
-      });
-      renderEpisodes();
-      toast(list.length === 1 ? 'Marked watched' : `Marked ${list.length} episodes watched`);
-    },
-    (error: Error) => {
-      debug(`scrobble: ${error.message}`);
-      toast('Could not mark it watched');
-    },
-  );
+  const mine = generation;
+  try {
+    await Promise.all(writes);
+  } catch (error) {
+    debug(`scrobble: ${(error as Error).message}`);
+    toast(watched ? 'Could not mark it watched' : 'Could not mark it unwatched');
+    return;
+  }
+  if (mine !== generation) return;
+  list.forEach((episode) => {
+    episode.viewCount = watched ? 1 : 0;
+    episode.viewOffset = 0;
+  });
+  renderEpisodes();
+  if (!watched) toast('Marked unwatched');
+  else toast(list.length === 1 ? 'Marked watched' : `Marked ${list.length} episodes watched`);
 }
 
 /** OK in the recaps zone is either the search or one of its results. */
@@ -807,14 +897,10 @@ function chooseRecap(): void {
 }
 
 function seasonsKey(code: number): void {
-  if (code === KEY.LEFT && seasonIndex > 0) {
-    seasonIndex--;
-    renderSeasons();
-    loadEpisodes();
-  } else if (code === KEY.RIGHT && seasonIndex < seasons.length - 1) {
-    seasonIndex++;
-    renderSeasons();
-    loadEpisodes();
+  if (code === KEY.LEFT) {
+    changeSeason(seasonIndex - 1);
+  } else if (code === KEY.RIGHT) {
+    changeSeason(seasonIndex + 1);
   } else if (code === KEY.DOWN || code === KEY.OK) {
     goZone('episodes');
   } else if (isBack(code)) {
@@ -878,7 +964,6 @@ async function openPerson(credit = 0): Promise<void> {
   put(castElement, panel.root);
   viewElement.classList.add('person');
   zone = 'person';
-  hintElement.textContent = hint();
 }
 
 function closePerson(): void {
@@ -889,7 +974,6 @@ function closePerson(): void {
   viewElement.classList.remove('person');
   zone = 'cast';
   focusCast();
-  hintElement.textContent = hint();
 }
 
 function personKey(code: number): void {
@@ -949,6 +1033,10 @@ export function key(code: number): boolean {
   if (code !== KEY.OK) okHold.cancel();
   if (menu.isOpen()) return menu.key(code);
 
+  if (code === KEY.YELLOW) {
+    toast('Lists are coming');
+    return true;
+  }
   if (zone === 'seasons') {
     seasonsKey(code);
     return true;
@@ -976,6 +1064,9 @@ export function key(code: number): boolean {
     episodeIndex++;
     focusEpisodes();
     scheduleCheck();
+  } else if (code === KEY.RED && episodes[episodeIndex]) {
+    const episode = episodes[episodeIndex] as PlexItem;
+    void setWatched([episode], !episode.viewCount);
   } else if (code === KEY.OK) okHold.down();
   else if (isBack(code)) close();
   return true; // this page swallows everything else
