@@ -165,3 +165,10 @@
 {"at":"2026-11-30T17:20:12.498Z","event":"spec","id":"096","slug":"kids-is-a-page","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":22,"commits":null}
 {"at":"2026-11-30T17:20:12.498Z","event":"spec","id":"097","slug":"collections-in-a-grid","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":26,"commits":null}
 {"at":"2026-11-30T17:20:12.498Z","event":"spec","id":"098","slug":"servers-in-a-grid","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":26,"commits":null}
+{"at":"2026-11-30T17:42:38.933Z","event":"close","id":"089","slug":"the-server-picker","status":"review","env":"laptop","model":"sonnet","rounds":1,"session":null,"declared":19,"commits":"5"}
+{"at":"2026-11-30T17:42:39.194Z","event":"dispatch","id":"099","slug":"tiles-draw-without-a-lookup","status":"building","env":"laptop","model":"opus","rounds":0,"session":null,"declared":24,"commits":null}
+{"at":"2026-11-30T18:06:24.235Z","event":"close","id":"099","slug":"tiles-draw-without-a-lookup","status":"done","env":"laptop","model":"opus","rounds":1,"session":null,"declared":24,"commits":"3"}
+{"at":"2026-11-30T18:06:30.962Z","event":"dispatch","id":"090","slug":"the-series-page-to-its-board","status":"building","env":"laptop","model":"opus","rounds":0,"session":null,"declared":29,"commits":null}
+{"at":"2026-11-30T18:49:12.750Z","event":"close","id":"090","slug":"the-series-page-to-its-board","status":"done","env":"laptop","model":"opus","rounds":1,"session":null,"declared":29,"commits":"3"}
+{"at":"2026-11-30T18:49:12.990Z","event":"dispatch","id":"091","slug":"series-cast-and-their-titles","status":"building","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":24,"commits":null}
+{"at":"2026-11-30T20:40:38.711Z","event":"close","id":"091","slug":"series-cast-and-their-titles","status":"done","env":"laptop","model":"sonnet","rounds":2,"session":null,"declared":27,"commits":"5"}
