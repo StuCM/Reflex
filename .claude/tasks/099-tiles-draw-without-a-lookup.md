@@ -1,11 +1,11 @@
 ---
 id: 099
 slug: tiles-draw-without-a-lookup
-status: approved
+status: done
 branch: crew/099-tiles-draw-without-a-lookup
 model: opus
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-page-component
 files:
   - src/data/art.ts
@@ -32,6 +32,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: 3d778bab2c163439df70918a1c85de10e635d495
+gateAt: 2026-11-30T17:56:19.712Z
 ---
 
 # Tiles draw from the list they came in, and only the title you rest on fetches its details
@@ -83,14 +86,25 @@ Base `feat/v2`. First of the v2-page-component group (before 094).
 - Many smoke areas find rows, buttons and captions by position or text; every `dev/smoke*.js` is in `files:` so fix such steps rather than blocking.
 
 ## Definition of done
-- [ ] No detail request per passed tile; one for the rested title (smoke, with control).
-- [ ] TMDB tiles draw from their list's poster (smoke, positive).
-- [ ] the gate passes (`crew gate .claude/tasks/099-tiles-draw-without-a-lookup.md`)
-- [ ] no file outside `files:` is touched
-- [ ] commits follow the convention (the hook enforces it)
+- [x] No detail request per passed tile; one for the rested title (smoke, with control).
+- [x] TMDB tiles draw from their list's poster (smoke, positive).
+- [x] the gate passes (`crew gate .claude/tasks/099-tiles-draw-without-a-lookup.md`)
+- [x] no file outside `files:` is touched
+- [x] commits follow the convention (the hook enforces it)
 
 ## Review rounds
 
+- Round 1 (3d778ba): PASS. All approach items met; neighbours read as zero (within "at most two"); no advice.
+
 ## Worker notes
 
+- `src/data/art.ts`: `tile()` draws a TMDB list entry from its own `_tmdb.poster_path` (via `url` and `posterSize`) before any looked-up poster.
+- `src/view/rail.ts`: `paint` no longer calls `art.warm`; the only browse lookup left is `masthead.paintArt` on the rest timer.
+- `dev/smoke.js`: `detailLookups` collector for `/__tmdb/(movie|tv)/<id>?`.
+- `dev/smoke/movies.js`: zero detail requests during 12 Rights, exactly one for the rested title after (control), every drawn tile's src is its list poster. Fails on the pre-change src.
+- `test/art.test.ts`: `tile()` on a list entry returns the list poster.
+- Neighbour warming (approach 2) skipped: "at most two", and zero keeps the smoke's "exactly one" honest. Plex tiles keep the Plex poster until rested on (approach 3); no light lookup without a measurement asking for one.
+
 ## Graph writes proposed
+
+- Decision: rail tiles never trigger a TMDB detail lookup; a TMDB list entry draws from the poster_path its list sent, and details are fetched only for the title rested on (masthead's hero timer). Rationale: B8 Movies spent ~1 s of 3 s in JS and 27 XHRs per 12-key sweep on per-tile lookups.
