@@ -1,11 +1,11 @@
 ---
 id: 093
 slug: the-hero-picture-steps-aside-while-moving
-status: approved
+status: done
 branch: crew/093-the-hero-picture-steps-aside-while-moving
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - src/view/masthead.ts
@@ -25,6 +25,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: 82b4f9545185fabe893588f4413ee4b951e08630
+gateAt: 2026-11-30T15:33:58.019Z
 ---
 
 # The hero picture fades out while the focus moves and back in when it rests
@@ -80,6 +83,15 @@ After 084 (rest timer, `.wait`/`.fade` on the masthead text, two fixed picture l
 
 ## Review rounds
 
+Round 1: PASS. Class sits on #browse (common ancestor of picture and scrims), not #hero-art.
+
 ## Worker notes
 
+- src/view/masthead.ts: `moving` on #browse set with the text's `.wait`, cleared by `settle()` only once at rest (facts landing mid-move also call paintArt).
+- css/browse.css: `#browse.moving` hides picture and scrims (opacity 0, visibility after --t-quick), drops will-change on layers.
+- dev/smoke/browse.js: step with a 600 ms control; it walks back 15 so later steps keep their focus (they failed otherwise).
+- Spec slip: #bg holds only the glows; the hero lives in #browse.
+
 ## Graph writes proposed
+
+Pattern: the hero picture is inside #browse, not #bg; a class on #bg silently does nothing to it.
