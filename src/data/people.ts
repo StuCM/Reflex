@@ -21,12 +21,22 @@ export function match(name: string, cast: CastId[]): CastId | undefined {
 
 /* Sorts indices, not credits: sort is not stable on Chromium 53, and equal
    years must keep TMDB's order. Undated go last. */
-export function newestFirst(credits: TmdbFilm[]): TmdbFilm[] {
+export function newestFirst<T extends TmdbFilm>(credits: T[]): T[] {
   const year = (at: number) => credits[at]?.year ?? 0;
   const order: number[] = [];
   for (let at = 0; at < credits.length; at++) order.push(at);
   order.sort((one, two) => year(two) - year(one) || one - two);
-  return order.slice(0, CAP).map((at) => credits[at] as TmdbFilm);
+  return order.slice(0, CAP).map((at) => credits[at] as T);
+}
+
+/** "A, B and C": the newest three credits that are not this show, or '' for none. */
+export function alsoIn(credits: TmdbFilm[], skip: string): string {
+  const titles = credits
+    .filter((credit) => credit.title !== skip)
+    .slice(0, 3)
+    .map((credit) => credit.title);
+  if (titles.length < 2) return titles.join('');
+  return `${titles.slice(0, -1).join(', ')} and ${titles[titles.length - 1]}`;
 }
 
 export async function person(id: string): Promise<TmdbPerson> {

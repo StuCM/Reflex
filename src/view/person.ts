@@ -92,3 +92,52 @@ export function focus(panel: PersonPanel, index: number): void {
   panel.tiles.forEach((one, at) => one.classList.toggle('on', at === index));
   panel.track.style.setProperty('--strip-x', `${-shift(index, panel.tiles.length) * STRIDE}px`);
 }
+
+/** One credit's pitch on the series page's actor strip: 176 wide and 36 between. */
+export const CREDIT_STRIDE = 212;
+
+export interface CreditStrip {
+  root: HTMLDivElement;
+  track: HTMLDivElement;
+  items: HTMLElement[];
+}
+
+function creditTile(entry: TmdbFilm): HTMLElement {
+  const poster = div('sh-credit-poster');
+  if (entry.poster_path) {
+    const image = document.createElement('img');
+    image.src = art.url(entry.poster_path, 'w342');
+    image.alt = '';
+    put(poster, image);
+  }
+  put(poster, div('sh-credit-shade'), div('sh-credit-title', entry.title));
+  if (entry.media === 'tv') put(poster, div('sh-credit-tv', 'TV'));
+  put(poster, div('sh-credit-off', 'Not on server'));
+  const root = div('sh-credit');
+  put(root, div('sh-credit-year', entry.year ? String(entry.year) : ''), poster);
+  return root;
+}
+
+/** The actor's titles as the Series board draws them: a year over each poster. */
+export function creditStrip(credits: TmdbFilm[]): CreditStrip {
+  const items = credits.map(creditTile);
+  const track = div('sh-credits-track');
+  put(track, ...items);
+  const root = div('sh-credits');
+  put(root, track);
+  return { root, track, items };
+}
+
+/** Rings the credit at `index` and winds the strip to keep it in view. */
+export function focusCredit(strip: CreditStrip, index: number): void {
+  strip.items.forEach((one, at) => one.classList.toggle('on', at === index));
+  strip.track.style.setProperty(
+    '--strip-x',
+    `${-shift(index, strip.items.length) * CREDIT_STRIDE}px`,
+  );
+}
+
+/** Dims a credit the servers do not hold. */
+export function markAbsent(strip: CreditStrip, index: number, absent: boolean): void {
+  strip.items[index]?.classList.toggle('off', absent);
+}

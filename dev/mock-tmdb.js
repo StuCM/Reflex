@@ -284,6 +284,8 @@ function create(opts) {
         media_type: media,
         vote_count: votes,
         vote_average: 7,
+        character: 'Part of ' + title,
+        overview: 'About ' + title + '.',
       };
       credit[media === 'tv' ? 'name' : 'title'] = title;
       credit[media === 'tv' ? 'first_air_date' : 'release_date'] = date;

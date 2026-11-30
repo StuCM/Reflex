@@ -1652,123 +1652,131 @@ module.exports = function (h) {
       })
 
       .then(function () {
-        return step('OK on an actor opens their work in place, and BACK walks out', function () {
-          const lib = buildLibrary({ films: h.FILMS });
-          const first = lib.shows[0];
-          const film = lib.films[0];
-          /* The mock's person: the same credits whoever it is. Years are unsorted
-             there, with ties and one undated; equal years keep that order. */
-          const credits = [
-            ['Credit A', 2001],
-            ['Credit B', 2019],
-            ['Credit C', 2019],
-            [film.title, film.year],
-            ['Credit D', 2019],
-            [first.title, first.year],
-            ['Credit E', 1998],
-            ['Credit F', 2012],
-            ['Credit G', 2012],
-            ['Credit H', 2019],
-            ['Credit I', 2001],
-            ['Credit J', 0],
-            ['Credit K', 2005],
-            ['Credit L', 2008],
-            ['Credit M', 2016],
-            ['Credit N', 2021],
-          ];
-          const shown = Math.min(first.cast.length, 9);
-          const last = shown - 1;
-          const lastId = Number(first.tmdb) * 10 + last;
-          const expected = credits
-            .map(function (c, at) {
-              return { title: c[0], year: c[1], at: at };
-            })
-            .sort(function (a, b) {
-              return b.year - a.year || a.at - b.at;
-            })
-            .map(function (c) {
-              return c.title;
-            });
-
-          function person() {
-            return page.evaluate(function () {
-              const root = document.querySelector('.pp');
-              function text(sel) {
-                const found = root && root.querySelector(sel);
-                return found ? found.textContent.trim() : '';
-              }
-              const cards = document.querySelectorAll('.sh-actor');
-              const cast = document.getElementById('sh-cast');
-              const opened = document.querySelector('.sh-actor.open');
-              const bottom = Math.min(cast.getBoundingClientRect().bottom, 1080);
-              return {
-                open: !!root,
-                name: text('.pp-name'),
-                bio: text('.pp-bio'),
-                focused: text('.tile.on .tile-title'),
-                firstTitle: text('.tile .tile-title'),
-                tiles: root ? root.querySelectorAll('.tile').length : 0,
-                shownCards: Array.prototype.filter.call(cards, function (c) {
-                  return getComputedStyle(c).opacity !== '0';
-                }).length,
-                cards: cards.length,
-                cardOn: !!document.querySelector('.sh-actor.on'),
-                faceLeft: opened
-                  ? opened.getBoundingClientRect().left - cast.getBoundingClientRect().left
-                  : -1,
-                aboutInside: root
-                  ? root.querySelector('.pp-bio').getBoundingClientRect().bottom <= bottom &&
-                    root.querySelector('.pp-count').getBoundingClientRect().bottom <= bottom
-                  : false,
-                tilesInside: root
-                  ? root.querySelector('.tile .tile-sub').getBoundingClientRect().bottom <=
-                    root.querySelector('.pp-strip').getBoundingClientRect().bottom
-                  : false,
-                faceWidth: cards.length ? cards[0].querySelector('.sh-actor-face').offsetWidth : 0,
-                stripShown: document.getElementById('sh-strip').offsetParent !== null,
-              };
-            });
-          }
-
-          function openActor(tries) {
-            return press('Enter')
+        return step(
+          '▼ off the episodes is the Cast board, with More like this under it',
+          function () {
+            const lib = buildLibrary({ films: h.FILMS });
+            const first = lib.shows[0];
+            return openShowPage(first.title)
               .then(function () {
-                return page.waitForTimeout(700);
+                return press('ArrowDown');
               })
-              .then(person)
-              .then(function (st) {
-                if (st.open) return st;
-                if (!tries) throw new Error('OK on the last actor opened nothing');
-                return openActor(tries - 1);
+              .then(function () {
+                return waitFor(
+                  'document.querySelectorAll("#sh-more .sh-more-card").length > 0 &&' +
+                    ' /^Also in /.test(document.getElementById("sh-summary").textContent)',
+                  'More like this and the first actor read',
+                  15000,
+                );
+              })
+              .then(settle)
+              .then(board)
+              .then(function (b) {
+                const faces = b.actors;
+                if (faces.length < 2) throw new Error(faces.length + ' faces in the cast state');
+                same(b.castState, true, 'the page in its cast state');
+                same(b.bar.shown, false, 'the season bar in the cast state');
+                same(b.strip.shown, false, 'the episodes in the cast state');
+                same(b.pane.box.top, 520, 'cast header top');
+                same(b.pane.box.left, 96, 'cast header left');
+                same(b.pane.box.width, 1728, 'cast header width');
+                same(b.paneName.text, 'Cast', 'cast header');
+                same(b.paneName.size, '36px', 'cast header size');
+                same(b.paneName.weight, '700', 'cast header weight');
+                same(
+                  b.paneAt.text + ' of ' + b.paneOf.text,
+                  '1 of ' + faces.length,
+                  'cast counter',
+                );
+                same(b.paneCount.size, '26px', 'cast counter size');
+                same(b.paneAt.color, WHITE, 'cast counter position');
+                same(b.paneAt.weight, '600', 'cast counter position weight');
+                faces.forEach(function (face, at) {
+                  const circle = at === 0 ? 220 : 190;
+                  same(face.card.box.width, 230, 'column ' + at + ' width');
+                  same(face.card.box.top, 596, 'column ' + at + ' top');
+                  same(
+                    face.face.box.width + 'x' + face.face.box.height,
+                    circle + 'x' + circle,
+                    'circle ' + at,
+                  );
+                  same(face.face.radius, '50%', 'circle ' + at + ' radius');
+                  same(face.name.size, '28px', 'name ' + at + ' size');
+                  same(face.name.weight, '600', 'name ' + at + ' weight');
+                  same(
+                    face.name.color,
+                    at === 0 ? WHITE : 'rgba(255, 255, 255, 0.72)',
+                    'name ' + at,
+                  );
+                  same(face.name.box.top - face.face.box.bottom, 16, 'name ' + at + ' gap');
+                  same(face.role.size, '22px', 'role ' + at + ' size');
+                  same(face.role.color, 'rgba(255, 255, 255, 0.55)', 'role ' + at + ' colour');
+                  same(face.role.box.top - face.name.box.bottom, 2, 'role ' + at + ' gap');
+                  same(face.face.shadow, at === 0 ? RING : REST, 'circle ' + at + ' ring');
+                  if (at)
+                    same(face.card.box.left - faces[at - 1].card.box.right, 48, 'column gap ' + at);
+                });
+                same(faces[0].card.box.left, 96, 'first column');
+                same(b.moreLabel.text, 'More like this', 'more label');
+                same(b.moreLabel.box.top, 920, 'more label top');
+                same(b.moreLabel.box.left, 96, 'more label left');
+                same(b.moreLabel.size, '30px', 'more label size');
+                same(b.moreLabel.weight, '700', 'more label weight');
+                same(b.moreLabel.opacity, '0.6', 'more label opacity');
+                same(b.more.opacity, '0.6', 'more opacity');
+                if (b.moreCards.length < 2)
+                  throw new Error(b.moreCards.length + ' posters under the cast');
+                b.moreCards.forEach(function (card, at) {
+                  same(card.box.width + 'x' + card.box.height, '176x264', 'poster ' + at);
+                  same(card.box.top, 966, 'poster ' + at + ' top');
+                  same(card.radius, '14px', 'poster ' + at + ' radius');
+                  if (at)
+                    same(card.box.left - b.moreCards[at - 1].box.right, 40, 'poster gap ' + at);
+                });
+                same(b.moreCards[0].box.left, 96, 'first poster');
+                same(b.head.title.text, first.cast[0].name, 'hero is the focused actor');
+                same(b.head.eyebrow.text, 'Cast · 1 of ' + faces.length, 'hero eyebrow');
+                same(b.head.meta.text, faces[0].role.text, 'hero line is the part');
+                matches(b.head.summary.text, /^Also in .+ and .+$/, 'hero synopsis');
+                same(b.head.serviceBox.shown, false, 'service on the cast hero');
+                same(b.head.pill.shown, false, 'pill on the cast hero');
+                same(b.legend.items[0], 'OKSee their titles', 'OK on an actor');
+                return press('ArrowRight');
+              })
+              .then(settle)
+              .then(board)
+              .then(function (b) {
+                same(b.head.title.text, first.cast[1].name, 'hero follows ▶');
+                same(b.paneAt.text, '2', 'counter follows ▶');
+                same(b.actors[1].face.box.width, 220, 'the second circle is the focused one');
+                same(b.actors[0].face.box.width, 190, 'the first has let go');
+                return shot('series-cast');
               });
-          }
+          },
+        );
+      })
 
-          function onCredit(title) {
-            return waitFor(
-              '(document.querySelector(".pp .tile.on .tile-title") || {}).textContent' +
-                ' === ' +
-                JSON.stringify(title),
-              'the credit ' + title + ' focused',
-              20000,
-            );
-          }
-
-          function moveTo(title) {
-            return person().then(function (st) {
-              const by = expected.indexOf(title) - expected.indexOf(st.focused);
-              return press(by < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(by));
-            });
-          }
-
-          function openCredit(title, check) {
-            return moveTo(title)
-              .then(function () {
-                return onCredit(title);
-              })
-              .then(function () {
-                return press('Enter');
-              })
-              .then(function () {
+      .then(function () {
+        return step('▼ again puts More like this in play, and OK opens a poster', function () {
+          return press('ArrowDown')
+            .then(settle)
+            .then(board)
+            .then(function (b) {
+              same(b.moreState, true, 'the page in its More like this state');
+              same(b.more.opacity, '1', 'the posters in play');
+              same(b.moreCards[0].shadow, RING, 'the first poster ring');
+              same(b.moreCards[0].opacity, '1', 'the focused poster');
+              same(b.moreCards[1].opacity, '0.6', 'a poster waiting');
+              if (!(b.moreCards[0].box.bottom <= 1080)) throw new Error('the posters are cut off');
+              return press('ArrowRight', 2);
+            })
+            .then(settle)
+            .then(board)
+            .then(function (b) {
+              same(b.moreCards[2].shadow, RING, 'two ▶ rang the third poster');
+              const title = b.head.title.text;
+              if (!title) throw new Error('the hero named no title');
+              return press('Enter').then(function () {
                 return waitFor(
                   '!document.getElementById("detail").classList.contains("hidden") &&' +
                     ' document.getElementById("dt-title").textContent.trim() === ' +
@@ -1776,156 +1784,399 @@ module.exports = function (h) {
                   'the page for ' + title,
                   20000,
                 );
-              })
-              .then(check)
-              .then(function () {
-                return press('Backspace');
-              })
-              .then(function () {
-                return onCredit(title);
-              });
-          }
-
-          return openShowPage(first.title)
-            .then(function () {
-              return press('ArrowDown');
-            })
-            .then(castRow)
-            .then(function (st) {
-              if (!st.faces[0].on) throw new Error('▼ did not land on the first cast member');
-              if (st.faces.length !== shown) {
-                throw new Error(st.faces.length + ' faces, not ' + shown);
-              }
-              return press('ArrowRight', last);
-            })
-            .then(castRow)
-            .then(function (st) {
-              if (!st.faces[last].on) throw new Error('▶ did not land on the last cast member');
-              return person();
-            })
-            .then(function (st) {
-              if (st.faceWidth !== 150) throw new Error('a cast face is ' + st.faceWidth + 'px');
-              return openActor(8);
-            })
-            .then(function (st) {
-              if (st.shownCards !== 1 || st.cards !== shown) {
-                throw new Error(st.shownCards + ' of ' + st.cards + ' cast cards still show');
-              }
-              if (Math.abs(st.faceLeft) > 2) {
-                throw new Error('the face is ' + st.faceLeft + 'px from the row start');
-              }
-              if (st.stripShown) throw new Error('the episode strip is still showing');
-              if (st.name !== first.cast[last].name) {
-                throw new Error('the page names "' + st.name + '"');
-              }
-              if (st.bio.indexOf('Born 12 May 1962, London, England') !== 0) {
-                throw new Error('the about line reads "' + st.bio + '"');
-              }
-              if (st.bio.indexOf('Died 3 January 2020') >= 0 !== (lastId % 2 === 0)) {
-                throw new Error('the about line reads "' + st.bio + '"');
-              }
-              if (!st.aboutInside) throw new Error('the about block is outside the cast area');
-              if (!st.tilesInside) throw new Error('a poster is clipped by its strip');
-              if (st.tiles !== expected.length || st.firstTitle !== expected[0]) {
-                throw new Error(st.tiles + ' tiles, the first "' + st.firstTitle + '"');
-              }
-              const seen = [st.focused];
-              let walk = Promise.resolve();
-              for (let n = 1; n < expected.length; n++) {
-                walk = walk
-                  .then(function () {
-                    return press('ArrowRight');
-                  })
-                  .then(person)
-                  .then(function (now) {
-                    seen.push(now.focused);
-                  });
-              }
-              return walk.then(function () {
-                if (seen.join(' | ') !== expected.join(' | ')) {
-                  throw new Error('credits ran "' + seen.join(' | ') + '"');
-                }
-                if (seen.indexOf('Hardly Seen') >= 0)
-                  throw new Error('a low-vote credit is listed');
-                return shot('show-person');
               });
             })
             .then(function () {
-              return openCredit(film.title, function () {
-                return page
-                  .evaluate(function () {
-                    return document.getElementById('dt-pill').textContent;
-                  })
-                  .then(function (chips) {
-                    if (chips.indexOf('Not available on the server') >= 0) {
-                      throw new Error('the held film opened as not available');
-                    }
-                  });
-              });
-            })
-            .then(function () {
-              return openCredit('Credit A', function () {
-                return page
-                  .evaluate(function () {
-                    return document.getElementById('dt-pill').textContent;
-                  })
-                  .then(function (chips) {
-                    if (chips.indexOf('Not available on the server') < 0) {
-                      throw new Error('an unheld credit did not open as not available');
-                    }
-                  });
-              });
-            })
-            .then(person)
-            .then(function (st) {
-              if (!st.open || st.name !== first.cast[last].name) {
-                throw new Error('BACK from a title did not return to the actor');
-              }
               return press('Backspace');
             })
             .then(function () {
-              return page.waitForTimeout(700);
+              return waitFor(
+                'document.getElementById("show").classList.contains("at-more") &&' +
+                  ' document.querySelectorAll(".sh-more-card").length > 2',
+                'More like this again',
+                20000,
+              );
             })
-            .then(person)
-            .then(function (st) {
-              if (st.open) throw new Error('BACK left the actor open');
-              if (st.shownCards !== st.cards) throw new Error('the cast did not come back');
-              if (!st.cardOn) throw new Error('no cast member is focused after BACK');
-              return press('Enter');
-            })
-            .then(function () {
-              return waitFor('!!document.querySelector(".pp")', 'the actor again', 5000);
-            })
-            .then(function () {
+            .then(settle)
+            .then(board)
+            .then(function (b) {
+              same(b.moreCards[2].shadow, RING, 'BACK returned to the poster');
               return press('ArrowUp');
             })
-            .then(person)
-            .then(function (st) {
-              if (st.open || !st.cardOn)
-                throw new Error('▲ from the top did not return to the cast');
+            .then(settle)
+            .then(board)
+            .then(function (b) {
+              same(b.moreState, false, 'the posters let go');
+              same(b.actors[0].face.box.width, 220, '▲ returned to the cast');
+              return press('ArrowUp');
             })
+            .then(settle)
             .then(function () {
-              /* Opening a credit cached which titles the servers hold; the
-                 discovery steps count those lookups and must find them unasked. */
               return page.evaluate(function () {
-                return new Promise(function (resolve) {
-                  const open = indexedDB.open('reflex');
-                  open.onsuccess = function () {
-                    const tx = open.result.transaction('kv', 'readwrite');
-                    const store = tx.objectStore('kv');
-                    store.openCursor().onsuccess = function (event) {
-                      const cursor = event.target.result;
-                      if (!cursor) return;
-                      if (String(cursor.key).indexOf('tmdb2:') === 0) cursor.delete();
-                      cursor.continue();
-                    };
-                    tx.oncomplete = resolve;
-                  };
-                });
+                return !!document.querySelector('.sh-episode.on');
               });
+            })
+            .then(function (on) {
+              if (!on) throw new Error('▲ from the cast did not return to the episodes');
             })
             .then(backToLibrary);
         });
+      })
+
+      .then(function () {
+        return step(
+          'OK on an actor is their titles, newest first, as the Actor board draws them',
+          function () {
+            const lib = buildLibrary({ films: h.FILMS });
+            const first = lib.shows[0];
+            const film = lib.films[0];
+            /* The mock's person: the same credits whoever it is. Years are unsorted
+             there, with ties and one undated; equal years keep that order. */
+            const credits = [
+              ['Credit A', 2001, 0],
+              ['Credit B', 2019, 0],
+              ['Credit C', 2019, 0],
+              [film.title, film.year, 0],
+              ['Credit D', 2019, 0],
+              [first.title, first.year, 1],
+              ['Credit E', 1998, 0],
+              ['Credit F', 2012, 0],
+              ['Credit G', 2012, 1],
+              ['Credit H', 2019, 0],
+              ['Credit I', 2001, 0],
+              ['Credit J', 0, 0],
+              ['Credit K', 2005, 0],
+              ['Credit L', 2008, 0],
+              ['Credit M', 2016, 0],
+              ['Credit N', 2021, 1],
+            ];
+            const shown = Math.min(first.cast.length, 9);
+            const last = shown - 1;
+            const expected = credits
+              .map(function (c, at) {
+                return { title: c[0], year: c[1], tv: c[2], at: at };
+              })
+              .sort(function (a, b) {
+                return b.year - a.year || a.at - b.at;
+              });
+            const titles = expected.map(function (c) {
+              return c.title;
+            });
+            const searches = [];
+            function watch(request) {
+              const hit = /\/hubs\/search\?.*query=([^&]+)/.exec(request.url());
+              if (hit) searches.push(decodeURIComponent(hit[1].replace(/\+/g, ' ')));
+            }
+
+            function onCredit(title) {
+              return waitFor(
+                '(document.querySelector(".sh-credit.on .sh-credit-title") || {}).textContent' +
+                  ' === ' +
+                  JSON.stringify(title),
+                'the credit ' + title + ' focused',
+                20000,
+              );
+            }
+
+            function moveTo(title) {
+              return board().then(function (b) {
+                const at = b.credits.findIndex(function (c) {
+                  return c.on;
+                });
+                const by = titles.indexOf(title) - at;
+                return press(by < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(by));
+              });
+            }
+
+            function openCredit(title, check) {
+              return moveTo(title)
+                .then(function () {
+                  return onCredit(title);
+                })
+                .then(function () {
+                  return press('Enter');
+                })
+                .then(function () {
+                  return waitFor(
+                    '!document.getElementById("detail").classList.contains("hidden") &&' +
+                      ' document.getElementById("dt-title").textContent.trim() === ' +
+                      JSON.stringify(title),
+                    'the page for ' + title,
+                    20000,
+                  );
+                })
+                .then(check)
+                .then(function () {
+                  return press('Backspace');
+                })
+                .then(function () {
+                  return onCredit(title);
+                });
+            }
+
+            return clearLookups()
+              .then(function () {
+                return openShowPage(first.title);
+              })
+              .then(function () {
+                return press('ArrowDown');
+              })
+              .then(function () {
+                return press('ArrowRight', last);
+              })
+              .then(function () {
+                page.on('request', watch);
+                return press('Enter');
+              })
+              .then(function () {
+                return waitFor(
+                  'document.getElementById("show").classList.contains("person")',
+                  'the actor',
+                  8000,
+                );
+              })
+              .then(function () {
+                return page.waitForTimeout(1200);
+              })
+              .then(function () {
+                page.off('request', watch);
+                /* The control: the lookups happened at all, and only for the
+                 focused credit and the one after it. */
+                same(
+                  Array.from(new Set(searches)).join(' | '),
+                  titles.slice(0, 2).join(' | '),
+                  'the credits asked about at rest',
+                );
+                same(searches.length, 2 * lib.servers.length, 'searches for those two credits');
+              })
+              .then(board)
+              .then(function (b) {
+                const name = first.cast[last].name;
+                same(b.personState, true, 'the page in its actor state');
+                same(b.actorsShown, false, 'the cast row in the actor state');
+                same(b.pane.box.top, 520, 'actor header top');
+                same(b.paneName.text, name, 'actor header');
+                same(b.paneName.size, '36px', 'actor header size');
+                same(b.paneName.weight, '700', 'actor header weight');
+                same(b.paneSub.text, 'Newest first', 'actor header note');
+                same(b.paneSub.size, '26px', 'actor header note size');
+                same(b.paneSub.weight, '400', 'actor header note weight');
+                same(b.paneSub.color, 'rgba(255, 255, 255, 0.6)', 'actor header note colour');
+                same(
+                  b.paneAt.text + ' of ' + b.paneOf.text,
+                  '1 of ' + titles.length,
+                  'credit counter',
+                );
+                same(b.pfaceBox.box.left, 96, 'face column left');
+                same(b.pfaceBox.box.top, 596, 'face column top');
+                same(b.pface.box.width + 'x' + b.pface.box.height, '190x190', 'face');
+                same(b.pface.radius, '50%', 'face radius');
+                same(b.pface.shadow, REST, 'face shadow');
+                same(b.pfaceName.text, name, 'face name');
+                same(b.pfaceName.size, '26px', 'face name size');
+                same(b.pfaceName.weight, '600', 'face name weight');
+                same(b.pfaceName.box.top - b.pface.box.bottom, 14, 'face name gap');
+                same(b.credits.length, titles.length, 'credits drawn');
+                b.credits.forEach(function (c, at) {
+                  const on = at === 0;
+                  same(c.title.text, titles[at], 'credit ' + at);
+                  same(c.box.left > 0, true, 'credit ' + at + ' drawn');
+                  same(
+                    c.poster.box.width + 'x' + c.poster.box.height,
+                    on ? '210x315' : '176x264',
+                    'poster ' + at,
+                  );
+                  same(c.poster.radius, '14px', 'poster ' + at + ' radius');
+                  same(c.poster.shadow, on ? RING : REST, 'poster ' + at + ' ring');
+                  same(c.year.box.height, 36, 'year ' + at + ' height');
+                  same(c.year.size, '28px', 'year ' + at + ' size');
+                  same(c.year.weight, '700', 'year ' + at + ' weight');
+                  same(
+                    c.year.color,
+                    on ? WHITE : 'rgba(255, 255, 255, 0.6)',
+                    'year ' + at + ' colour',
+                  );
+                  same(
+                    c.year.text,
+                    expected[at].year ? String(expected[at].year) : '',
+                    'year ' + at,
+                  );
+                  same(c.title.size, on ? '22px' : '18px', 'title ' + at + ' size');
+                  same(c.title.spacing, '2px', 'title ' + at + ' tracking');
+                  same(c.title.transform, 'uppercase', 'title ' + at + ' case');
+                  same(!!c.tv, !!expected[at].tv, 'TV tag on ' + titles[at]);
+                });
+                same(b.credits[0].box.left, 350, 'first credit left');
+                same(b.credits[0].box.top, 590, 'first credit top');
+                /* Credits 0 and 1 have been asked about, and neither is held. */
+                same(b.credits[0].offTag.shown, true, 'Not on server on the first credit');
+                same(b.credits[0].offTag.text, 'Not on server', 'the tag');
+                same(b.credits[0].poster.opacity, '0.45', 'an absent credit dims');
+                same(b.credits[1].offTag.shown, true, 'Not on server on the second credit');
+                same(b.credits[2].offTag.shown, false, 'an unasked credit says nothing');
+                same(b.credits[2].poster.opacity, '1', 'an unasked credit is not dimmed');
+                /* The tags sit 10px in from their corners of the poster. */
+                same(b.credits[0].tv.box.top - b.credits[0].poster.box.top, 10, 'TV tag top');
+                same(b.credits[0].poster.box.right - b.credits[0].tv.box.right, 10, 'TV tag right');
+                same(
+                  b.credits[0].offTag.box.left - b.credits[0].poster.box.left,
+                  10,
+                  'off tag left',
+                );
+                same(b.credits[0].offTag.box.top - b.credits[0].poster.box.top, 10, 'off tag top');
+                for (let at = 1; at < b.credits.length; at++) {
+                  same(
+                    b.credits[at].box.left - b.credits[at - 1].box.right,
+                    36,
+                    'credit gap ' + at,
+                  );
+                }
+                same(b.head.title.text, titles[0], 'hero is the focused credit');
+                same(
+                  b.head.eyebrow.text.toLowerCase(),
+                  (name + ' · Part of ' + titles[0] + ' · 2021').toLowerCase(),
+                  'hero eyebrow',
+                );
+                same(b.head.meta.text, '2021 · Show', 'hero line');
+                same(b.head.summary.text, 'About ' + titles[0] + '.', 'hero synopsis');
+                same(b.legend.items[0], 'OKOpen', 'OK on a credit');
+                return shot('series-actor');
+              })
+              .then(function () {
+                /* Three at once, wherever the focus came from: walking four along
+                 asks about the three there, not the four passed. */
+                searches.length = 0;
+                page.on('request', watch);
+                return press('ArrowRight', 4);
+              })
+              .then(function () {
+                return page.waitForTimeout(1200);
+              })
+              .then(function () {
+                page.off('request', watch);
+                same(
+                  Array.from(new Set(searches)).join(' | '),
+                  titles.slice(3, 6).join(' | '),
+                  'the credits asked about after resting on the fifth',
+                );
+                if (searches.length > 3 * lib.servers.length) {
+                  throw new Error(searches.length + ' searches for three credits');
+                }
+              })
+              .then(function () {
+                return page.evaluate(function () {
+                  const wound = document.querySelector('.sh-credit.on .sh-credit-poster');
+                  const r = wound.getBoundingClientRect();
+                  return { left: Math.round(r.left), right: Math.round(r.right) };
+                });
+              })
+              .then(function (box) {
+                if (box.left < 350 || box.right > 1920) {
+                  throw new Error('the focused credit is off the strip: ' + JSON.stringify(box));
+                }
+                return press('ArrowLeft', 4);
+              })
+              .then(function () {
+                const seen = [];
+                let walk = Promise.resolve();
+                for (let n = 0; n < titles.length; n++) {
+                  walk = walk
+                    .then(function () {
+                      return board();
+                    })
+                    .then(function (now) {
+                      seen.push(
+                        now.credits.find(function (c) {
+                          return c.on;
+                        }).title.text,
+                      );
+                      return press('ArrowRight');
+                    });
+                }
+                return walk.then(function () {
+                  if (seen.join(' | ') !== titles.join(' | ')) {
+                    throw new Error('credits ran "' + seen.join(' | ') + '"');
+                  }
+                  if (seen.indexOf('Hardly Seen') >= 0)
+                    throw new Error('a low-vote credit is listed');
+                });
+              })
+              .then(function () {
+                return openCredit(film.title, function () {
+                  return page
+                    .evaluate(function () {
+                      return document.getElementById('dt-pill').textContent;
+                    })
+                    .then(function (chips) {
+                      if (chips.indexOf('Not available on the server') >= 0) {
+                        throw new Error('the held film opened as not available');
+                      }
+                    });
+                });
+              })
+              .then(function () {
+                return page.waitForTimeout(800);
+              })
+              .then(board)
+              .then(function (b) {
+                same(b.head.pill.text, 'On your server', 'a held credit says so');
+                same(b.head.pill.shown, true, 'the held credit pill shows');
+                const heldOne = b.credits.find(function (c) {
+                  return c.on;
+                });
+                same(heldOne.offTag.shown, false, 'a held credit is not marked absent');
+              })
+              .then(function () {
+                return openCredit('Credit A', function () {
+                  return page
+                    .evaluate(function () {
+                      return document.getElementById('dt-pill').textContent;
+                    })
+                    .then(function (chips) {
+                      if (chips.indexOf('Not available on the server') < 0) {
+                        throw new Error('an unheld credit did not open as not available');
+                      }
+                    });
+                });
+              })
+              .then(board)
+              .then(function (b) {
+                same(b.personState, true, 'BACK from a title did not return to the actor');
+                same(b.paneName.text, first.cast[last].name, 'BACK returned to the same actor');
+                return press('Backspace');
+              })
+              .then(settle)
+              .then(board)
+              .then(function (b) {
+                same(b.personState, false, 'BACK left the actor open');
+                same(b.castState, true, 'BACK did not return to the cast');
+                same(b.actors[last].face.box.width, 220, 'no cast member is focused after BACK');
+                return press('Enter');
+              })
+              .then(function () {
+                return waitFor(
+                  'document.getElementById("show").classList.contains("person")',
+                  'the actor again',
+                  5000,
+                );
+              })
+              .then(function () {
+                return press('ArrowUp');
+              })
+              .then(settle)
+              .then(board)
+              .then(function (b) {
+                same(b.personState, false, '▲ left the actor open');
+                same(
+                  b.actors[last].face.box.width,
+                  220,
+                  '▲ from the top did not return to the cast',
+                );
+              })
+              .then(clearLookups)
+              .then(backToLibrary);
+          },
+        );
       })
   );
 
@@ -2053,7 +2304,67 @@ module.exports = function (h) {
         castLabel: one('#sh-cast-label'),
         cast: one('#sh-cast'),
         faces: all('.sh-actor-face'),
+        castState: view.classList.contains('at-cast'),
+        moreState: view.classList.contains('at-more'),
+        personState: view.classList.contains('person'),
+        actorsShown: document.getElementById('sh-cast').offsetParent !== null,
+        pane: one('#sh-pane'),
+        paneName: one('#sh-pane-name'),
+        paneSub: one('#sh-pane-sub'),
+        paneCount: one('#sh-pane-count'),
+        paneAt: one('#sh-pane-at'),
+        paneOf: one('#sh-pane-of'),
+        actors: Array.prototype.map.call(document.querySelectorAll('.sh-actor'), function (el) {
+          return {
+            on: el.classList.contains('on'),
+            card: info(el),
+            face: info(el.querySelector('.sh-actor-face')),
+            name: info(el.querySelector('.sh-actor-name')),
+            role: info(el.querySelector('.sh-actor-role')),
+          };
+        }),
+        moreLabel: one('#sh-more-label'),
+        more: one('#sh-more'),
+        moreCards: all('.sh-more-card'),
+        pfaceBox: one('.sh-pface'),
+        pface: one('.sh-pface .sh-actor-face'),
+        pfaceName: one('.sh-pface-name'),
+        credits: Array.prototype.map.call(document.querySelectorAll('.sh-credit'), function (el) {
+          function part(name) {
+            return info(el.querySelector('.' + name));
+          }
+          return {
+            on: el.classList.contains('on'),
+            box: info(el).box,
+            year: part('sh-credit-year'),
+            poster: part('sh-credit-poster'),
+            title: part('sh-credit-title'),
+            tv: part('sh-credit-tv'),
+            offTag: part('sh-credit-off'),
+          };
+        }),
       };
+    });
+  }
+
+  /* Which titles the servers hold is cached, so a step that counts the lookups
+     needs them gone first, and the discovery steps need them gone after. */
+  function clearLookups() {
+    return page.evaluate(function () {
+      return new Promise(function (resolve) {
+        const open = indexedDB.open('reflex');
+        open.onsuccess = function () {
+          const tx = open.result.transaction('kv', 'readwrite');
+          const store = tx.objectStore('kv');
+          store.openCursor().onsuccess = function (event) {
+            const cursor = event.target.result;
+            if (!cursor) return;
+            if (String(cursor.key).indexOf('tmdb2:') === 0) cursor.delete();
+            cursor.continue();
+          };
+          tx.oncomplete = resolve;
+        };
+      });
     });
   }
 

@@ -204,24 +204,140 @@
 .sh-actor.on .sh-actor-face { box-shadow: 0 0 0 3px rgba(255, 255, 255, .95); }
 .sh-actor-name, .sh-actor-role { display: none; }
 
-/* ---- an actor, open in place ----
-   The head, the season bar and the episodes make way, and the cast row grows
-   to hold their face, their posters and who they are: 650 tall from 150. */
-
-#show.person #sh-strip, #show.person #sh-seasons, #show.person #sh-cast-label,
-#show.person #sh-head, #show.person #sh-legend { display: none; }
-#show.person #sh-cast { top: 150px; height: 650px; opacity: 1; }
+/* ---- the cast state ----
+   Cast board: the season bar and episodes make way, the faces grow to 190
+   (220 focused) with their names, and More like this sits below at .6. */
 
 .sh-actor {
   -webkit-transition: -webkit-transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
   transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
+  -webkit-transform: translateX(var(--cast-x, 0)); transform: translateX(var(--cast-x, 0));
 }
-#show.person .sh-actor { opacity: 0; }
-#show.person .sh-actor.open {
-  opacity: 1;
-  -webkit-transform: translateX(var(--face-x, 0)); transform: translateX(var(--face-x, 0));
+
+#show.at-cast #sh-seasons, #show.at-cast #sh-strip, #show.at-cast #sh-cast-label,
+#show.person #sh-seasons, #show.person #sh-strip, #show.person #sh-cast-label,
+#show.person #sh-cast { display: none; }
+#show.at-cast #sh-cast { top: 596px; height: 330px; opacity: 1; }
+#show.at-cast .sh-actor { width: 230px; margin-right: 48px; }
+#show.at-cast .sh-actor-face {
+  width: 190px; height: 190px; margin: 0 auto; font-size: 58px; line-height: 190px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
 }
-#sh-cast .pp { --pp-left: 244px; }
+#show.at-cast .sh-actor.on .sh-actor-face {
+  width: 220px; height: 220px; font-size: 68px; line-height: 220px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), 0 20px 50px rgba(0, 0, 0, .55);
+}
+#show.at-cast .sh-actor-name {
+  display: block; margin-top: 16px; font-size: 28px; font-weight: 600;
+  color: rgba(255, 255, 255, .72);
+}
+#show.at-cast .sh-actor.on .sh-actor-name { color: #fff; }
+#show.at-cast .sh-actor-role {
+  display: block; margin-top: 2px; font-size: 22px; color: rgba(255, 255, 255, .55);
+}
+
+#sh-pane {
+  display: none; position: absolute; top: 520px; left: var(--sp-edge); width: 1728px;
+  -webkit-justify-content: space-between; justify-content: space-between;
+  -webkit-align-items: baseline; align-items: baseline;
+}
+#show.at-cast #sh-pane, #show.person #sh-pane { display: -webkit-flex; display: flex; }
+#sh-pane-title { font-family: var(--font-title); font-size: 36px; font-weight: 700; }
+#sh-pane-sub { font-size: 26px; font-weight: 400; color: rgba(255, 255, 255, .6); }
+#sh-pane-count { font-size: 26px; color: rgba(255, 255, 255, .6); }
+#sh-pane-at { font-weight: 600; color: #fff; }
+
+#sh-more-label, #sh-more { display: none; opacity: .6; }
+#sh-more-label {
+  position: absolute; top: 920px; left: var(--sp-edge);
+  font-family: var(--font-title); font-size: 30px; font-weight: 700; line-height: 39px;
+}
+/* 6px of room above and left for the focused poster's ring. */
+#sh-more {
+  position: absolute; top: 960px; left: 90px; width: 1740px; height: 330px;
+  padding: 6px 0 0 6px; white-space: nowrap; overflow: hidden;
+}
+#show.at-cast #sh-more-label, #show.at-cast #sh-more { display: block; }
+.sh-more-card {
+  position: relative; display: inline-block; vertical-align: top;
+  width: 176px; height: 264px; margin-right: 40px; border-radius: 14px; overflow: hidden;
+  background: var(--surface);
+}
+.sh-more-card img { display: block; width: 100%; height: 100%; }
+
+/* ▼ off the cast puts the posters in play: the page rises so they are whole. */
+#show.at-more #sh-more-label, #show.at-more #sh-more { opacity: 1; }
+#show.at-more .sh-more-card { opacity: .6; }
+#show.at-more .sh-more-card.on {
+  opacity: 1; box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), 0 20px 50px rgba(0, 0, 0, .55);
+}
+#sh-pane, #sh-more-label, #sh-more {
+  -webkit-transition: -webkit-transform var(--t-quick) var(--ease), opacity var(--t-quick) var(--ease);
+  transition: transform var(--t-quick) var(--ease), opacity var(--t-quick) var(--ease);
+}
+#show.at-more #sh-head, #show.at-more #sh-pane, #show.at-more #sh-cast,
+#show.at-more #sh-more-label, #show.at-more #sh-more {
+  -webkit-transform: translateY(-380px); transform: translateY(-380px);
+}
+
+/* ---- an actor's titles ----
+   Their face at the left, their credits newest first along the strip. */
+
+#sh-person { display: none; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#show.person #sh-person { display: block; }
+.sh-pface { position: absolute; left: var(--sp-edge); top: 596px; width: 200px; text-align: center; }
+.sh-pface .sh-actor-face {
+  width: 190px; height: 190px; margin: 0 auto; font-size: 62px; line-height: 190px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+}
+.sh-pface-name { margin-top: 14px; font-size: 26px; font-weight: 600; }
+
+/* 20px of padding is where the first credit's ring may spill to. */
+.sh-credits {
+  position: absolute; left: 330px; top: 590px; width: 1590px; height: 430px;
+  padding-left: 20px; box-sizing: border-box; overflow: hidden;
+}
+.sh-credits-track {
+  white-space: nowrap;
+  -webkit-transition: -webkit-transform var(--t-quick) var(--ease);
+  transition: transform var(--t-quick) var(--ease);
+  -webkit-transform: translateX(var(--strip-x, 0)); transform: translateX(var(--strip-x, 0));
+}
+.sh-credit { display: inline-block; vertical-align: top; width: 176px; margin-right: 36px; }
+.sh-credit.on { width: 210px; }
+.sh-credit-year {
+  height: 36px; font-family: var(--font-title); font-size: 28px; font-weight: 700; line-height: 28px;
+  color: rgba(255, 255, 255, .6);
+}
+.sh-credit.on .sh-credit-year { color: #fff; }
+.sh-credit-poster {
+  position: relative; width: 176px; height: 264px; border-radius: 14px; overflow: hidden;
+  background: var(--surface); box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+}
+.sh-credit.on .sh-credit-poster {
+  width: 210px; height: 315px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), 0 20px 50px rgba(0, 0, 0, .55);
+}
+.sh-credit.off .sh-credit-poster { opacity: .45; }
+.sh-credit-poster img { display: block; width: 100%; height: 100%; }
+.sh-credit-shade {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 40%;
+  background-image: -webkit-linear-gradient(bottom, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0));
+  background-image: linear-gradient(0deg, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0));
+}
+.sh-credit-title {
+  position: absolute; left: 14px; right: 14px; bottom: 16px; white-space: normal;
+  font-family: var(--font-title); font-size: 18px; font-weight: 700; line-height: 1.05;
+  letter-spacing: 2px; text-transform: uppercase;
+}
+.sh-credit.on .sh-credit-title { font-size: 22px; }
+.sh-credit-tv, .sh-credit-off {
+  position: absolute; top: 10px; border-radius: 8px; background: rgba(0, 0, 0, .6);
+  font-size: 18px; font-weight: 600;
+}
+.sh-credit-tv { right: 10px; padding: 2px 10px; }
+.sh-credit-off { display: none; left: 10px; padding: 3px 10px; }
+.sh-credit.off .sh-credit-off { display: block; }
 
 /* ---- holding OK on an episode ----
    6e: the page goes behind a scrim, every card but the held one dims, and a box

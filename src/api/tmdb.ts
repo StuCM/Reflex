@@ -245,7 +245,13 @@ interface PersonBody {
   deathday?: string | null;
   place_of_birth?: string | null;
   profile_path?: string | null;
-  combined_credits?: { cast?: TmdbResult[] };
+  combined_credits?: { cast?: (TmdbResult & { character?: string; overview?: string })[] };
+}
+
+/** A credit with the part played and the synopsis, which a tile does not need. */
+export interface TmdbCredit extends TmdbFilm {
+  character?: string;
+  overview?: string;
 }
 
 /** An actor's dates, place and acting credits, in TMDB's order. */
@@ -262,6 +268,11 @@ export async function person(id: string): Promise<TmdbPerson> {
     profile: body.profile_path ?? null,
     credits: cast
       .filter((credit) => goodEnough(credit))
-      .map((credit) => film(credit, credit.media_type === 'tv' ? 'tv' : 'movie')),
+      .map((credit) =>
+        Object.assign(film(credit, credit.media_type === 'tv' ? 'tv' : 'movie'), {
+          character: credit.character ?? '',
+          overview: credit.overview ?? '',
+        }),
+      ),
   };
 }

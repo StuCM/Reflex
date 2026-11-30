@@ -3,12 +3,18 @@
    is checked as you rest on it. Held, OK opens a menu against the card, which
    is why OK here acts on release. */
 import { photoUrl, posterUrl, themeUrl } from '../api/plex/images';
-import { scrobble as plexScrobble, unscrobble as plexUnscrobble } from '../api/plex/library';
+import {
+  scrobble as plexScrobble,
+  tmdbId,
+  unscrobble as plexUnscrobble,
+} from '../api/plex/library';
 import { createHold } from '../view/hold';
+import * as tmdb from '../api/tmdb';
 import * as youtube from '../api/youtube';
 import { KEY, clamp, debug, isBack, show as showView, toast } from '../core/ui';
 import * as art from '../data/art';
 import * as cached from '../data/cached';
+import * as discovery from '../data/discovery';
 import * as guard from '../data/guard';
 import * as merge from '../data/merge';
 import * as meta from '../data/meta';
@@ -41,6 +47,12 @@ const stripElement = must('sh-strip');
 const episodesElement = must('sh-episodes');
 const castLabelElement = must('sh-cast-label');
 const castElement = must('sh-cast');
+const paneNameElement = must('sh-pane-name');
+const paneSubElement = must('sh-pane-sub');
+const paneAtElement = must('sh-pane-at');
+const paneOfElement = must('sh-pane-of');
+const personElement = must('sh-person');
+const moreElement = must('sh-more');
 const recapsElement = must('sh-recaps');
 const headElement = must('sh-head');
 const themeElement = must('theme') as HTMLAudioElement;
@@ -71,6 +83,8 @@ const SETTLE = 300;
 const CAST_MAX = 9;
 /** Asked of Plex for a face drawn at 150px, near twice over for the panel's own scaling. */
 const FACE_ASKED = 240;
+/** Posters in More like this: eight fit across, so it never has to wind. */
+const MORE_MAX = 8;
 /** Recap cards on screen at once, at 222px each. */
 const RECAP_POOL = 7;
 const RECAP_LEAD = 2;
@@ -78,7 +92,9 @@ const RECAP_LEAD = 2;
 /** Enough to reopen the series page on the same actor and credit. */
 export interface ActorState {
   name: string;
+  /** The credit, or the More like this poster when `more` is set. */
   credit: number;
+  more?: boolean;
   at?: { season?: number; episode?: number };
 }
 
@@ -104,16 +120,26 @@ let episodeIndex = 0;
 let stripShift = 0;
 let cast: PlexTag[] = [];
 let castIndex = 0;
-let zone: 'seasons' | 'episodes' | 'cast' | 'person' | 'recaps' = 'episodes';
+let zone: 'seasons' | 'episodes' | 'cast' | 'more' | 'person' | 'recaps' = 'episodes';
 let castIds: CastId[] = [];
 /** The actor open in place, or null. */
 let opened: {
-  panel: personView.PersonPanel;
+  strip: personView.CreditStrip;
   name: string;
-  credits: TmdbFilm[];
+  role: string;
+  credits: tmdb.TmdbCredit[];
+  /** Per credit, whether the servers hold it; made when first asked about. */
+  entries: (DiscoveryEntry | undefined)[];
   index: number;
-  card: HTMLElement;
 } | null = null;
+/** What TMDB says resembles the show, asked the first time the cast state opens. */
+let more: TmdbFilm[] = [];
+let moreIndex = 0;
+let moreAsked: Promise<void> | null = null;
+/** Per actor name, the "Also in …" line, once their credits have been read. */
+let alsoLines: Record<string, string> = {};
+let actorTimer: ReturnType<typeof setTimeout> | null = null;
+let creditTimer: ReturnType<typeof setTimeout> | null = null;
 let recaps: Recap[] | null = null;
 let recapIndex = 0;
 let searching = false;
@@ -192,33 +218,96 @@ function seasonHero(): [string, string, string] {
   ];
 }
 
+interface Hero {
+  title: string;
+  words: [string, string, string];
+  pill: string;
+}
+
+function kind(credit: TmdbFilm): string {
+  return credit.media === 'tv' ? 'Show' : 'Film';
+}
+
+function creditLine(credit: TmdbFilm): string {
+  return [credit.year, kind(credit)].filter(Boolean).join(' · ');
+}
+
+/* The cast board's hero is the focused actor, the actor board's the focused
+   credit; neither has a service to name. */
+function peopleHero(): Hero | null {
+  if (zone === 'cast') {
+    const role = cast[castIndex];
+    const also = alsoLines[role?.tag ?? ''];
+    return {
+      title: role?.tag ?? '',
+      words: [
+        `Cast · ${castIndex + 1} of ${cast.length}`,
+        role?.role ?? '',
+        also ? `Also in ${also}` : '',
+      ],
+      pill: '',
+    };
+  }
+  if (zone === 'more') {
+    const film = more[moreIndex];
+    return {
+      title: film?.title ?? '',
+      words: ['More like this', film ? creditLine(film) : '', ''],
+      pill: '',
+    };
+  }
+  if (zone !== 'person' || !opened) return null;
+  const credit = opened.credits[opened.index];
+  if (!credit) return { title: opened.name, words: ['', 'No other credits listed.', ''], pill: '' };
+  const held = opened.entries[opened.index]?._availability === 'held';
+  return {
+    title: credit.title,
+    words: [
+      [opened.name, credit.character, credit.year].filter(Boolean).join(' · '),
+      creditLine(credit),
+      credit.overview ?? '',
+    ],
+    pill: held ? 'On your server' : '',
+  };
+}
+
 function paintHero(): void {
   if (!show) return;
-  const words: [string, string, string] =
-    zone === 'seasons' && seasons[seasonIndex]
+  const named = peopleHero();
+  const words: [string, string, string] = named
+    ? named.words
+    : zone === 'seasons' && seasons[seasonIndex]
       ? seasonHero()
       : episodes[episodeIndex]
         ? episodeHero(episodeIndex)
         : ['', '', show.summary ?? ''];
+  const pillText = named ? named.pill : pill();
   eyebrowElement.textContent = words[0];
-  titleElement.textContent = show.title ?? '';
+  titleElement.textContent = named ? named.title : (show.title ?? '');
   metaElement.textContent = words[1];
   summaryElement.textContent = words[2];
-  const service = facts?.service ?? null;
+  const service = named ? null : (facts?.service ?? null);
   serviceElement.classList.toggle('hidden', !service);
   serviceNameElement.textContent = service ? service.name : '';
   const logo = service?.logo ? art.url(service.logo, 'w92') : '';
   logoElement.classList.toggle('hidden', !logo);
   if (logo && logoElement.getAttribute('src') !== logo) logoElement.src = logo;
-  pillElement.textContent = pill();
-  pillElement.classList.toggle('hidden', !pill());
+  pillElement.textContent = pillText;
+  pillElement.classList.toggle('hidden', !pillText);
   legend(legendElement, legendEntries(), true);
   paintCount();
 }
 
+function okWord(episode: PlexItem | undefined): string {
+  if (zone === 'seasons') return 'Open season';
+  if (zone === 'cast') return 'See their titles';
+  if (zone === 'more' || zone === 'person') return 'Open';
+  return episode?.viewOffset ? 'Resume' : 'Play';
+}
+
 function legendEntries(): LegendEntry[] {
   const episode = episodes[episodeIndex];
-  const okLabel = zone === 'seasons' ? 'Open season' : episode?.viewOffset ? 'Resume' : 'Play';
+  const okLabel = okWord(episode);
   return [
     { key: 'ok', label: okLabel },
     { key: 'yellow', label: 'Add to list' },
@@ -365,15 +454,23 @@ function renderCast(): void {
   focusCast();
 }
 
-function actorCard(role: PlexTag): HTMLDivElement {
-  const name = role.tag ?? '';
+function faceOf(role: PlexTag): HTMLSpanElement {
   const face = span('sh-actor-face');
   const url = photoUrl(servers.of(show), role.thumb, FACE_ASKED, FACE_ASKED);
   /* Initials rather than an empty disc: plenty of a library has no photographs. */
   if (url) face.style.setProperty('--face', `url("${url}")`);
-  else face.textContent = initials(name);
+  else face.textContent = initials(role.tag ?? '');
+  return face;
+}
+
+function actorCard(role: PlexTag): HTMLDivElement {
   const actor = div('sh-actor');
-  put(actor, face, div('sh-actor-name', name), div('sh-actor-role', role.role ?? ''));
+  put(
+    actor,
+    faceOf(role),
+    div('sh-actor-name', role.tag ?? ''),
+    div('sh-actor-role', role.role ?? ''),
+  );
   return actor;
 }
 
@@ -384,10 +481,101 @@ function initials(name: string): string {
     .join('');
 }
 
+/** Faces on screen across the cast state, which is 278 to a column. */
+const CAST_COLUMNS = 6;
+const CAST_STRIDE = 278;
+
 function focusCast(): void {
   const faces = castElement.children;
   for (let at = 0; at < faces.length; at++) {
     (faces[at] as HTMLElement).classList.toggle('on', at === castIndex && zone === 'cast');
+  }
+  const wound = clamp(castIndex - 3, 0, Math.max(0, cast.length - CAST_COLUMNS));
+  castElement.style.setProperty('--cast-x', zone === 'cast' ? `${-wound * CAST_STRIDE}px` : '0px');
+  paintPane();
+  if (zone === 'cast') readActor();
+}
+
+/* The cast board's own header, and the actor board's: a name and a position. */
+function paintPane(): void {
+  const actor = zone === 'person' ? opened : null;
+  const total = actor ? actor.credits.length : cast.length;
+  const at = actor ? actor.index : castIndex;
+  paneNameElement.textContent = actor ? `${actor.name} ` : 'Cast';
+  paneSubElement.textContent = actor ? '\u00a0Newest first' : '';
+  paneAtElement.textContent = total ? String(at + 1) : '0';
+  paneOfElement.textContent = String(total);
+}
+
+function paintZone(): void {
+  viewElement.classList.toggle('at-cast', zone === 'cast' || zone === 'more');
+  viewElement.classList.toggle('at-more', zone === 'more');
+  viewElement.classList.toggle('person', zone === 'person');
+}
+
+/* Which other titles an actor has been in, read once they have been rested on:
+   a TMDB request per face walked past would be a request per key. */
+function readActor(): void {
+  if (actorTimer) clearTimeout(actorTimer);
+  const role = cast[castIndex];
+  const known = role?.tag ? people.match(role.tag, castIds) : undefined;
+  if (!role?.tag || !known || alsoLines[role.tag] !== undefined) return;
+  const mine = generation;
+  actorTimer = setTimeout(() => {
+    void people.person(known.id).then(
+      (got) => {
+        if (mine !== generation || !show) return;
+        alsoLines[role.tag as string] = people.alsoIn(
+          people.newestFirst(got.credits),
+          show.title ?? '',
+        );
+        if (zone === 'cast' && cast[castIndex] === role) paintHero();
+      },
+      (error: Error) => debug(`person: ${error.message}`),
+    );
+  }, SETTLE);
+}
+
+/* ---------- more like this ---------- */
+
+async function loadMore(): Promise<void> {
+  const id = Number((tmdbId(show) ?? '').replace('tv/', ''));
+  if (moreAsked) return moreAsked;
+  if (!id || !tmdb.enabled()) return;
+  const mine = generation;
+  moreAsked = (async () => {
+    try {
+      const got = await tmdb.recommendationsFor(id, 'tv');
+      if (mine !== generation) return;
+      more = got.films.filter((film) => film.poster_path).slice(0, MORE_MAX);
+      renderMore();
+    } catch (error) {
+      debug(`more like this: ${(error as Error).message}`);
+      moreAsked = null;
+    }
+  })();
+  return moreAsked;
+}
+
+function renderMore(): void {
+  fill(
+    moreElement,
+    ...more.map((film) => {
+      const card = div('sh-more-card');
+      const poster = document.createElement('img');
+      poster.src = art.url(film.poster_path ?? '', 'w342');
+      poster.alt = '';
+      put(card, poster);
+      return card;
+    }),
+  );
+  focusMore();
+}
+
+function focusMore(): void {
+  const cards = moreElement.children;
+  for (let at = 0; at < cards.length; at++) {
+    (cards[at] as HTMLElement).classList.toggle('on', at === moreIndex && zone === 'more');
   }
 }
 
@@ -396,17 +584,22 @@ function focusCast(): void {
 function goZone(to: typeof zone): void {
   zone = to;
   if (to === 'cast') castIndex = clamp(castIndex, 0, Math.max(0, cast.length - 1));
+  if (to === 'more') moreIndex = clamp(moreIndex, 0, Math.max(0, more.length - 1));
+  paintZone();
   renderSeasons();
   focusEpisodes();
   focusCast();
+  focusMore();
   renderRecaps();
+  if (to === 'cast') void loadMore();
 }
 
-/* Down the page: the cast, then the recaps strip when there is a key for it.
-   A show with neither stays where it is. */
+/* Down the page: the cast, the posters under it, then the recaps strip when
+   there is a key for it. A show with none of them stays where it is. */
 function stepDown(): void {
   if (zone === 'episodes' && cast.length) goZone('cast');
-  else if (youtube.enabled()) goZone('recaps');
+  else if (zone === 'cast' && more.length) goZone('more');
+  else if (zone !== 'recaps' && youtube.enabled()) goZone('recaps');
 }
 
 /* The recaps strip, which costs nothing to draw: one action until it is
@@ -670,12 +863,20 @@ export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
   cast = [];
   castIds = [];
   opened = null;
-  viewElement.classList.remove('person');
+  fill(personElement);
+  more = [];
+  moreIndex = 0;
+  moreAsked = null;
+  alsoLines = {};
+  if (actorTimer) clearTimeout(actorTimer);
+  if (creditTimer) clearTimeout(creditTimer);
+  fill(moreElement);
   seasonIndex = 0;
   seasonsShift = 0;
   episodeIndex = 0;
   castIndex = 0;
   zone = 'episodes';
+  paintZone();
   verdicts = {};
   recaps = null;
   recapIndex = 0;
@@ -737,6 +938,8 @@ export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
 function close(): void {
   if (checkTimer) clearTimeout(checkTimer);
   if (seasonTimer) clearTimeout(seasonTimer);
+  if (actorTimer) clearTimeout(actorTimer);
+  if (creditTimer) clearTimeout(creditTimer);
   okHold.cancel();
   silence();
   show = null;
@@ -908,16 +1111,27 @@ function seasonsKey(code: number): void {
   }
 }
 
-/* Reopened from a title the actor's page led to: needs both the roles and the
-   TMDB ids, which arrive separately. */
+/* Reopened from a title the actor's page, or More like this, led to: the
+   actor needs both the roles and the TMDB ids, which arrive separately. */
 function resumeActor(): void {
   const want = options.actor;
-  if (!want || !cast.length || !castIds.length) return;
+  if (!want) return;
+  if (want.more) {
+    options.actor = undefined;
+    const mine = generation;
+    moreIndex = want.credit;
+    void loadMore().then(() => {
+      if (mine === generation && more.length) goZone('more');
+    });
+    return;
+  }
+  if (!cast.length || !castIds.length) return;
   options.actor = undefined;
   const at = cast.findIndex((role) => role.tag === want.name);
   if (at < 0) return;
   castIndex = at;
   zone = 'cast';
+  paintZone();
   focusEpisodes();
   focusCast();
   void openPerson(want.credit);
@@ -930,8 +1144,7 @@ function refuse(why: string): void {
 
 async function openPerson(credit = 0): Promise<void> {
   const role = cast[castIndex];
-  const card = castElement.children[castIndex] as HTMLElement | undefined;
-  if (!role?.tag || !card) return refuse('No name for this actor');
+  if (!role?.tag) return refuse('No name for this actor');
   if (!castIds.length) return refuse('Still reading the cast, try again in a moment');
   const known = people.match(role.tag, castIds);
   if (!known) return refuse(`No credits found for ${role.tag}`);
@@ -949,31 +1162,63 @@ async function openPerson(credit = 0): Promise<void> {
     debug(`person: ${role.tag} arrived after the page had moved on`);
     return;
   }
-  const credits = people.newestFirst(got.credits);
-  const panel = personView.build(got, role.tag, credits);
+  const credits = people.newestFirst(got.credits as tmdb.TmdbCredit[]);
+  const strip = personView.creditStrip(credits);
+  const face = div('sh-pface');
+  put(face, faceOf(role), div('sh-pface-name', role.tag));
+  fill(personElement, face, strip.root);
   opened = {
-    panel,
+    strip,
     name: role.tag,
+    role: role.role ?? '',
     credits,
+    entries: credits.map(() => undefined),
     index: personView.step(credit, 0, credits.length),
-    card,
   };
-  personView.focus(panel, opened.index);
-  card.style.setProperty('--face-x', `${-card.offsetLeft}px`);
-  card.classList.add('open');
-  put(castElement, panel.root);
-  viewElement.classList.add('person');
   zone = 'person';
+  paintZone();
+  focusCredit();
+}
+
+/* The ring, the header and the hero follow the credit; whether the servers hold
+   it is asked once the focus has rested. */
+function focusCredit(): void {
+  if (!opened) return;
+  personView.focusCredit(opened.strip, opened.index);
+  paintPane();
+  paintHero();
+  if (creditTimer) clearTimeout(creditTimer);
+  creditTimer = setTimeout(askCredits, SETTLE);
+}
+
+/* The focused credit and the one either side: each is two searches, so the
+   rest of a long career waits until it is walked to. */
+function askCredits(): void {
+  const here = opened;
+  if (!here) return;
+  const first = Math.max(0, here.index - 1);
+  const last = Math.min(here.credits.length - 1, here.index + 1);
+  for (let at = first; at <= last; at++) {
+    const credit = here.credits[at] as TmdbFilm;
+    const entry = here.entries[at] ?? discovery.entry(credit);
+    here.entries[at] = entry;
+    void discovery.resolve(entry).then(() => {
+      if (opened !== here) return;
+      personView.markAbsent(here.strip, at, entry._availability === 'absent');
+      if (at === here.index) paintHero();
+    });
+  }
 }
 
 function closePerson(): void {
   if (!opened) return;
-  castElement.removeChild(opened.panel.root);
-  opened.card.classList.remove('open');
+  if (creditTimer) clearTimeout(creditTimer);
+  fill(personElement);
   opened = null;
-  viewElement.classList.remove('person');
   zone = 'cast';
+  paintZone();
   focusCast();
+  paintHero();
 }
 
 function personKey(code: number): void {
@@ -983,7 +1228,7 @@ function personKey(code: number): void {
   } else if (code === KEY.LEFT || code === KEY.RIGHT) {
     const delta = code === KEY.LEFT ? -1 : 1;
     opened.index = personView.step(opened.index, delta, opened.credits.length);
-    personView.focus(opened.panel, opened.index);
+    focusCredit();
   } else if (code === KEY.OK) {
     const credit = opened.credits[opened.index];
     const episode = episodes[episodeIndex];
@@ -1004,9 +1249,40 @@ function castKey(code: number): void {
   else if (code === KEY.LEFT && castIndex > 0) {
     castIndex--;
     focusCast();
+    paintHero();
   } else if (code === KEY.RIGHT && castIndex < cast.length - 1) {
     castIndex++;
     focusCast();
+    paintHero();
+  } else if (isBack(code)) {
+    close();
+  }
+}
+
+function moreKey(code: number): void {
+  if (code === KEY.UP) {
+    goZone('cast');
+  } else if (code === KEY.DOWN) {
+    stepDown();
+  } else if (code === KEY.LEFT && moreIndex > 0) {
+    moreIndex--;
+    focusMore();
+    paintHero();
+  } else if (code === KEY.RIGHT && moreIndex < more.length - 1) {
+    moreIndex++;
+    focusMore();
+    paintHero();
+  } else if (code === KEY.OK) {
+    const film = more[moreIndex];
+    const episode = episodes[episodeIndex];
+    if (film) {
+      options.onOpenTitle?.(film, {
+        name: '',
+        credit: moreIndex,
+        more: true,
+        at: { season: episode?.parentIndex, episode: episode?.index },
+      });
+    }
   } else if (isBack(code)) {
     close();
   }
@@ -1014,7 +1290,7 @@ function castKey(code: number): void {
 
 function recapsKey(code: number): void {
   if (code === KEY.UP) {
-    goZone(cast.length ? 'cast' : 'episodes');
+    goZone(more.length ? 'more' : cast.length ? 'cast' : 'episodes');
   } else if (code === KEY.LEFT && recapIndex > 0) {
     recapIndex--;
     renderRecaps();
@@ -1043,6 +1319,10 @@ export function key(code: number): boolean {
   }
   if (zone === 'cast') {
     castKey(code);
+    return true;
+  }
+  if (zone === 'more') {
+    moreKey(code);
     return true;
   }
   if (zone === 'person') {
