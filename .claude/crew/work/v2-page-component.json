@@ -1,0 +1,96 @@
+{
+  "title": "One page component: every browse page is config",
+  "summary": "Pages are plain-data definitions (title, look, hero, rows with sources and tiles) built by one loader and one renderer; Movies/TV first, then Home+Discover, Kids, Collections and Servers in grids. Fixes per-page divergence, including Movies' repaint cost on the B8.",
+  "stage": "approve",
+  "questions": [],
+  "gaps": [
+    {
+      "id": "g-perf",
+      "text": "Movies jank measured on the B8: JS + XHR handling of per-tile TMDB detail lookups; CSS suspects ruled out by probes.",
+      "next": "099; orchestrator re-measures after merge"
+    }
+  ],
+  "findings": [],
+  "brief": {
+    "shape": "replace",
+    "target": [
+      {
+        "path": "src/screen/browse.ts",
+        "line": 899,
+        "name": "loadView and the five other loaders"
+      },
+      {
+        "path": "src/screen/browse.ts",
+        "line": 188,
+        "name": "board = viewKey === movies|tv"
+      },
+      {
+        "path": "src/core/config.ts",
+        "line": 95,
+        "name": "pageRows / kidsCategories"
+      }
+    ],
+    "direction": "Replace the per-page loaders and the derived board flag with PageDef data plus one loadPage and one renderer, moving pages over one at a time, with the per-key rendering rules the B8 measurements require.",
+    "rejected": [
+      {
+        "option": "Keep fixing each page's loader and CSS separately",
+        "why": "the same fix landed on Home but not Movies (084); Stuart: every page is the same"
+      },
+      {
+        "option": "Page definitions as code (functions per page)",
+        "why": "Stuart wants pages user-configurable later; data only"
+      }
+    ],
+    "decided": [
+      "We should have one page built and then we just send different config to build the different pages",
+      "Lets simplify the app into core reusable components",
+      "Yes but lets put the top 10 below the continue watching now",
+      "Keep recently added at the bottom and thats it",
+      "These go into the server menu and that should take you to a grid view where you can pick the server and then ... options for movies tv shows ... then it gives you the rows",
+      "kids keep continue watching",
+      "Collections stay as they are ... only change is to put the collections in a grid view you click on and then another grid view of the movies",
+      "lets just keep that in the home for now to test how it feels (trailers, in cinemas)",
+      "Keep both (Your next episodes and Discover's trending rows on Home)"
+    ],
+    "exploring": [
+      "make this configurable for a user so they can move stuff round add rows etc. Not for now"
+    ]
+  },
+  "order": [
+    "099",
+    "094",
+    "095",
+    "096",
+    "097",
+    "098"
+  ],
+  "challenge": {
+    "verdict": "QUESTION",
+    "points": [
+      {
+        "q": "Split the per-key render rules into a measured task before 094?",
+        "evidence": "rail.ts:319-321; css/v2.css:188-204; config.ts:120-127",
+        "if": "new 099 first; 094 a pure refactor",
+        "answer": "Orchestrator: yes \u2014 099 built from B8 probes; 094 steps 4/6 and per-key DoD removed."
+      },
+      {
+        "q": "Home rows: also Your next episodes and Discover's trending rows?",
+        "evidence": "docs/v2-decisions.md Pages; browse.ts:950-960",
+        "if": "cut 095 to five rows",
+        "answer": "Stuart: \"Keep both\"."
+      },
+      {
+        "q": "Where do grid screens' keys and state live?",
+        "evidence": "src/app.ts:478-493,526; browse.ts at max-lines",
+        "if": "add src/screen/grids.ts, app.ts, ui.ts",
+        "answer": "Orchestrator: added to 097 and 098."
+      },
+      {
+        "q": "Run after 088-092?",
+        "evidence": "shared files across the groups",
+        "if": "order after them",
+        "answer": "Orchestrator: 094 after 088-092 and 099; 095 after 088."
+      }
+    ]
+  }
+}
