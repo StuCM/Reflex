@@ -1,11 +1,11 @@
 ---
 id: 085
 slug: new-on-each-service
-status: approved
+status: review
 branch: crew/085-new-on-each-service
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - src/core/config.ts
@@ -28,6 +28,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: 4a20dfb31f42306ac7bf72bf0afbd9cf8ac95766
+gateAt: 2026-11-30T13:17:01.690Z
 ---
 
 # New on each service: rows of this week's releases, so a new film is there the day after it lands
@@ -84,7 +87,14 @@ None. Base `feat/v2`.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+Round 1: PASS. Gap noted: Discover/TV smoke checks row names only; first-title check is on Movies.
 
 ## Worker notes
+- config.ts: four New on rows per page (kind provider, newest, minVotes 5) after Popular; Discover gets New on Netflix and Prime Video.
+- tmdb.ts: onProvider takes floor and newest; date computed at fetch time, not in config (fresher, less code).
+- discovery.ts: pageKey adds `new:`. types/plex.d.ts: `newest` field.
+- mock-tmdb.js: date-sorted discover leads with unheld 'Just Released' at 12 votes.
+- tmdb.test.ts: floor, date sort, 12-vote survival. smoke: row lists/counts, first title, topRow presses 12 to 17.
+- deck area has a pre-existing flake on base ("refreshed deck is what the cache holds").
 
 ## Graph writes proposed
