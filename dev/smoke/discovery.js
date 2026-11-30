@@ -90,7 +90,7 @@ module.exports = function (h) {
           '!document.getElementById("detail").classList.contains("hidden") &&' +
             ' document.getElementById("dt-title").textContent.trim() === ' +
             JSON.stringify(title) +
-            ' && document.getElementById("dt-chips").textContent' +
+            ' && document.getElementById("dt-pill").textContent' +
             '.indexOf("Not available on the server") >= 0' +
             ' && document.getElementById("dt-summary").textContent' +
             '.indexOf("TMDB overview for") >= 0' +
@@ -108,6 +108,12 @@ module.exports = function (h) {
         ) {
           throw new Error('a title nobody holds has a Play button');
         }
+        /* TMDB's trailers need no copy, so an unheld title has them too. */
+        return waitFor(
+          'Array.prototype.map.call(document.querySelectorAll("#dt-extras .dt-extra"),' +
+            ' function (e) { return e.textContent; }).join("|") === "Official Trailer|Teaser"',
+          "the unheld title's TMDB trailer and teaser",
+        );
       })
       .then(function () {
         return page.keyboard.press('Enter');
@@ -354,21 +360,16 @@ module.exports = function (h) {
             })
             /* The same page the library screen opens, with the same verdict on
              the same copy — nothing about it knows it came from TMDB. */
-            .then(function () {
-              return waitFor(
-                '(function(){var c=document.querySelector("#dt-actions .dt-act-cap");' +
-                  'return c && !/checking/.test(c.textContent);})()',
-                'a verdict on the selected copy',
-                20000,
-              );
-            })
+            .then(h.waitForVerdict)
             .then(actionRow)
             .then(function (row) {
               const play = row.find(function (a) {
                 return a.act === 'play';
               });
               if (!play) throw new Error('no Play button on the page');
-              if (!play.caption) throw new Error('Play says nothing about what it would do');
+              if (!play.verdict || /checking/.test(play.verdict)) {
+                throw new Error('no verdict on the copy Play would use: ' + play.verdict);
+              }
               if (!metadataReads.length) throw new Error('a held page read no Plex metadata');
             })
             .then(function () {

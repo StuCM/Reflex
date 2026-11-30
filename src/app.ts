@@ -459,7 +459,7 @@ function onKey(event: KeyboardEvent) {
     return;
   }
 
-  if (code === KEY.YELLOW && hasToken()) {
+  if (code === KEY.YELLOW && hasToken() && view() !== 'detail') {
     for (let step = 0; step < 4 && view() !== 'browse'; step++) dispatch(KEY.BACK);
     if (view() === 'browse') {
       browse.openKids();

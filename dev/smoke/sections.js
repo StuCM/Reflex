@@ -377,9 +377,8 @@ module.exports = function (h) {
             })
             .then(detailFace)
             .then(function (st) {
-              const chips = st.chips.join(' | ');
-              const m = chips.match(/S(\d+)E(\d+)/);
-              if (!m) throw new Error('no season/episode among the chips: ' + chips);
+              const m = st.meta.match(/S(\d+)E(\d+)/);
+              if (!m) throw new Error('no season/episode in the meta line: ' + st.meta);
               if (Number(m[2]) === ep.episode) {
                 throw new Error('moving down stayed on episode ' + ep.episode);
               }

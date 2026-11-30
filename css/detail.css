@@ -1,275 +1,223 @@
-/* The film page: the artwork and its shade, everything the film is down the
-   left, the action row's own columns, the chooser, the extras and the cast. */
+/* The film page (MovieDetail): the head down the left, the legend on the right,
+   the buttons, the cast and the trailers. Chromium 53: no grid and no flex gap,
+   so every block is placed absolutely and spaced with margins.
 
-/* ---- detail ----
-   Chromium 53: no grid, so the columns are absolutely positioned. The artwork
-   is a static background image, never animated. */
+   Three states: at rest the buttons have the focus and the cast is a dimmed
+   strip; .cast is the board's cast state, the buttons gone and the faces
+   grown; .down lifts the trailers to where the cast was. */
 
-#dt-art {
-  position: absolute; top: 0; right: 0; width: 1100px; height: 620px;
-  background-image: var(--art, none);
-  background-position: center; background-size: cover;
-  opacity: 0.5;
-}
+#detail { overflow: hidden; }
 
-/* Two flat gradients rather than a blur: blurring a 1100px image on this SoC
-   costs a frame we do not have. */
-#dt-shade {
-  position: absolute; top: 0; left: 0; width: 1920px; height: 620px;
-  background-image: -webkit-linear-gradient(left, var(--bg) 0%, var(--bg) 42%, rgba(9, 10, 17, 0) 100%);
-  background-image: linear-gradient(to right, var(--bg) 0%, var(--bg) 42%, rgba(9, 10, 17, 0) 100%);
-}
+/* ---- the head ---- */
 
-/* Everything the film is, down the left of the art rather than beside it: the
-   kicker, the title, the chips, the ratings and the description, each on its
-   own line. No grid on Chromium 53, so every line is placed absolutely and
-   nothing below it can be pushed about by a missing one.
+#dt-head { position: absolute; top: 150px; left: var(--sp-edge); width: 1200px; }
 
-   Every size and gap below is screen 6c's, which is authored at 1920 — the one
-   deliberate difference is that the page keeps its tagline and its names line,
-   which the design does not have, and they take a 6c gap each. The margin is
-   --sp-edge, the browse screen's: the two disagreeing is what read as cramped
-   more than any single gap did. */
-#dt-header { position: absolute; top: 0; left: 0; width: 1920px; height: 500px; }
-
-#dt-body { position: absolute; top: 506px; left: var(--sp-edge); width: 1728px; }
-
-#dt-kicker {
-  position: absolute; top: 96px; left: var(--sp-edge); width: 1048px;
-  font-size: 23px; line-height: 1.2; letter-spacing: 0.24em;
-  text-transform: uppercase; color: var(--ac2);
+#dt-eyebrow {
+  height: 29px; font-size: 24px; font-weight: 600; line-height: 29px;
+  letter-spacing: 3px; text-transform: uppercase; color: var(--ac);
   white-space: nowrap; overflow: hidden;
 }
 
 #dt-title {
-  position: absolute; top: 136px; left: var(--sp-edge); width: 1048px;
-  font-size: 72px; font-weight: 500; line-height: 1.04; letter-spacing: -0.03em;
+  height: 92px; margin-top: 8px;
+  font-family: var(--font-title); font-size: 92px; font-weight: 700; line-height: 1;
+  letter-spacing: -1px; text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-#dt-chips {
-  position: absolute; top: 229px; left: var(--sp-edge); width: 1048px;
-  height: 36px; white-space: nowrap; overflow: hidden;
+#dt-info {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  height: 44px; margin-top: 16px; white-space: nowrap;
 }
-
-.dt-chip {
-  display: inline-block; vertical-align: middle; margin-right: 24px;
-  font-size: 25px; line-height: 32px; color: var(--dim);
+#dt-service {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  margin-right: 28px;
 }
-.dt-chip.unavailable { color: var(--ac2); border-color: var(--ac2); }
-.dt-chip.out {
-  padding: 0 10px; border: 1px solid var(--soft); border-radius: var(--r-tag);
-  font-size: 21px; color: var(--fg);
+#dt-logo {
+  display: block; width: 44px; height: 44px; border-radius: 12px; overflow: hidden;
+  background: rgba(255, 255, 255, .12);
 }
-
-#dt-ratings {
-  position: absolute; top: 281px; left: var(--sp-edge); width: 1048px;
-  height: 32px; white-space: nowrap; overflow: hidden;
-}
-
-.dt-rating { display: inline-block; vertical-align: top; margin-right: 40px; }
-.dt-rating .dt-glyph { vertical-align: -4px; color: var(--ac2); }
-.dt-rating-text {
-  margin-left: 10px; font-size: 25px; line-height: 24px; color: var(--fg);
-}
-
-#dt-tagline {
-  position: absolute; top: 329px; left: var(--sp-edge); width: 1048px;
-  font-size: 23px; color: var(--dim); font-style: italic;
-  white-space: nowrap; overflow: hidden;
+#dt-logo-img { display: block; width: 44px; height: 44px; }
+#dt-svc-name { margin-left: 12px; font-size: 26px; font-weight: 600; }
+#dt-meta { margin-right: 28px; font-size: 28px; color: rgba(255, 255, 255, .78); }
+#dt-pill {
+  padding: 4px 16px; border: 1px solid var(--ac); border-radius: 999px;
+  font-size: 22px; font-weight: 600; line-height: 26px; color: var(--ac);
 }
 
 #dt-summary {
-  position: absolute; top: 373px; left: var(--sp-edge); width: 1048px;
-  font-size: 25px; line-height: 1.45; color: var(--dim);
-  max-height: 74px; overflow: hidden;
-}
-#dt-names {
-  position: absolute; top: 457px; left: var(--sp-edge); width: 1048px;
-  font-size: 20px; color: var(--dim2); white-space: nowrap; overflow: hidden;
+  width: 860px; max-height: 79px; margin-top: 14px; overflow: hidden;
+  font-size: 28px; line-height: 1.4; color: rgba(255, 255, 255, .88);
 }
 
-/* ---- the body ----
-   Everything under the header, placed absolutely rather than stacked: the
-   design puts the cast above the extras and index.html has them the other way
-   round, and a top apiece settles that without touching the markup. */
-
-#dt-crew {
-  position: absolute; top: 172px; left: 0; width: 1728px;
-  font-size: 20px; color: var(--dim);
-  white-space: nowrap; overflow: hidden;
-}
-#dt-crew b { color: var(--dim2); font-weight: normal; text-transform: uppercase;
-             letter-spacing: 0.06em; font-size: 18px; margin-right: 8px; }
-.dt-gap { display: inline-block; width: 34px; }
-
-.dt-label {
-  font-size: 22px; letter-spacing: 0.22em;
-  text-transform: uppercase; color: var(--dim);
-}
-
-/* ---- the action row ----
-
-   A primary Play, then one round button per choice, each captioned with what is
-   currently chosen. The ring is reserved on every button, so taking the focus
-   shifts nothing; the lift is a scale, which is the one thing this panel can
-   animate for free. */
+/* ---- the buttons ----
+   Glass, ringed in white when focused. The ring is toggled, never
+   transitioned: an animated shadow is a repaint per frame on this SoC. */
 
 #dt-actions {
-  position: absolute; top: 0; left: 0; width: 1728px; height: 148px;
-  white-space: nowrap;
+  position: absolute; top: 470px; left: var(--sp-edge); height: 76px;
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
 }
 
 .dt-act {
-  display: inline-block; vertical-align: top; width: var(--c-ctl); margin-right: 20px;
-  text-align: center; white-space: normal;
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  -webkit-flex: none; flex: none;
+  box-sizing: border-box; width: 60px; height: 60px; margin-right: 32px;
+  border-radius: 20px; border: 1px solid rgba(255, 255, 255, .14);
+  background-color: rgba(24, 16, 46, .7);
+  background-image: -webkit-linear-gradient(top, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+  color: #fff; white-space: nowrap;
+}
+.dt-act svg { display: block; -webkit-flex: none; flex: none; width: 28px; height: 28px; }
+.dt-act.on {
+  border-color: rgba(255, 255, 255, .26);
+  background-color: rgba(44, 34, 84, .9);
+  background-image: -webkit-linear-gradient(top, rgba(255, 255, 255, .36), rgba(255, 255, 255, .16));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .36), rgba(255, 255, 255, .16));
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), inset 0 1px 0 rgba(255, 255, 255, .5),
+              0 24px 60px rgba(0, 0, 0, .5);
 }
 
-/* Play is a pill sized by what it says — 6c's 27px in 44px of padding — rather
-   than the 280px slab that made every button beside it read as an afterthought.
-   Its height is still the round buttons', so one row means one baseline and the
-   captions line up. The column shrinks to whichever is wider, the pill or a
-   caption held to two lines. */
-.dt-act.primary { width: auto; }
-.dt-act.primary .dt-act-btn {
-  display: inline-block; width: auto; padding: 0 44px;
-  font-size: 27px; line-height: 82px; letter-spacing: 0; text-transform: none;
-}
-.dt-act.primary .dt-act-cap { max-width: 180px; }
+.dt-act.primary { width: 248px; height: 76px; padding: 0 28px; border-radius: 26px; }
+.dt-act.primary svg { width: 32px; height: 32px; }
+.dt-act-label { margin-left: 14px; font-size: 30px; font-weight: 600; }
+.dt-act-sub { margin-left: 12px; font-size: 20px; color: rgba(255, 255, 255, .6); }
 
-/* The second play, where there is something to resume: the same pill in the
-   quiet colour, so the row still has one thing leading it. */
-.dt-act.quiet .dt-act-btn { background: var(--surface); color: var(--fg); }
-.dt-act.quiet.on .dt-act-btn { border-color: var(--ac); color: var(--fg); }
-
-/* The chooser, under the row that opened it and along from the button that did,
-   held to the bottom of the screen so its own height never runs off. Same
-   .menu-* shell as the player's, so both screens read as one control. */
-/* The same panel as the player's, and for the same reason — see css/player.css. */
+/* The chooser the Server and Audio buttons open: the player's menu shell, held
+   to the bottom edge and along from the button that opened it. */
 #dt-menu {
   position: absolute; bottom: 48px; left: var(--menu-left, 96px); width: 860px;
   padding: 26px 18px; border-radius: 26px;
   background: var(--surface);
   box-shadow: 0 0 0 1px rgba(238, 241, 243, 0.1), 0 40px 90px rgba(0, 0, 0, 0.7);
 }
-/* The player's menu holds its height so its tabs never move; this one can be
-   three rows long, so it shrinks to what it holds and grows upward from the
-   bottom edge. */
 #dt-menu .menu-list { height: auto; max-height: 376px; }
 
-/* ---- extras ----
-   Cards in the rail's language: the same --r-card corner and the same violet
-   ring, so a trailer reads as something to press rather than another copy. */
+/* ---- the cast ----
+   The row sits 16px under its box's top so a focused face can grow without
+   being clipped by it. */
 
-/* A row you step down to, showing its label and the top of its cards until you
-   reach it — the rail's peek, where one row shows and the next says it is
-   there. Reaching it lifts it clear of the bottom edge and takes the cast, which
-   is what it would land on, out of the way; nothing here animates anything but
-   transform and opacity. */
-#dt-extras-label { position: absolute; top: 474px; left: 0; }
-
-#dt-extras {
-  position: absolute; top: 514px; left: 0; width: 1728px; height: 280px;
-  white-space: nowrap; overflow: hidden;
+#dt-cast-label {
+  position: absolute; top: 596px; left: var(--sp-edge);
+  font-family: var(--font-title); font-size: 30px; font-weight: 700; line-height: 39px;
+  opacity: .6;
 }
-
-#dt-extras-label, #dt-extras, #dt-cast, .dt-hint {
-  -webkit-transition: -webkit-transform var(--t-move) var(--ease),
-                      opacity var(--t-move) var(--ease);
-  transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
-}
-#detail.down #dt-extras-label, #detail.down #dt-extras {
-  -webkit-transform: translateY(-230px); transform: translateY(-230px);
-}
-#detail.down #dt-cast { opacity: 0; }
-
-/* An actor open in place: the title stays, everything under its chips makes
-   way, and the cast row grows to hold their face, their posters and who they
-   are — 4 + 410 for the posters, then the about block, 650 in all. */
-#detail.person #dt-ratings, #detail.person #dt-tagline, #detail.person #dt-summary,
-#detail.person #dt-names, #detail.person #dt-actions, #detail.person #dt-crew,
-#detail.person #dt-extras-label, #detail.person #dt-extras, #detail.person .dt-hint { display: none; }
-#detail.person #dt-cast { top: -206px; height: 650px; }
-/* The key hint is about the action row, and the extras come up over where it
-   sits. */
-#detail.down .dt-hint { opacity: 0; }
-
-.dt-extra {
-  display: inline-block; vertical-align: top; width: 320px; margin-right: 16px;
-  white-space: normal;
-}
-
-.dt-extra-shot {
-  position: relative; width: 320px; height: 180px; border-radius: var(--r-card);
-  background: var(--surface); background-position: center; background-size: cover;
-  background-image: var(--shot, none);
-  border: 3px solid transparent;
-  color: var(--dim);
-}
-.dt-extra.on .dt-extra-shot { border-color: var(--ac); color: var(--fg); }
-
-/* Centred by half its own size, so nothing here needs a flexbox to hold it. */
-.dt-extra-play { position: absolute; top: 61px; left: 131px; }
-
-.dt-extra-len {
-  position: absolute; right: 8px; bottom: 8px;
-  padding: 2px 8px; border-radius: var(--r-tag);
-  background: rgba(22, 24, 38, .78);
-  font-size: 16px; line-height: 22px; color: var(--fg);
-}
-
-.dt-extra-title {
-  margin-top: 10px; font-size: 22px; line-height: 1.2; color: var(--dim);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.dt-extra.on .dt-extra-title { color: var(--fg); }
-.dt-extra-verdict { display: inline-block; margin-top: 2px; }
-
-/* ---- cast ---- */
 
 #dt-cast {
-  position: absolute; top: 220px; left: 0; width: 1728px; height: 240px; padding-top: 4px;
-  white-space: nowrap; overflow: hidden;
+  position: absolute; top: 628px; left: var(--sp-edge); width: 1824px; height: 200px;
+  padding-top: 16px; overflow: hidden; opacity: .6;
 }
 
-/* The column is the design's 176, wider than the disc it holds, so a two-word
-   name has somewhere to go rather than wrapping under its own photograph. */
+#dt-cast-track {
+  white-space: nowrap;
+  -webkit-transform: translateX(var(--cast-x, 0px)); transform: translateX(var(--cast-x, 0px));
+  -webkit-transition: -webkit-transform var(--t-quick) var(--ease);
+  transition: transform var(--t-quick) var(--ease);
+}
+
 .dt-actor {
-  display: inline-block; vertical-align: top; width: 176px; margin-right: 24px;
+  display: inline-block; vertical-align: top; width: 190px; margin-right: 48px;
   text-align: center; white-space: normal;
-}
-.dt-actor img, .dt-actor-blank {
-  display: block; width: 160px; height: 160px; margin: 0 auto;
-  border-radius: var(--r-pill);
-  background: var(--surface); overflow: hidden;
-}
-/* Initials rather than an empty disc: plenty of a library has no photographs. */
-.dt-actor-blank {
-  text-align: center; font-size: 48px; line-height: 160px;
-  letter-spacing: 0.04em; color: var(--dim);
-}
-.dt-actor.on img, .dt-actor.on .dt-actor-blank { box-shadow: 0 0 0 3px var(--ac); }
-/* The one that opened slides to the row's start and the rest fade out. */
-.dt-actor {
   -webkit-transition: -webkit-transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
   transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
 }
+.dt-actor img, .dt-actor-blank {
+  display: block; width: 140px; height: 140px; margin: 0 auto;
+  border-radius: 50%; background: var(--surface); overflow: hidden;
+  -webkit-transition: -webkit-transform var(--t-quick) var(--ease);
+  transition: transform var(--t-quick) var(--ease);
+}
+/* Initials rather than an empty disc: plenty of a library has no photographs. */
+.dt-actor-blank {
+  font-family: var(--font-title); font-size: 46px; font-weight: 700; line-height: 140px;
+  color: #fff;
+}
+.dt-actor-name, .dt-actor-role { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-actor-name {
+  margin-top: 12px; font-size: 24px; font-weight: 600; line-height: 29px;
+  color: rgba(255, 255, 255, .78);
+}
+.dt-actor-role { display: none; }
+
+#detail.cast #dt-actions { display: none; }
+#detail.cast #dt-cast-label { top: 520px; font-size: 36px; line-height: 46px; opacity: 1; }
+#detail.cast #dt-cast { top: 580px; height: 300px; opacity: 1; }
+#detail.cast .dt-actor { width: 230px; }
+#detail.cast .dt-actor img, #detail.cast .dt-actor-blank {
+  width: 190px; height: 190px; box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+}
+#detail.cast .dt-actor-blank { font-size: 58px; line-height: 190px; }
+#detail.cast .dt-actor.on img, #detail.cast .dt-actor.on .dt-actor-blank {
+  -webkit-transform: scale(1.1579); transform: scale(1.1579);
+}
+#detail.cast .dt-actor-name { margin-top: 16px; font-size: 28px; line-height: 34px; }
+#detail.cast .dt-actor-role {
+  display: block; margin-top: 2px; font-size: 22px; line-height: 26px;
+  color: rgba(255, 255, 255, .55);
+}
+
+/* An actor open in place: the title stays, everything under it makes way, and
+   the cast grows to hold their face, their posters and who they are. The open
+   face slides to the row's start, so the row itself stops sliding. */
+#detail.person #dt-info, #detail.person #dt-summary, #detail.person #dt-legend,
+#detail.person #dt-cast-label, #detail.person #dt-extras-label,
+#detail.person #dt-extras { display: none; }
+#detail.person #dt-cast { top: 300px; height: 650px; padding-top: 4px; }
+#detail.person #dt-cast-track { -webkit-transform: none; transform: none; }
 #detail.person .dt-actor { opacity: 0; }
 #detail.person .dt-actor.open {
   opacity: 1;
   -webkit-transform: translateX(var(--face-x, 0)); transform: translateX(var(--face-x, 0));
 }
-#dt-cast .pp { --pp-left: 208px; }
-.dt-actor-name, .dt-actor-role {
+#dt-cast .pp { --pp-left: 278px; }
+
+/* ---- trailers and extras ---- */
+
+#dt-extras-label {
+  position: absolute; top: 900px; left: var(--sp-edge);
+  font-family: var(--font-title); font-size: 30px; font-weight: 700; line-height: 39px;
+}
+#dt-extras { position: absolute; top: 946px; left: var(--sp-edge); white-space: nowrap; }
+
+#dt-extras-label, #dt-extras {
+  opacity: .6;
+  -webkit-transition: -webkit-transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
+  transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
+}
+#detail.cast #dt-extras-label, #detail.cast #dt-extras {
+  -webkit-transform: translateY(20px); transform: translateY(20px);
+}
+#detail.down #dt-extras-label, #detail.down #dt-extras {
+  opacity: 1;
+  -webkit-transform: translateY(-380px); transform: translateY(-380px);
+}
+#dt-cast-label, #dt-cast, #dt-actions {
+  -webkit-transition: opacity var(--t-move) var(--ease);
+  transition: opacity var(--t-move) var(--ease);
+}
+#detail.down #dt-cast-label, #detail.down #dt-cast, #detail.down #dt-actions { opacity: 0; }
+
+.dt-extra {
+  position: relative; display: inline-block; vertical-align: top;
+  width: 320px; height: 180px; margin-right: 32px; border-radius: 14px; overflow: hidden;
+  background-color: var(--surface); background-image: var(--shot, none);
+  background-position: center; background-size: cover;
+}
+.dt-extra::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 45%;
+  background-image: -webkit-linear-gradient(bottom, rgba(0, 0, 0, .65), rgba(0, 0, 0, 0));
+  background-image: linear-gradient(0deg, rgba(0, 0, 0, .65), rgba(0, 0, 0, 0));
+}
+.dt-extra.on { box-shadow: 0 0 0 3px rgba(255, 255, 255, .95); }
+.dt-extra-title {
+  position: absolute; left: 16px; right: 16px; bottom: 12px; z-index: 1;
+  font-size: 22px; font-weight: 600; color: #fff;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.dt-actor-name { margin-top: 10px; font-size: 19px; line-height: 1.3; color: var(--fg); }
-.dt-actor-role { margin-top: 3px; font-size: 18px; line-height: 1.3; color: var(--dim2); }
-
-/* Opposite the Extras label rather than along the bottom, which is where the
-   extras themselves now peek in. */
-.dt-hint {
-  position: absolute; left: auto; right: var(--sp-edge); bottom: 64px;
-  margin-top: 0;
-}
-

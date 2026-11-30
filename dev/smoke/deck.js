@@ -23,7 +23,6 @@ module.exports = function (h) {
     backToLibrary,
     openTitle,
     actionRow,
-    pressButton,
     page,
     titles,
     hasFixture,
@@ -861,82 +860,39 @@ module.exports = function (h) {
 
       .then(function () {
         return step(
-          "a title's own page offers the same removal, and only on the deck",
+          "a deck title's own page offers Resume and leaves removal to the hold",
           function () {
             let film;
-            return (
-              backToLibrary()
-                .then(function () {
-                  return sidebarPick('Continue watching');
-                })
-                .then(function () {
-                  return focusDeck(function (e) {
-                    return e.type === 'movie' && onMain(e);
-                  });
-                })
-                .then(function (entry) {
-                  film = entry;
-                  return page.keyboard.press('Enter');
-                })
-                .then(function () {
-                  return waitFor(
-                    '!document.getElementById("detail").classList.contains("hidden")',
-                    'the page for ' + film.title,
-                  );
-                })
-                .then(actionRow)
-                .then(function (row) {
-                  const acts = row.map(function (a) {
+            return backToLibrary()
+              .then(function () {
+                return sidebarPick('Continue watching');
+              })
+              .then(function () {
+                /* Past its first ten seconds: an earlier step may have played one from the start. */
+                return focusDeck(function (e) {
+                  return e.type === 'movie' && e.offset > 10000 && onMain(e);
+                });
+              })
+              .then(function (entry) {
+                film = entry;
+                return page.keyboard.press('Enter');
+              })
+              .then(h.waitForVerdict)
+              .then(actionRow)
+              .then(function (row) {
+                const acts = row
+                  .map(function (a) {
                     return a.act;
-                  });
-                  if (acts.indexOf('remove') < 0) {
-                    throw new Error('no remove button on a deck title: ' + acts.join(', '));
-                  }
-                  const btn = row[acts.indexOf('remove')];
-                  if (!/Continue watching/.test(btn.caption)) {
-                    throw new Error('the remove button says "' + btn.caption + '"');
-                  }
-                })
-                .then(function () {
-                  return pressButton('remove');
-                })
-                .then(function () {
-                  return waitForConfirm('from the film page');
-                })
-                .then(function (box) {
-                  if (box.title !== 'Remove 1 from Continue watching') {
-                    throw new Error('the confirmation says "' + box.title + '"');
-                  }
-                })
-                .then(takeConfirm)
-                /* Back on the rail, with the row already redrawn without it. */
-                .then(function () {
-                  return waitFor(
-                    'document.getElementById("detail").classList.contains("hidden")',
-                    'the page to close onto the rail',
-                  );
-                })
-                .then(deckRow)
-                .then(function (row) {
-                  const still = row.entries.filter(function (e) {
-                    return e.title === film.title;
-                  });
-                  if (still.length) throw new Error(film.title + ' is still in the row');
-                })
-                /* And a title that is not part-watched is not offered it at all. */
-                .then(function () {
-                  return openTitle(titles.directPlays.title);
-                })
-                .then(actionRow)
-                .then(function (row) {
-                  const acts = row.map(function (a) {
-                    return a.act;
-                  });
-                  if (acts.join(',') !== 'play,trailer,quality,source,audio,subtitles') {
-                    throw new Error('a film that is not on the deck offers: ' + acts.join(', '));
-                  }
-                })
-            );
+                  })
+                  .join(',');
+                if (acts !== 'play,start,source,audio') {
+                  throw new Error('the page for ' + film.title + ' offers: ' + acts);
+                }
+                if (row[0].label !== 'Resume' || !/^\d+:\d\d$/.test(row[0].sub)) {
+                  throw new Error('the first button reads ' + row[0].label + ' ' + row[0].sub);
+                }
+              })
+              .then(backToLibrary);
           },
         );
       })

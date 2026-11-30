@@ -20,7 +20,7 @@ module.exports = function (h) {
     openChooser,
     sourceRows,
     detailFace,
-    kickerParts,
+    dottedParts,
     page,
     titles,
   } = h;
@@ -717,20 +717,10 @@ module.exports = function (h) {
             .then(function () {
               return openTitle(titles.manyShots.title);
             })
-            .then(function () {
-              return page.evaluate(function () {
-                return {
-                  desc: document.getElementById('dt-summary').textContent.trim(),
-                  cast: document.getElementById('dt-names').textContent.trim(),
-                };
-              });
-            })
+            .then(detailFace)
             .then(function (st) {
-              if (st.desc !== head.desc) {
-                throw new Error('the detail page describes it differently: "' + st.desc + '"');
-              }
-              if (st.cast !== head.cast) {
-                throw new Error('the detail page bills it differently: "' + st.cast + '"');
+              if (st.summary !== head.desc) {
+                throw new Error('the detail page describes it differently: "' + st.summary + '"');
               }
             })
             .then(function () {
@@ -742,89 +732,39 @@ module.exports = function (h) {
     })
 
     .then(function () {
-      return step('a film says what it is, in chips and a kicker with no gaps', function () {
+      return step('a film says what it is in one meta line, with no gaps', function () {
         return openTitle(titles.directPlays.title)
           .then(function () {
-            /* The kicker's genre and director only exist once metadata lands. */
+            /* The genre only exists once metadata lands, the score once TMDB has. */
             return waitFor(
-              'document.getElementById("dt-kicker").textContent.indexOf("·") > 0',
-              'the kicker to fill in',
+              'document.getElementById("dt-eyebrow").textContent.trim() !== "" &&' +
+                ' /★/.test(document.getElementById("dt-meta").textContent)',
+              'the eyebrow and the score to fill in',
               15000,
             );
           })
           .then(detailFace)
           .then(function (st) {
-            const parts = kickerParts(st.kicker);
-            if (parts[0] !== 'movie') {
-              throw new Error('the kicker does not lead with what it is: "' + st.kicker + '"');
+            if (dottedParts(st.eyebrow).length !== 1) {
+              throw new Error(
+                'a film not yet started is headed by its genre: "' + st.eyebrow + '"',
+              );
             }
-            if (parts.length !== 3) {
-              throw new Error('expected type, genre and director: "' + st.kicker + '"');
-            }
-            /* Certificate, year, run time and the quality of the copy that
-               would play — each present only if we have it. */
-            const chips = st.chips.join(' | ');
-            if (
-              !st.chips.some(function (c) {
-                return /^\d{4}$/.test(c);
-              })
-            ) {
-              throw new Error('no year among the chips: ' + chips);
-            }
-            if (
-              !st.chips.some(function (c) {
-                return /^(\d+h )?\d+m$/.test(c);
-              })
-            ) {
-              throw new Error('no runtime among the chips: ' + chips);
-            }
-            if (
-              !st.chips.some(function (c) {
-                return /^(4K|\d+p|SD)( HDR)?$/.test(c);
-              })
-            ) {
-              throw new Error('no quality among the chips: ' + chips);
-            }
-            if (
-              st.chips.some(function (c) {
-                return !c;
-              })
-            ) {
-              throw new Error('an empty chip: ' + chips);
-            }
+            /* Year, certificate, run time and TMDB's score, each only if we have it. */
+            const parts = dottedParts(st.meta);
+            const has = (pattern, what) => {
+              if (!parts.some((p) => pattern.test(p)))
+                throw new Error('no ' + what + ': ' + st.meta);
+            };
+            has(/^\d{4}$/, 'year');
+            has(/^(\d+h )?\d+m$/, 'run time');
+            has(/^★ 7\.5$/, "TMDB's score");
+            /* We have no IMDb and no Plex percentages on this page. */
+            if (/IMDb|%/.test(st.page)) throw new Error('a score we never fetched: ' + st.meta);
+            if (!/^Ends \d\d:\d\d$/.test(st.pill)) throw new Error('the pill reads ' + st.pill);
           })
           .then(function () {
             return shot('detail-face');
-          })
-          .then(backToLibrary);
-      });
-    })
-
-    .then(function () {
-      return step('every score is labelled with the source it came from', function () {
-        return openTitle(titles.directPlays.title)
-          .then(function () {
-            return waitFor(
-              'document.querySelectorAll("#dt-ratings .dt-rating").length > 0',
-              'the ratings row',
-              15000,
-            );
-          })
-          .then(detailFace)
-          .then(function (st) {
-            /* Plex gives critics and audience; TMDB gives its own. We have no
-               IMDb, so nothing may claim to be one. */
-            st.ratings.forEach(function (r) {
-              if (!/^\d+% Critics$|^\d+% Audience$|^[\d.]+ TMDB$/.test(r)) {
-                throw new Error('a score with no honest label: "' + r + '"');
-              }
-            });
-            if (st.glyphs !== st.ratings.length) {
-              throw new Error(st.glyphs + ' glyphs for ' + st.ratings.length + ' scores');
-            }
-            if (/IMDb/i.test(st.page)) {
-              throw new Error('a score labelled IMDb, which we never fetched');
-            }
           })
           .then(backToLibrary);
       });
@@ -1020,12 +960,7 @@ module.exports = function (h) {
             return page.keyboard.press('Enter');
           })
           .then(function () {
-            return waitFor(
-              '(function(){var c=document.querySelector("#dt-actions .dt-act-cap");' +
-                'return c && !/checking/.test(c.textContent);})()',
-              'a verdict for ' + entry.title,
-              20000,
-            );
+            return h.waitForVerdict();
           })
           .then(function () {
             return openChooser('source');
@@ -1470,7 +1405,8 @@ module.exports = function (h) {
             );
           });
       }).then(function () {
-        return step('yellow opens Kids from a film page', function () {
+        /* The film page's legend gives yellow to Add to list. */
+        return step('yellow on a film page says lists are coming, and stays there', function () {
           return press('Enter')
             .then(function () {
               return waitFor(
@@ -1484,9 +1420,10 @@ module.exports = function (h) {
             })
             .then(function () {
               return waitFor(
-                'document.getElementById("detail").classList.contains("hidden") &&' + kidsUp,
-                'the kids rows from the film page',
-                20000,
+                '(function(){var t=document.getElementById("toast");' +
+                  'return !t.classList.contains("hidden") && t.textContent === "Lists are coming" &&' +
+                  ' !document.getElementById("detail").classList.contains("hidden");})()',
+                'the lists toast over the film page',
               );
             })
             .then(function () {

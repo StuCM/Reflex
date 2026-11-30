@@ -807,6 +807,7 @@ function drive(page, titles, port) {
               type: m.type,
               key: String(m.ratingKey),
               showKey: m.grandparentRatingKey ? String(m.grandparentRatingKey) : '',
+              offset: m.viewOffset || 0,
               servers: [m._server].concat(
                 (m._sources || []).map(function (s) {
                   return s._server;
@@ -1076,36 +1077,41 @@ function drive(page, titles, port) {
           );
         })
         /* Every copy is checked as the page opens; nothing can be chosen
-         meaningfully until at least the selected one has a verdict, and Play's
-         caption is where that verdict is said. */
-        .then(function () {
-          return waitFor(
-            '(function(){var c=document.querySelector("#dt-actions .dt-act-cap");' +
-              'return c && !/checking/.test(c.textContent);})()',
-            'a verdict on the selected copy',
-            15000,
-          );
-        })
+         meaningfully until at least the selected one has a verdict. */
+        .then(waitForVerdict)
     );
   }
 
-  /* ---- the film page's action row ----
+  /* What the guard said about the combination Resume would start, which the
+     primary button carries for this suite. */
+  function waitForVerdict() {
+    return waitFor(
+      '(function(){var b=document.querySelector("#dt-actions .dt-act.primary");' +
+        'return !document.getElementById("detail").classList.contains("hidden") &&' +
+        ' !!b && !!b.getAttribute("data-verdict");})()',
+      'a verdict on the selected copy',
+      15000,
+    );
+  }
 
-     Play, then a round button per choice, each captioned with what is chosen
-     now. The captions are the assertion: they are what says, before OK, what
-     Play would do. */
+  /* ---- the film page's buttons ----
+
+     Resume (or Play), then Play from start when there is a place to resume,
+     Server and Audio. Only the first has words. */
 
   function actionRow() {
     return page.evaluate(function () {
       return Array.prototype.map.call(
         document.querySelectorAll('#dt-actions .dt-act'),
         function (a) {
+          const text = (sel) => (a.querySelector(sel) ? a.querySelector(sel).textContent : '');
           return {
             on: a.classList.contains('on'),
             act: a.getAttribute('data-act'),
             primary: a.classList.contains('primary'),
-            button: a.querySelector('.dt-act-btn').textContent.trim(),
-            caption: a.querySelector('.dt-act-cap').textContent.trim(),
+            label: text('.dt-act-label'),
+            sub: text('.dt-act-sub'),
+            verdict: a.getAttribute('data-verdict') || '',
           };
         },
       );
@@ -1113,12 +1119,9 @@ function drive(page, titles, port) {
   }
 
   /* Walk the row to a button and press OK. By name rather than by an index:
-     Trailer is only there when the film has one, and Remove only when the thing
-     is on the deck — and Trailer arrives with the extras, which is to say after
-     the page is on screen. A row that grows a button mid-walk shifts every
-     index past it, so the walk is checked and repeated rather than counted
-     once: OK a place short opens the wrong panel, and the step that wanted the
-     confirmation waits out its timeout for one that was never asked for. */
+     Play from start is only there when there is a place to resume. A row that
+     grows a button mid-walk shifts every index past it, so the walk is checked
+     and repeated rather than counted once. */
   function pressButton(which) {
     function walk(n) {
       return actionRow().then(function (row) {
@@ -1194,33 +1197,29 @@ function drive(page, titles, port) {
     return /direct play|direct stream|audio transcode|server transcodes/.test(verdict);
   }
 
-  /* The kicker, the chips and the ratings, read off whatever page is open.
-     Everything here is already fetched — what is tested is what the page says
-     and how it is labelled. */
+  /* The eyebrow, the meta line and its pill, read off whatever page is open. */
   function detailFace() {
     return page.evaluate(function () {
-      function texts(sel) {
-        return Array.prototype.map.call(document.querySelectorAll(sel), function (e) {
-          return e.textContent.replace(/\s+/g, ' ').trim();
-        });
-      }
+      const text = (id) => document.getElementById(id).textContent.trim();
       return {
-        kicker: document.getElementById('dt-kicker').textContent.trim(),
-        chips: texts('#dt-chips .dt-chip'),
-        ratings: texts('#dt-ratings .dt-rating'),
-        glyphs: document.querySelectorAll('#dt-ratings .dt-rating svg').length,
+        eyebrow: text('dt-eyebrow'),
+        meta: text('dt-meta'),
+        pill: document.getElementById('dt-pill').classList.contains('hidden')
+          ? ''
+          : text('dt-pill'),
+        summary: text('dt-summary'),
         page: document.getElementById('detail').textContent,
       };
     });
   }
 
-  /* A part missing from the kicker takes its separator with it, so a blank
-     between two dots is a bug rather than a shorter kicker. */
-  function kickerParts(kicker) {
-    if (!kicker) return [];
-    const parts = kicker.split('·');
+  /* A part missing from a dotted line takes its separator with it, so a blank
+     between two dots is a bug rather than a shorter line. */
+  function dottedParts(line) {
+    if (!line) return [];
+    const parts = line.split('·');
     parts.forEach(function (p) {
-      if (!p.trim()) throw new Error('an empty part in the kicker: "' + kicker + '"');
+      if (!p.trim()) throw new Error('an empty part in "' + line + '"');
     });
     return parts.map(function (p) {
       return p.trim();
@@ -1533,7 +1532,8 @@ function drive(page, titles, port) {
     sourceRows,
     playable,
     detailFace,
-    kickerParts,
+    dottedParts,
+    waitForVerdict,
     openShowPage,
     pageChrome,
     expectChrome,

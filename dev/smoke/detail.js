@@ -132,8 +132,8 @@ module.exports = function (h) {
             .then(function () {
               return waitFor(
                 '/transcode/.test(' +
-                  'document.querySelector("#dt-actions .dt-act-cap").textContent)',
-                "a transcode verdict on Play's caption",
+                  'document.querySelector("#dt-actions .dt-act.primary").getAttribute("data-verdict"))',
+                'a transcode verdict on the copy Play would use',
                 15000,
               );
             })
@@ -228,8 +228,8 @@ module.exports = function (h) {
       .then(function () {
         return step('a 4K transcode copy is kept when chosen, and Play warns', function () {
           /* The chooser is still up from the step before. A copy that would be a
-           4K transcode is the viewer's to choose: the page takes it, and the
-           cost is on Play's caption before anything starts. */
+           4K transcode is the viewer's to choose: the page takes it, and OK
+           warns before anything starts. */
           let label;
           return sourceRows()
             .then(function (src) {
@@ -246,8 +246,8 @@ module.exports = function (h) {
             .then(function () {
               return waitFor(
                 '/4K transcode — may be stopped/.test(' +
-                  'document.querySelector("#dt-actions .dt-act-cap").textContent)',
-                "the warning on Play's caption",
+                  'document.querySelector("#dt-actions .dt-act.primary").getAttribute("data-verdict"))',
+                'the 4K copy to be the one Play would use',
                 15000,
               );
             })
@@ -357,46 +357,32 @@ module.exports = function (h) {
       })
 
       .then(function () {
-        return step('the film page opens on Play, with a button per choice', function () {
+        return step('the film page opens on Play, with Server and Audio beside it', function () {
           return openTitle(titles.directPlays.title)
             .then(actionRow)
             .then(function (row) {
-              /* Play, Trailer, Quality, Source, Audio, Subtitles — and Play has
-               the focus, so OK is still one press. */
-              if (row.length !== 6) {
-                throw new Error(
-                  'the action row is: ' +
-                    row
-                      .map(function (a) {
-                        return a.button || a.caption;
-                      })
-                      .join(' | '),
-                );
-              }
-              if (!row[0].primary || !row[0].on || row[0].button !== 'Play') {
+              const acts = row
+                .map(function (a) {
+                  return a.act;
+                })
+                .join(',');
+              /* Nothing to resume, so no Play from start; Play has the focus, so
+                 OK is still one press. */
+              if (acts !== 'play,source,audio') throw new Error('the buttons are: ' + acts);
+              if (!row[0].primary || !row[0].on || row[0].label !== 'Play' || row[0].sub !== '') {
                 throw new Error('Play is not the focused primary: ' + JSON.stringify(row[0]));
               }
-              /* Every caption names what is chosen now, and none of them is
-               still saying "checking". */
-              const blank = row.filter(function (a) {
-                return !a.caption || /checking/.test(a.caption);
-              });
-              if (blank.length) {
+              if (!/direct play/.test(row[0].verdict)) {
                 throw new Error(
-                  'a button with nothing chosen: ' +
-                    row
-                      .map(function (a) {
-                        return a.caption;
-                      })
-                      .join(' | '),
+                  'the guard said ' + row[0].verdict + ' of a film that direct plays',
                 );
               }
-              /* Play says what it will do and what the server will make of it. */
               if (
-                !/from start|resume at/.test(row[0].caption) ||
-                !/direct play/.test(row[0].caption)
+                row.slice(1).some(function (a) {
+                  return a.label;
+                })
               ) {
-                throw new Error("Play's caption is: " + row[0].caption);
+                throw new Error('a button other than Play has words: ' + JSON.stringify(row));
               }
             })
             .then(function () {
@@ -406,7 +392,7 @@ module.exports = function (h) {
       })
 
       .then(function () {
-        return step('an audio track says what it costs, and the caption follows it', function () {
+        return step('an audio track says what it costs, and Play follows it', function () {
           return openChooser('audio')
             .then(menuLabels)
             .then(function (labels) {
@@ -440,20 +426,29 @@ module.exports = function (h) {
               return menuChoose(/French/);
             })
             .then(function () {
+              /* Choosing a track the panel cannot select gives up direct play, so
+               what Play would start is no longer one. */
               return waitFor(
-                '/AAC/.test(document.querySelectorAll(' +
-                  '"#dt-actions .dt-act-cap")[4].textContent)',
-                'the audio button to name the chosen track',
+                '(function(){var v=document.querySelector("#dt-actions .dt-act.primary")' +
+                  '.getAttribute("data-verdict");return !!v && !/direct play/.test(v);})()',
+                'the guard to price the French track',
                 15000,
               );
             })
-            .then(actionRow)
-            .then(function (row) {
-              /* Choosing a track the panel cannot select gives up direct play, so
-               Play must now say so rather than still promising one. */
-              if (/direct play/.test(row[0].caption)) {
-                throw new Error('the audio choice cost nothing: ' + row[0].caption);
+            .then(function () {
+              return openChooser('audio');
+            })
+            .then(menuLabels)
+            .then(function (labels) {
+              const on = labels.filter(function (l) {
+                return l.startsWith('* ');
+              });
+              if (on.length !== 1 || !/French/.test(on[0])) {
+                throw new Error('the chosen track is not French: ' + labels.join(' | '));
               }
+            })
+            .then(function () {
+              return press('Backspace');
             })
             .then(function () {
               return shot('detail-audio');
@@ -462,127 +457,300 @@ module.exports = function (h) {
         });
       })
 
-      .then(function () {
-        if (!hasFixture()) return;
-        return step('a subtitle language chosen on the film page is what plays', function () {
-          return (
-            openTitle(titles.directPlays.title)
-              .then(function () {
-                return openChooser('subtitles');
-              })
-              .then(menuLabels)
-              .then(function (labels) {
-                if (!/Off/.test(labels[0])) throw new Error('subtitle rows: ' + labels.join(' | '));
-              })
-              .then(function () {
-                return menuChoose(/French/);
-              })
-              .then(function () {
-                return waitFor(
-                  '/French/.test(document.querySelectorAll(' +
-                    '"#dt-actions .dt-act-cap")[5].textContent)',
-                  'the subtitles button to name French',
-                  15000,
-                );
-              })
-              /* And Play starts on it: the language crosses into the player, which
-             fetches that track and draws it over the video. */
-              .then(function () {
-                return pressButton('play');
-              })
-              .then(function () {
-                return waitFor(
-                  '/fran\u00e7ais/.test(document.getElementById("subtitle").textContent)',
-                  'the chosen subtitle track drawn over the video',
-                  15000,
-                );
-              })
-              .then(function () {
-                return shot('detail-subtitles');
-              })
-              .then(backToLibrary)
-          );
-        });
-      })
+      /* ---- the board ----
 
-      /* ---- the page's own shape ----
-
-       Read off the live page rather than off the stylesheet: what is asserted
-       is where things actually land on a 1920 screen. */
+       MovieDetail, read off the live page at 1920×1080: what is asserted is
+       where things land and how they are drawn, state by state. */
 
       .then(function () {
-        return step('the page uses the whole 1920 rather than half of it', function () {
-          return openTitle(titles.directPlays.title)
-            .then(boxes)
-            .then(function (b) {
-              if (b.body.width < 1600 || b.extras.width < 1600) {
-                throw new Error(
-                  'the body is ' +
-                    b.body.width +
-                    'px and the extras strip ' +
-                    b.extras.width +
-                    'px wide on a 1920 screen',
-                );
-              }
-              /* The one margin the browse screen and this page used to disagree
-               about, which is most of what read as cramped. */
-              if (b.body.left !== 96 || b.title.left !== 96) {
-                throw new Error(
-                  'the page margin is ' +
-                    b.body.left +
-                    '/' +
-                    b.title.left +
-                    'px, not the 96 the browse screen uses',
-                );
-              }
-              if (b.body.left + b.body.width > 1920) {
-                throw new Error(
-                  'the body runs ' + (b.body.left + b.body.width - 1920) + 'px off the screen',
-                );
-              }
+        return step('the film page matches MovieDetail with the buttons focused', function () {
+          return openResumable()
+            .then(function () {
+              /* The service and the score arrive with TMDB, the cast with Plex. */
+              return waitFor(
+                '!document.getElementById("dt-service").classList.contains("hidden") &&' +
+                  ' /★/.test(document.getElementById("dt-meta").textContent) &&' +
+                  ' document.querySelectorAll("#dt-cast .dt-actor").length > 1 &&' +
+                  ' document.querySelectorAll("#dt-extras .dt-extra").length > 1',
+                'the service, the score, the cast and the trailers',
+                15000,
+              );
             })
             .then(function () {
-              return shot('detail-width');
+              return page.waitForTimeout(500);
+            })
+            .then(board)
+            .then(function (b) {
+              same(b.eyebrow.box.slice(0, 2), [96, 150], 'eyebrow left, top');
+              if (!/^Resume · \d+ min left$/.test(b.eyebrow.text)) {
+                throw new Error('the eyebrow reads "' + b.eyebrow.text + '"');
+              }
+              same(
+                [b.eyebrow.size, b.eyebrow.weight, b.eyebrow.spacing, b.eyebrow.upper],
+                ['24px', '600', '3px', 'uppercase'],
+                'eyebrow type',
+              );
+              same(b.eyebrow.color, b.accent, 'eyebrow colour is the accent');
+
+              same([b.title.box[0], b.title.box[1], b.title.box[3]], [96, 187, 92], 'title box');
+              same(
+                [b.title.size, b.title.weight, b.title.spacing, b.title.upper, b.title.grotesk],
+                ['92px', '700', '-1px', 'uppercase', true],
+                'title type',
+              );
+
+              same(b.logo.box, [96, 295, 44, 44], 'service logo box');
+              same(b.logo.radius, '12px', 'service logo radius');
+              same(
+                [b.service.box[0], b.service.size, b.service.weight],
+                [152, '26px', '600'],
+                'service name',
+              );
+              if (!b.service.text) throw new Error('the service has no name');
+
+              same(b.meta.size, '28px', 'meta size');
+              same(
+                b.meta.box[0],
+                b.service.box[0] + b.service.box[2] + 28,
+                'meta 28 after the service',
+              );
+              same(Math.round(b.meta.box[1] + b.meta.box[3] / 2), 317, 'meta centred on the logo');
+
+              if (!/^Ends \d\d:\d\d$/.test(b.pill.text))
+                throw new Error('the pill reads ' + b.pill.text);
+              same(
+                [b.pill.size, b.pill.weight, b.pill.border, b.pill.radius, b.pill.padding],
+                ['22px', '600', '1px solid ' + b.accent, '999px', '4px 16px'],
+                'pill',
+              );
+              same(b.pill.box[0], b.meta.box[0] + b.meta.box[2] + 28, 'pill 28 after the meta');
+              same(
+                [b.pill.box[3], Math.round(b.pill.box[1] + b.pill.box[3] / 2)],
+                [36, 317],
+                'pill height, centre',
+              );
+
+              same(
+                [b.summary.box[0], b.summary.box[1], b.summary.box[2]],
+                [96, 353, 860],
+                'synopsis box',
+              );
+              same([b.summary.size, b.summary.line], ['28px', '39.2px'], 'synopsis type');
+              if (b.summary.box[3] < 39 || b.summary.box[3] > 79) {
+                throw new Error(
+                  'the synopsis is ' + b.summary.box[3] + 'px tall, not one or two lines',
+                );
+              }
+
+              same([b.legend.right, b.legend.top], [1824, 190], 'legend right, top');
+              same(
+                b.legend.items,
+                ['OKResume', 'Add to list', 'Mark watched', 'Trailer'],
+                'legend',
+              );
+
+              same(b.buttons.length, 4, 'Resume, Play from start, Server, Audio');
+              const resume = b.buttons[0];
+              same(resume.box, [96, 470, 248, 76], 'Resume box');
+              same([resume.radius, resume.padding], ['26px', '0px 28px'], 'Resume shape');
+              same(resume.icon, [32, 32], 'Resume icon');
+              same(
+                [resume.label, resume.labelSize, resume.labelWeight],
+                ['Resume', '30px', '600'],
+                'Resume words',
+              );
+              same(
+                [resume.subSize, resume.subColor],
+                ['20px', 'rgba(255, 255, 255, 0.6)'],
+                'Resume time',
+              );
+              if (!/^\d+:\d\d$/.test(resume.sub))
+                throw new Error('Resume time reads ' + resume.sub);
+              same(resume.gap, 14, 'Resume icon to words');
+              if (resume.shadow.indexOf('rgba(255, 255, 255, 0.95) 0px 0px 0px 3px') !== 0) {
+                throw new Error('the focused Resume is not ringed: ' + resume.shadow);
+              }
+              b.buttons.slice(1).forEach(function (btn, n) {
+                same(btn.box, [376 + n * 92, 478, 60, 60], btn.act + ' box');
+                same([btn.radius, btn.icon], ['20px', [28, 28]], btn.act + ' shape');
+              });
+              same(
+                b.buttons.map(function (btn) {
+                  return btn.act;
+                }),
+                ['play', 'start', 'source', 'audio'],
+                'button order',
+              );
+
+              same([b.castLabel.box[0], b.castLabel.box[1]], [96, 596], 'Cast label');
+              same(
+                [b.castLabel.size, b.castLabel.weight, b.castLabel.opacity],
+                ['30px', '700', '0.6'],
+                'Cast label type',
+              );
+              same(b.castOpacity, '0.6', 'cast row opacity');
+              same(b.cast[0].column.slice(0, 3), [96, 644, 190], 'first cast column');
+              same(b.cast[1].column[0] - b.cast[0].column[0], 238, 'cast columns 48 apart');
+              same(b.cast[1].disc, [121 + 238, 644, 140, 140], 'a face');
+              same(
+                [b.cast[1].nameTop, b.cast[1].nameSize, b.cast[1].nameWeight],
+                [796, '24px', '600'],
+                'a name',
+              );
+              same(b.cast[1].role, 'none', 'no role at rest');
+
+              same(
+                [b.extrasLabel.box[0], b.extrasLabel.box[1]],
+                [96, 900],
+                'Trailers and extras label',
+              );
+              same(
+                [b.extrasLabel.size, b.extrasLabel.opacity, b.extrasLabel.text],
+                ['30px', '0.6', 'Trailers and extras'],
+                'label type',
+              );
+              same(b.extrasOpacity, '0.6', 'trailers opacity');
+              same(b.clips[0].box, [96, 946, 320, 180], 'first trailer card');
+              same(b.clips[1].box[0] - b.clips[0].box[0], 352, 'cards 32 apart');
+              same(b.clips[0].radius, '14px', 'card radius');
+            })
+            .then(function () {
+              return shot('board-buttons');
             });
         });
       })
 
       .then(function () {
-        return step('Play is a pill sized by what it says, not a slab', function () {
-          return buttonSizes().then(function (s) {
-            /* 280×88 was the fault: three round buttons wide, and the reason
-               everything beside it read as too small. A pill of the design's
-               27px in 44px of padding lands near 150. */
-            if (s.play.width > 200) {
-              throw new Error('Play is still ' + s.play.width + 'px wide');
-            }
-            if (s.play.width <= s.round.width) {
-              throw new Error(
-                'Play is ' +
-                  s.play.width +
-                  'px and a round button ' +
-                  s.round.width +
-                  'px — the primary has to lead',
+        return step('▼ puts it in the cast state: the buttons go and the faces grow', function () {
+          return press('ArrowDown')
+            .then(function () {
+              return page.waitForTimeout(600);
+            })
+            .then(board)
+            .then(function (b) {
+              same(b.actionsShown, false, 'the buttons gone');
+              same([b.castLabel.box[0], b.castLabel.box[1]], [96, 520], 'Cast label');
+              same([b.castLabel.size, b.castLabel.opacity], ['36px', '1'], 'Cast label type');
+              same(b.castOpacity, '1', 'cast row opacity');
+              same(b.cast[0].column.slice(0, 3), [96, 596, 230], 'first cast column');
+              same(b.cast[1].column[0] - b.cast[0].column[0], 278, 'cast columns 48 apart');
+              same(b.cast[1].disc, [116 + 278, 596, 190, 190], 'a face');
+              same(b.cast[1].discShadow, 'rgba(0, 0, 0, 0.35) 0px 10px 24px 0px', 'face shadow');
+              same([b.cast[0].disc[2], b.cast[0].disc[3]], [220, 220], 'the focused face');
+              same(
+                [b.cast[1].nameTop, b.cast[1].nameSize, b.cast[1].nameWeight],
+                [802, '28px', '600'],
+                'a name',
               );
-            }
-            /* One row, one height: the pill and the round buttons share a
-               baseline, so the captions under them line up. */
-            if (s.play.height !== s.round.height) {
-              throw new Error(
-                'Play is ' + s.play.height + 'px tall and a round button ' + s.round.height + 'px',
+              same(
+                [b.cast[1].roleTop, b.cast[1].roleSize, b.cast[1].roleColor],
+                [838, '22px', 'rgba(255, 255, 255, 0.55)'],
+                'a role',
               );
-            }
-            if (s.round.width !== s.round.height) {
-              throw new Error(
-                'the round buttons are ' +
-                  s.round.width +
-                  '×' +
-                  s.round.height +
-                  ' — the pill rules have leaked into them',
-              );
-            }
-          });
+              if (!b.cast[1].roleText) throw new Error('a role with no words');
+              same([b.extrasLabel.box[1], b.clips[0].box[1]], [920, 966], 'trailers label, row');
+            })
+            .then(function () {
+              return shot('board-cast');
+            })
+            .then(backToLibrary);
         });
+      })
+
+      .then(function () {
+        return step(
+          'the colour keys: yellow lists, red watched and back, blue a trailer',
+          function () {
+            const writes = [];
+            function watch(r) {
+              if (/\/:\/(un)?scrobble\?/.test(r.url())) writes.push(r.url());
+            }
+            const count = (pattern) =>
+              writes.filter(function (u) {
+                return pattern.test(u);
+              }).length;
+            function legendSays() {
+              return page.evaluate(function () {
+                return Array.prototype.map.call(
+                  document.querySelectorAll('#dt-legend .lg-item'),
+                  function (e) {
+                    return e.textContent;
+                  },
+                );
+              });
+            }
+            function toastSays(text) {
+              return waitFor(
+                '(function(){var t=document.getElementById("toast");' +
+                  'return !t.classList.contains("hidden") && t.textContent === ' +
+                  JSON.stringify(text) +
+                  ';})()',
+                'the toast "' + text + '"',
+                15000,
+              );
+            }
+            page.on('request', watch);
+            let copies = 0;
+            return openTitle(titles.directPlays.title)
+              .then(function () {
+                return press('F4');
+              })
+              .then(function () {
+                return toastSays('Lists are coming');
+              })
+              .then(function () {
+                return page.evaluate(function () {
+                  return !document.getElementById('detail').classList.contains('hidden');
+                });
+              })
+              .then(function (still) {
+                if (!still) throw new Error('yellow left the film page');
+                return legendSays();
+              })
+              .then(function (items) {
+                same(items[2], 'Mark watched', 'the red key before');
+                return press('F1');
+              })
+              .then(function () {
+                return toastSays('Marked watched');
+              })
+              .then(function () {
+                copies = count(/\/:\/scrobble\?/);
+                if (copies < 1) throw new Error('red wrote no scrobble');
+                same(count(/\/:\/unscrobble\?/), 0, 'unscrobbles after red');
+                return legendSays();
+              })
+              .then(function (items) {
+                same(items[2], 'Mark unwatched', 'the red key after');
+                return press('F1');
+              })
+              .then(function () {
+                return toastSays('Marked unwatched');
+              })
+              .then(function () {
+                same(
+                  [count(/\/:\/scrobble\?/), count(/\/:\/unscrobble\?/)],
+                  [copies, copies],
+                  'one write per copy each way',
+                );
+                return press('F6');
+              })
+              .then(function () {
+                return waitFor(
+                  '/^\\/__ytembed\\/trailer\\d+\\?autoplay=1$/.test(' +
+                    'document.getElementById("recap-frame").getAttribute("src"))',
+                  'blue to load the TMDB trailer',
+                );
+              })
+              .then(function () {
+                return press('Backspace');
+              })
+              .then(function () {
+                page.off('request', watch);
+                return backToLibrary();
+              });
+          },
+        );
       })
 
       .then(function () {
@@ -591,104 +759,95 @@ module.exports = function (h) {
              — it is an element with the right tag name and the right children
              — and paints nothing at all. So this measures, and only a reading
              taken from the box the browser laid out can tell the difference. */
-          return page
-            .evaluate(function () {
-              return Array.prototype.map.call(
-                document.querySelectorAll('#dt-actions .dt-act'),
-                function (act) {
-                  const icon = act.querySelector('.dt-act-btn > *');
-                  return {
-                    act: act.getAttribute('data-act'),
-                    tag: icon ? icon.tagName.toLowerCase() : null,
-                    svg: !!icon && icon instanceof SVGElement,
-                    width: icon ? Math.round(icon.getBoundingClientRect().width) : 0,
-                  };
-                },
-              );
+          return openTitle(titles.directPlays.title)
+            .then(function () {
+              return page.evaluate(function () {
+                return Array.prototype.map.call(
+                  document.querySelectorAll('#dt-actions .dt-act'),
+                  function (act) {
+                    const icon = act.querySelector('svg');
+                    return {
+                      act: act.getAttribute('data-act'),
+                      svg: !!icon && icon instanceof SVGElement,
+                      width: icon ? Math.round(icon.getBoundingClientRect().width) : 0,
+                    };
+                  },
+                );
+              });
             })
             .then(function (row) {
-              const icons = row.filter(function (a) {
-                return a.tag === 'svg';
-              });
-              /* The control: Play is a word, the other five are icons. A change
-                 that stopped drawing icons entirely would empty this and fail
-                 here rather than pass on nothing. */
-              if (icons.length < 4) {
-                throw new Error(icons.length + ' icons on the row, expected at least 4');
-              }
-              icons.forEach(function (a) {
-                if (!a.svg) {
-                  throw new Error(a.act + "'s icon is a <svg> tag but not an SVGElement");
-                }
-                if (a.width < 20) {
-                  throw new Error(a.act + "'s icon paints " + a.width + 'px wide');
-                }
+              if (row.length !== 3) throw new Error(row.length + ' buttons, expected 3');
+              row.forEach(function (a) {
+                if (!a.svg) throw new Error(a.act + "'s icon is not an SVGElement");
+                if (a.width < 20) throw new Error(a.act + "'s icon paints " + a.width + 'px wide');
               });
             });
         });
       })
 
       .then(function () {
-        return step('the extras are a row you step down to, and step back up from', function () {
-          let peek;
+        return step('the trailers are a row you step down to, and step back up from', function () {
+          function clips() {
+            return page.evaluate(function () {
+              return Array.prototype.map.call(
+                document.querySelectorAll('#dt-extras .dt-extra'),
+                function (e) {
+                  return {
+                    title: e.textContent,
+                    on: e.classList.contains('on'),
+                    top: Math.round(e.getBoundingClientRect().top),
+                    shot: getComputedStyle(e).backgroundImage,
+                  };
+                },
+              );
+            });
+          }
           return waitFor(
-            '(function(){var e=document.querySelectorAll("#dt-extras .dt-extra");' +
-              'return e.length > 0;})()',
-            'the extras strip',
+            'document.querySelectorAll("#dt-extras .dt-extra").length > 2',
+            'the trailers and the extras',
             15000,
           )
-            .then(extrasBox)
-            .then(function (r) {
-              peek = r;
-              /* Only its top: the label and a slice of the cards, exactly as the
-               rail shows the row after the one you are on. */
-              if (r.top > 1080) throw new Error('the extras strip is off the screen entirely');
-              if (r.bottom <= 1080) {
-                throw new Error(
-                  'the extras strip is fully on screen at rest — it ends at ' +
-                    r.bottom +
-                    ', so there is nothing to step down to',
-                );
-              }
-              if (1080 - r.top > 160) {
-                throw new Error(
-                  1080 -
-                    r.top +
-                    'px of the extras strip shows before it is ' +
-                    'reached; the rail shows a label and a sliver',
-                );
-              }
-            })
-            .then(function () {
+            .then(clips)
+            .then(function (row) {
+              /* TMDB's official trailer, then its teaser, then the held copy's
+                 own extras out of Plex. */
+              same(
+                row.map(function (c) {
+                  return c.title;
+                }),
+                ['Official Trailer', 'Teaser', 'Official Trailer', 'Behind the Scenes'],
+                'the cards',
+              );
+              if (!/\/backdrop\//.test(row[0].shot))
+                throw new Error('a TMDB card wears ' + row[0].shot);
+              if (!/__plex/.test(row[2].shot)) throw new Error('a Plex extra wears ' + row[2].shot);
+              /* Only its top peeks in at rest. */
+              same(row[0].top, 946, 'the row at rest');
               return press('ArrowDown', 2);
             })
             .then(function () {
-              return waitFor(
-                '!!document.querySelector("#dt-extras .dt-extra.on")',
-                'focus to reach the extras',
-              );
+              return page.waitForTimeout(600);
             })
-            .then(function () {
-              return waitFor(
-                'document.getElementById("dt-extras").getBoundingClientRect().bottom' + ' <= 1080',
-                'the extras strip to come up whole',
-                5000,
-              );
-            })
-            .then(extrasBox)
-            .then(function (r) {
-              if (r.top >= peek.top) {
-                throw new Error(
-                  'stepping down moved the extras strip to ' +
-                    r.top +
-                    ', which is no higher than the ' +
-                    peek.top +
-                    ' it was at',
-                );
-              }
+            .then(clips)
+            .then(function (row) {
+              if (!row[0].on) throw new Error('▼▼ did not reach the first trailer');
+              same(row[0].top, 566, 'the row lifted to where the cast was');
             })
             .then(function () {
               return shot('detail-extras-down');
+            })
+            .then(function () {
+              return press('Enter');
+            })
+            .then(function () {
+              return waitFor(
+                '/^\\/__ytembed\\/trailer\\d+\\?autoplay=1$/.test(' +
+                  'document.getElementById("recap-frame").getAttribute("src"))',
+                'OK on the first card to load the TMDB trailer',
+              );
+            })
+            .then(function () {
+              return press('Backspace');
             })
             .then(function () {
               return press('ArrowUp', 2);
@@ -697,15 +856,15 @@ module.exports = function (h) {
               return waitFor(
                 '!!document.querySelector("#dt-actions .dt-act.on") &&' +
                   ' !document.querySelector("#dt-extras .dt-extra.on")',
-                'the focus to return to the action row',
+                'the focus to return to the buttons',
               );
             })
             .then(function () {
-              return waitFor(
-                'document.getElementById("dt-extras").getBoundingClientRect().bottom' + ' > 1080',
-                'the extras strip to drop back to its peek',
-                5000,
-              );
+              return page.waitForTimeout(600);
+            })
+            .then(clips)
+            .then(function (row) {
+              same(row[0].top, 946, 'the row back at its peek');
             })
             .then(backToLibrary);
         });
@@ -729,7 +888,7 @@ module.exports = function (h) {
                 '#dt-cast .dt-actor img, #dt-cast .dt-actor-blank',
               );
               const last = faces.length ? faces[faces.length - 1] : null;
-              const still = document.querySelector('#dt-extras .dt-extra-shot');
+              const still = document.querySelector('#dt-extras .dt-extra');
               const lastExtra = document.querySelector('#dt-extras .dt-extra:last-child');
               const extras = document.getElementById('dt-extras');
               function text(sel) {
@@ -743,8 +902,9 @@ module.exports = function (h) {
                 }),
                 faceWidth: face ? face.offsetWidth : 0,
                 roleInside: last
-                  ? last.querySelector('.dt-actor-role').getBoundingClientRect().bottom <=
-                    cast.getBoundingClientRect().bottom
+                  ? getComputedStyle(last.querySelector('.dt-actor-role')).display !== 'none' &&
+                    last.querySelector('.dt-actor-role').getBoundingClientRect().bottom <=
+                      cast.getBoundingClientRect().bottom
                   : false,
                 nameLast: faces.length
                   ? faces[faces.length - 1].querySelector('.dt-actor-name').textContent
@@ -752,11 +912,7 @@ module.exports = function (h) {
                 shot: still
                   ? [still.getBoundingClientRect().width, still.getBoundingClientRect().height]
                   : [0, 0],
-                extraInside: lastExtra
-                  ? lastExtra.getBoundingClientRect().bottom <=
-                      extras.getBoundingClientRect().bottom &&
-                    lastExtra.getBoundingClientRect().right <= extras.getBoundingClientRect().right
-                  : false,
+                extraInside: lastExtra ? lastExtra.getBoundingClientRect().bottom <= 1080 : false,
                 extrasOn: !!document.querySelector('#dt-extras .dt-extra.on'),
                 open: !!root,
                 name: text('.pp-name'),
@@ -801,8 +957,7 @@ module.exports = function (h) {
             })
             .then(look)
             .then(function (st) {
-              if (st.faceWidth !== 160) throw new Error('a cast face is ' + st.faceWidth + 'px');
-              if (!st.roleInside) throw new Error('the last role line is clipped by the cast row');
+              if (st.faceWidth !== 140) throw new Error('a cast face is ' + st.faceWidth + 'px');
               if (st.shot[0] !== 320 || st.shot[1] !== 180) {
                 throw new Error('an extra measures ' + st.shot.join('x'));
               }
@@ -823,11 +978,22 @@ module.exports = function (h) {
             .then(function (st) {
               if (!st.on[0] || st.extrasOn) throw new Error('▼ did not land on the first actor');
               if (st.faces !== 8) throw new Error(st.faces + ' actors in the row, not 8');
+              if (st.faceWidth !== 190) throw new Error('a cast face is ' + st.faceWidth + 'px');
+              if (!st.roleInside) throw new Error('the last role line is clipped by the cast row');
               return press('ArrowRight', 7);
             })
             .then(look)
             .then(function (st) {
               if (!st.on[7]) throw new Error('seven ▶ did not land on the last actor');
+              return page.waitForTimeout(400);
+            })
+            .then(focusedFace)
+            .then(function (face) {
+              /* Eight columns overrun the screen, so the row slides to keep the
+                 focused face whole. */
+              if (face.right > 1920 || face.left < 96) {
+                throw new Error('the focused face is at ' + face.left + '..' + face.right);
+              }
               return press('Enter');
             })
             .then(function () {
@@ -897,7 +1063,11 @@ module.exports = function (h) {
             .then(look)
             .then(function (st) {
               if (!st.extrasOn) throw new Error('▼ from the cast did not reach the extras');
-              if (!st.extraInside) throw new Error('the last extra overflows its strip');
+              return page.waitForTimeout(600);
+            })
+            .then(look)
+            .then(function (st) {
+              if (!st.extraInside) throw new Error('the last extra runs off the bottom');
               return press('ArrowUp');
             })
             .then(look)
@@ -937,15 +1107,7 @@ module.exports = function (h) {
                 .then(function () {
                   return page.keyboard.press('Enter');
                 })
-                .then(function () {
-                  return waitFor(
-                    '(function(){var c=document.querySelector("#dt-actions .dt-act-cap");' +
-                      'return !document.getElementById("detail").classList.contains("hidden")' +
-                      ' && c && !/checking/.test(c.textContent);})()',
-                    'the film page for a part-watched film',
-                    20000,
-                  );
-                })
+                .then(h.waitForVerdict)
                 .then(actionRow)
                 .then(function (row) {
                   const acts = row.map(function (a) {
@@ -956,8 +1118,8 @@ module.exports = function (h) {
                       'no play-from-start button on a part-watched film: ' + acts.join(', '),
                     );
                   }
-                  if (!/resume at \d+:\d\d/.test(row[0].caption)) {
-                    throw new Error('Play does not offer to resume: ' + row[0].caption);
+                  if (row[0].label !== 'Resume' || !/^\d+:\d\d$/.test(row[0].sub)) {
+                    throw new Error('Play does not offer to resume: ' + JSON.stringify(row[0]));
                   }
                 })
                 /* The position the player is handed, not merely that something
@@ -981,15 +1143,7 @@ module.exports = function (h) {
                 .then(function () {
                   return press('Backspace');
                 })
-                .then(function () {
-                  return waitFor(
-                    '(function(){var c=document.querySelector("#dt-actions .dt-act-cap");' +
-                      'return !document.getElementById("detail").classList.contains("hidden")' +
-                      ' && c && !/checking/.test(c.textContent);})()',
-                    'the film page back after stopping',
-                    20000,
-                  );
-                })
+                .then(h.waitForVerdict)
                 .then(function () {
                   mark = trace.length;
                 })
@@ -1014,37 +1168,149 @@ module.exports = function (h) {
 
   /* ---- what the page measures ---- */
 
-  function boxes() {
+  function same(got, want, what) {
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      throw new Error(what + ': ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
+    }
+  }
+
+  /* The focused face's laid-out edges, after its slide. */
+  function focusedFace() {
     return page.evaluate(function () {
-      function box(id) {
-        const r = document.getElementById(id).getBoundingClientRect();
-        return { left: Math.round(r.left), width: Math.round(r.width) };
-      }
-      return { body: box('dt-body'), extras: box('dt-extras'), title: box('dt-title') };
+      const face = document.querySelector('#dt-cast .dt-actor.on');
+      const r = face ? face.getBoundingClientRect() : { left: -1, right: -1 };
+      return { left: Math.round(r.left), right: Math.round(r.right) };
     });
   }
 
-  function extrasBox() {
+  /* Everything Board values names, as rects and computed styles. */
+  function board() {
     return page.evaluate(function () {
-      const r = document.getElementById('dt-extras').getBoundingClientRect();
-      return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
-    });
-  }
-
-  /* The primary and the first round button beside it. Their laid-out size, not
-     their painted one: the focused button is scaled up, and comparing a scaled
-     pill with an unscaled circle proves nothing about either. */
-  function buttonSizes() {
-    return page.evaluate(function () {
-      function size(sel) {
-        const el = document.querySelector(sel);
-        return { width: el.offsetWidth, height: el.offsetHeight };
+      const $ = (sel) => document.querySelector(sel);
+      const css = (el) => getComputedStyle(el);
+      function box(el) {
+        const r = el.getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
       }
+      function type(el) {
+        const s = css(el);
+        return {
+          box: box(el),
+          text: el.textContent.trim(),
+          size: s.fontSize,
+          weight: s.fontWeight,
+          spacing: s.letterSpacing,
+          upper: s.textTransform,
+          color: s.color,
+          line: s.lineHeight,
+          opacity: s.opacity,
+          grotesk: /Space Grotesk/.test(s.fontFamily),
+        };
+      }
+      const pill = $('#dt-pill');
+      const legendBox = $('#dt-legend').getBoundingClientRect();
       return {
-        play: size('#dt-actions .dt-act.primary .dt-act-btn'),
-        round: size('#dt-actions .dt-act:not(.primary) .dt-act-btn'),
+        accent: css($('#tab-list .tab.on')).borderBottomColor,
+        eyebrow: type($('#dt-eyebrow')),
+        title: type($('#dt-title')),
+        logo: { box: box($('#dt-logo')), radius: css($('#dt-logo')).borderRadius },
+        service: type($('#dt-svc-name')),
+        meta: type($('#dt-meta')),
+        pill: Object.assign(type(pill), {
+          border:
+            css(pill).borderTopWidth +
+            ' ' +
+            css(pill).borderTopStyle +
+            ' ' +
+            css(pill).borderTopColor,
+          radius: css(pill).borderRadius,
+          padding: css(pill).padding,
+        }),
+        summary: type($('#dt-summary')),
+        legend: {
+          right: Math.round(legendBox.right),
+          top: Math.round(legendBox.top),
+          items: Array.prototype.map.call(
+            document.querySelectorAll('#dt-legend .lg-item'),
+            (e) => e.textContent,
+          ),
+        },
+        actionsShown: css($('#dt-actions')).display !== 'none',
+        buttons: Array.prototype.map.call(
+          document.querySelectorAll('#dt-actions .dt-act'),
+          function (b) {
+            const icon = b.querySelector('svg').getBoundingClientRect();
+            const label = b.querySelector('.dt-act-label');
+            const sub = b.querySelector('.dt-act-sub');
+            return {
+              act: b.getAttribute('data-act'),
+              box: box(b),
+              radius: css(b).borderRadius,
+              padding: css(b).padding,
+              shadow: css(b).boxShadow,
+              icon: [Math.round(icon.width), Math.round(icon.height)],
+              label: label ? label.textContent : '',
+              labelSize: label ? css(label).fontSize : '',
+              labelWeight: label ? css(label).fontWeight : '',
+              gap: label ? Math.round(label.getBoundingClientRect().left - icon.right) : 0,
+              sub: sub ? sub.textContent : '',
+              subSize: sub ? css(sub).fontSize : '',
+              subColor: sub ? css(sub).color : '',
+            };
+          },
+        ),
+        castLabel: type($('#dt-cast-label')),
+        castOpacity: css($('#dt-cast')).opacity,
+        cast: Array.prototype.map.call(
+          document.querySelectorAll('#dt-cast .dt-actor'),
+          function (a) {
+            const disc = a.querySelector('img, .dt-actor-blank');
+            const name = a.querySelector('.dt-actor-name');
+            const role = a.querySelector('.dt-actor-role');
+            return {
+              column: box(a),
+              disc: box(disc),
+              discShadow: css(disc).boxShadow,
+              nameTop: box(name)[1],
+              nameSize: css(name).fontSize,
+              nameWeight: css(name).fontWeight,
+              role: css(role).display,
+              roleTop: box(role)[1],
+              roleSize: css(role).fontSize,
+              roleColor: css(role).color,
+              roleText: role.textContent,
+            };
+          },
+        ),
+        extrasLabel: type($('#dt-extras-label')),
+        extrasOpacity: css($('#dt-extras')).opacity,
+        clips: Array.prototype.map.call(
+          document.querySelectorAll('#dt-extras .dt-extra'),
+          function (c) {
+            return { box: box(c), radius: css(c).borderRadius };
+          },
+        ),
       };
     });
+  }
+
+  /* A part-watched film on the deck that is not 4K and that TMDB credits to a
+     service, opened: the board's own case. */
+  function openResumable() {
+    return backToLibrary()
+      .then(function () {
+        return sidebarPick('Continue watching');
+      })
+      .then(function () {
+        /* Every third title is on no service in the TMDB mock. */
+        return focusResumableFilm(function (film) {
+          return film.tmdb > 0 && film.tmdb % 3 !== 2;
+        });
+      })
+      .then(function () {
+        return page.keyboard.press('Enter');
+      })
+      .then(h.waitForVerdict);
   }
 
   /* Where the app says it started playing, out of the trace it has written
@@ -1069,32 +1335,36 @@ module.exports = function (h) {
 
   /* A film in Continue watching that is part way through and is not 4K, so the
      guard has something to say yes to and Play has something to resume. */
-  function focusResumableFilm() {
+  function focusResumableFilm(wanted) {
     return page
       .evaluate(function () {
         const el = document.querySelector('#rows .row.on');
         const row = el && el._rowRef;
         if (!row || !row.items) return null;
-        let to = -1;
+        const playable = [];
         for (let i = 0; i < row.items.length; i++) {
           const m = row.items[i];
           const media = (m.Media && m.Media[0]) || {};
+          const guid = (m.Guid || []).find(function (g) {
+            return String(g.id).startsWith('tmdb://');
+          });
           if (
-            to < 0 &&
             m.type === 'movie' &&
             m.viewOffset > 10000 &&
             String(media.videoResolution || '').toLowerCase() !== '4k'
           )
-            to = i;
+            playable.push({ at: i, tmdb: guid ? Number(guid.id.slice(7)) : 0 });
         }
-        return { focus: row.focus, to: to, n: row.items.length };
+        return { focus: row.focus, playable: playable, n: row.items.length };
       })
       .then(function (row) {
         if (!row) throw new Error('the Continue watching row is not the focused one');
-        if (row.to < 0) {
+        const pick = row.playable.find((film) => !wanted || wanted(film));
+        if (!pick) {
           throw new Error('nothing part-watched and playable in the ' + row.n + ' entries');
         }
-        return press(row.to > row.focus ? 'ArrowRight' : 'ArrowLeft', Math.abs(row.to - row.focus));
+        const to = pick.at;
+        return press(to > row.focus ? 'ArrowRight' : 'ArrowLeft', Math.abs(to - row.focus));
       });
   }
 };
