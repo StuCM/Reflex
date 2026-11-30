@@ -32,6 +32,7 @@ let wanted: PlexItem | null = null;
 
 function clearArt(): void {
   lastUrl = '';
+  background.classList.remove('moving');
   layers.forEach((layer) => layer.classList.remove('on'));
   background.classList.remove('hero-on');
 }
@@ -45,7 +46,10 @@ function paintArt(): void {
     clearArt();
     return;
   }
-  if (url === lastUrl) return;
+  if (url === lastUrl) {
+    background.classList.remove('moving');
+    return;
+  }
   lastUrl = url;
 
   const next = layers[shown ? 0 : 1];
@@ -58,6 +62,7 @@ function paintArt(): void {
     next.classList.add('on');
     shown = shown ? 0 : 1;
     background.classList.add('hero-on');
+    background.classList.remove('moving');
   };
   const swap = () => {
     if (lastUrl !== url) return;
@@ -169,6 +174,7 @@ export function render(
     waiting = true;
     masthead.classList.remove('fade');
     masthead.classList.add('wait');
+    background.classList.add('moving');
   }
   shownText = text;
 

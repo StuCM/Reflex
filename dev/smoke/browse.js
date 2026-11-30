@@ -353,6 +353,62 @@ module.exports = function (h) {
     })
 
     .then(function () {
+      return step(
+        'the hero picture is gone while the focus moves and returns on rest',
+        function () {
+          var read = function () {
+            return page.evaluate(function () {
+              var art = document.getElementById('hero-art');
+              var s = getComputedStyle(art);
+              var lit = document.querySelector('#hero-art .hero-layer.on');
+              return {
+                opacity: Number(s.opacity),
+                visibility: s.visibility,
+                art: lit ? getComputedStyle(lit).backgroundImage : '',
+              };
+            });
+          };
+          var rested = [];
+          var control = Promise.resolve();
+          for (var i = 0; i < 3; i++) {
+            control = control
+              .then(function () {
+                return press('ArrowLeft', 1);
+              })
+              .then(function () {
+                return page.waitForTimeout(600);
+              })
+              .then(read)
+              .then(function (st) {
+                rested.push(st);
+              });
+          }
+          return control
+            .then(function () {
+              return press('ArrowRight', 12);
+            })
+            .then(read)
+            .then(function (moving) {
+              if (moving.opacity !== 0 || moving.visibility !== 'hidden') {
+                throw new Error('picture still drawn mid-move: ' + JSON.stringify(moving));
+              }
+              return page.waitForTimeout(1200).then(read);
+            })
+            .then(function (rest) {
+              rested.push(rest);
+              if (rested.length !== 4)
+                throw new Error('control collected ' + rested.length + ' readings');
+              rested.forEach(function (st) {
+                if (st.visibility !== 'visible' || st.opacity < 0.4 || st.art.indexOf('url(') < 0) {
+                  throw new Error('picture did not return on rest: ' + JSON.stringify(st));
+                }
+              });
+            });
+        },
+      );
+    })
+
+    .then(function () {
       return step('the hero shows the focused title in v2 type after the focus moves', function () {
         return press('ArrowRight', 2)
           .then(function () {
