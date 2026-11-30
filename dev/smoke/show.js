@@ -18,7 +18,7 @@ module.exports = function (h) {
     detailFace,
     episodeDetails,
     holdOk,
-    kickerParts,
+    dottedParts,
     page,
     pageChrome,
     expectChrome,
@@ -505,22 +505,16 @@ module.exports = function (h) {
             .then(detailFace)
             .then(function (st) {
               /* An episode has to say which show and which number it is: the show
-             is the kicker, the number is a chip. */
-              const parts = kickerParts(st.kicker);
-              if (!parts.length) throw new Error('an episode with no kicker at all');
-              if (
-                !st.chips.some(function (c) {
-                  return /^S\d+E\d+$/.test(c);
-                })
-              ) {
-                throw new Error('no season/episode among the chips: ' + st.chips.join(' | '));
+             leads the eyebrow, the number leads the meta line. */
+              const parts = dottedParts(st.eyebrow);
+              if (!parts.length) throw new Error('an episode with no eyebrow at all');
+              const meta = dottedParts(st.meta);
+              if (!/^S\d+E\d+$/.test(meta[0])) {
+                throw new Error('no season/episode leading the meta line: ' + st.meta);
               }
-              /* The mock's episodes carry no scores and TMDB is never asked about
-             one, so this is the "nothing to show" case: an empty row, not an
-             unlabelled glyph or a stray separator. */
-              if (st.ratings.length || st.glyphs) {
-                throw new Error('an episode with scores from nowhere: ' + st.ratings.join(' | '));
-              }
+              /* TMDB is never asked about an episode, so there is no score to show. */
+              if (/★/.test(st.meta))
+                throw new Error('an episode with a score from nowhere: ' + st.meta);
             })
             .then(function () {
               return shot('episode-copies');
@@ -1526,7 +1520,7 @@ module.exports = function (h) {
               return openCredit(film.title, function () {
                 return page
                   .evaluate(function () {
-                    return document.getElementById('dt-chips').textContent;
+                    return document.getElementById('dt-pill').textContent;
                   })
                   .then(function (chips) {
                     if (chips.indexOf('Not available on the server') >= 0) {
@@ -1539,7 +1533,7 @@ module.exports = function (h) {
               return openCredit('Credit A', function () {
                 return page
                   .evaluate(function () {
-                    return document.getElementById('dt-chips').textContent;
+                    return document.getElementById('dt-pill').textContent;
                   })
                   .then(function (chips) {
                     if (chips.indexOf('Not available on the server') < 0) {

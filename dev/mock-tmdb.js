@@ -177,12 +177,14 @@ function create(opts) {
         results: [
           {
             key: 'teaser' + id,
+            name: 'Teaser',
             site: 'YouTube',
             type: 'Teaser',
             official: true,
           },
           {
             key: 'trailer' + id,
+            name: 'Official Trailer',
             site: 'YouTube',
             type: 'Trailer',
             official: true,

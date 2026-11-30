@@ -1,12 +1,16 @@
-/* The page between the rail and playback: what a film is, and the buttons
-   that decide what Play actually plays.
+/* The page between the rail and playback (MovieDetail): what a film is, and
+   the buttons that decide what Resume actually plays.
 
    A copy is server × version — the same film sits on both servers, and one
-   library item can hold several Media[]. Quality, audio and subtitles sit on
-   top of whichever is chosen, and every combination goes back through
-   data/guard before it sticks. */
-import { allVersions as plexAllVersions } from '../api/plex/library';
-import { artUrl as plexArtUrl, photoUrl as plexPhotoUrl } from '../api/plex/images';
+   library item can hold several Media[]. The audio track sits on top of
+   whichever is chosen, and every combination goes back through data/guard
+   before it sticks. */
+import {
+  allVersions as plexAllVersions,
+  scrobble as plexScrobble,
+  unscrobble as plexUnscrobble,
+} from '../api/plex/library';
+import { photoUrl as plexPhotoUrl } from '../api/plex/images';
 import { probeFeatures } from '../core/panel';
 import { KEY, clamp, debug, isBack, message, show as showView, toast } from '../core/ui';
 import * as art from '../data/art';
@@ -16,45 +20,42 @@ import * as merge from '../data/merge';
 import * as meta from '../data/meta';
 import * as people from '../data/people';
 import * as servers from '../data/servers';
-import { audioLabel, audioMenuLabel, audioTracks } from '../rules/audio';
-import { hoursAndMinutes } from '../rules/clock';
+import { audioMenuLabel, audioTracks } from '../rules/audio';
+import { endsAt, hoursAndMinutes } from '../rules/clock';
 import { episodeLabel } from '../rules/labels';
-import { bitrateLabel, isUHD, qualities, versionLabel } from '../rules/quality';
-import { isTextSub, pickSubtitle, subLabel, subtitleTracks } from '../rules/subtitles';
+import { versionLabel } from '../rules/quality';
 import * as glyphs from '../view/glyphs';
+import { legend } from '../view/legend';
+import type { LegendEntry } from '../view/legend';
 import * as menu from '../view/menu';
 import * as personView from '../view/person';
 import { div, span, fill, put, must, svg } from '../view/dom';
-import type { MenuRow, MenuTab } from '../view/menu';
-import * as browse from './browse';
+import type { MenuTab } from '../view/menu';
 
 const viewElement = must('detail');
-const artElement = must('dt-art');
-const kickerElement = must('dt-kicker');
+const eyebrowElement = must('dt-eyebrow');
 const titleElement = must('dt-title');
-const chipsElement = must('dt-chips');
-const ratingsElement = must('dt-ratings');
-const taglineElement = must('dt-tagline');
+const serviceElement = must('dt-service');
+const logoElement = must('dt-logo-img') as HTMLImageElement;
+const serviceNameElement = must('dt-svc-name');
+const metaElement = must('dt-meta');
+const pillElement = must('dt-pill');
 const summaryElement = must('dt-summary');
-const namesElement = must('dt-names');
-const crewElement = must('dt-crew');
+const legendElement = must('dt-legend');
 const actionsElement = must('dt-actions');
 const menuElement = must('dt-menu');
 const extrasElement = must('dt-extras');
 const extrasLabelElement = must('dt-extras-label');
+const castLabelElement = must('dt-cast-label');
 const castElement = must('dt-cast');
+const trackElement = must('dt-cast-track');
 
-/* Inlined, like the search icon in index.html: the app runs from file:// on
-   the TV, so there is no icon font to fetch. */
-const STAR_GLYPH =
-  '<svg class="dt-glyph" width="22" height="22" viewBox="0 0 256 256" fill="none" ' +
-  'stroke="currentColor" stroke-width="18" stroke-linejoin="round">' +
-  '<polygon points="128,24 158,94 234,101 177,152 194,228 128,188 62,228 79,152 22,101 98,94"/>' +
-  '</svg>';
-const PLAY_GLYPH =
-  '<svg class="dt-extra-play" width="52" height="52" viewBox="0 0 256 256" fill="none" ' +
-  'stroke="currentColor" stroke-width="16" stroke-linejoin="round">' +
-  '<circle cx="128" cy="128" r="100"/><polygon points="106,84 178,128 106,172"/></svg>';
+/* Not in KEY, which is the core's; app.ts names it the same way. */
+const BLUE = 406;
+/* A cast column and the gap after it, in the cast state. */
+const CAST_STEP = 278;
+/* How many cast columns fit before the row has to slide. */
+const CAST_SHOWN = 6;
 
 interface Copy {
   item: PlexItem;
@@ -79,7 +80,6 @@ interface Source {
 interface Choice {
   sel: number;
   audio?: PlexStream | null;
-  maxBitrate?: number | null;
   forceStream?: boolean;
 }
 
@@ -104,14 +104,19 @@ export interface ActorState {
   credit: number;
 }
 
-/** One button on the action row. */
+/** One button on the action row; only the first has words. */
 interface Action {
   act: string;
   label?: string;
-  primary?: boolean;
-  quiet?: boolean;
-  glyph?: string;
-  caption?: string;
+  sub?: string;
+  glyph: string;
+  run: () => void;
+}
+
+/** One card under Trailers and extras. */
+interface Clip {
+  title: string;
+  shot: string;
   run: () => void;
 }
 
@@ -123,7 +128,7 @@ let unheld = false;
 let copies: Copy[] = [];
 /** Flattened: one per server × version. */
 let sources: Source[] = [];
-/** Trailers and the rest, playable in their own right. */
+/** The held copy's Plex extras, playable in their own right. */
 let extras: Source[] = [];
 /** Which source Play would use. */
 let sel = 0;
@@ -133,6 +138,7 @@ const PERSON = 3;
 /** 0 = the action row, EXTRAS, CAST, or PERSON: an actor open in place. */
 let strip = 0;
 let cast: PlexTag[] = [];
+let castServer: PlexServer | null = null;
 let opened: {
   panel: personView.PersonPanel;
   name: string;
@@ -144,18 +150,13 @@ let opened: {
 let index = 0;
 /** The first copy's metadata: what the header says. */
 let headMetadata: PlexItem | null = null;
-/** Is this in Continue watching, and so clearable. */
-let onDeck = false;
 let options: DetailOptions = {};
 let generation = 0;
 
-/* The combination Play would start: the guard's verdict for it, and the three
-   things the buttons can change about it. */
+/* The combination Resume would start: the guard's verdict for it, and what the
+   buttons can change about it. */
 let verdict: Verdict | null = null;
 let chosenAudio: PlexStream | null = null;
-let chosenSub: PlexStream | null = null;
-let maxBitrate: number | null = null;
-let forceStream = false;
 
 export function open(entry: PlexItem | null, chosen?: DetailOptions) {
   if (!entry) return;
@@ -177,14 +178,10 @@ export function open(entry: PlexItem | null, chosen?: DetailOptions) {
   cast = [];
   opened = null;
   viewElement.classList.remove('person');
-  onDeck = browse.isOnDeck(entry);
   strip = 0;
   index = 0;
   verdict = null;
   chosenAudio = null;
-  chosenSub = null;
-  maxBitrate = null;
-  forceStream = false;
   rebuild();
 
   showView('detail');
@@ -195,9 +192,7 @@ export function open(entry: PlexItem | null, chosen?: DetailOptions) {
 
 art.onReady(() => {
   resumeActor();
-  if (!unheld || !item) return;
-  paintSkeleton();
-  render();
+  if (item) render();
 });
 
 function close() {
@@ -360,14 +355,13 @@ function adoptDefault() {
    Every button on the row is the same move: ask the guard about the new
    combination, and keep it unless the answer is no. Losing your place to
    deliver a message is a worse answer than not switching, so a refusal is a
-   toast and the page does not move. A 4K transcode is kept: Play warns. */
+   toast and the page does not move. A 4K transcode is kept: OK warns. */
 function choose(next: Choice) {
   const mine = generation;
   const src = sources[next.sel];
   if (!src) return;
   guard
     .check(src.copy.item, src.mediaIndex, (next.audio && next.audio.id) || undefined, {
-      maxBitrate: next.maxBitrate,
       forceStream: next.forceStream,
     })
     .then((checked) => {
@@ -377,13 +371,8 @@ function choose(next: Choice) {
         debug(`choice refused: ${guard.refusal(item as PlexItem, checked)[1]}`);
         return;
       }
-      /* By stream id on the copy we came from, so a subtitle language chosen
-         here survives a move to a different file with different ids. */
-      chosenSub = chosenSub ? pickSubtitle(checked.part, chosenSub.languageCode) : null;
       sel = next.sel;
       chosenAudio = next.audio || checked.audio || null;
-      maxBitrate = next.maxBitrate || null;
-      forceStream = !!next.forceStream;
       verdict = checked;
       render();
     });
@@ -421,21 +410,6 @@ function sourceRows() {
   });
 }
 
-function qualityRows() {
-  const source = sources[sel];
-  return qualities(source && source.media).map((cap) => {
-    return {
-      label: cap.label,
-      note:
-        cap.bitrate && isUHD(source && source.media)
-          ? 'a 4K transcode — Play warns, and the server may stop it'
-          : cap.detail || '',
-      on: (cap.bitrate || null) === maxBitrate,
-      value: cap.bitrate || null,
-    };
-  });
-}
-
 /* Would choosing this track mean giving up direct play? Only when the panel
    cannot select tracks out of the file itself and this is not the track the
    guard picks anyway — the note and the guard call are both this, so what the
@@ -462,19 +436,6 @@ function audioRows() {
   });
 }
 
-function subRows() {
-  const out: MenuRow[] = [{ label: 'Off', on: !chosenSub, value: null }];
-  subtitleTracks(part()).forEach((stream) => {
-    out.push({
-      label: subLabel(stream),
-      note: isTextSub(stream) ? '' : 'image track — it would have to be burnt in',
-      on: !!(chosenSub && String(chosenSub.id) === String(stream.id)),
-      value: stream,
-    });
-  });
-  return out;
-}
-
 /* Where Play would pick up, in seconds, and 0 when there is nothing worth
    resuming — the first ten seconds of a film are not a position. */
 function resumeAt() {
@@ -482,127 +443,42 @@ function resumeAt() {
   return at > 10000 ? Math.floor(at / 1000) : 0;
 }
 
-/* Play says what it will do and what it will cost, because both are decided
-   by the buttons beside it. */
-function playCaption() {
-  const at = resumeAt();
-  return (
-    (at ? `resume at ${hoursAndMinutes(at)}` : 'from start') +
-    '  ·  ' +
-    (verdict ? guard.label(verdict) : 'checking…')
-  );
-}
-
-function sourceCaption() {
-  const src = sources[sel];
-  return (src && src.server && src.server.name) || 'checking…';
-}
-
-function qualityCaption() {
-  if (maxBitrate) return bitrateLabel(maxBitrate) + ' converted';
-  const source = sources[sel];
-  return versionLabel(source && source.media);
-}
-
-/* Getting this out of Continue watching, which the row does for several at a
-   time and this does for one. On success there is nothing left to say about
-   it here, so the page closes onto the rail it has already been dropped
-   from. */
-function removeFromDeck() {
-  browse.clearOne(item as PlexItem, () => {
-    onDeck = false;
-    close();
-  });
-}
-
-/* Eight at most: Play, starting again where there is something to resume,
-   then the extras, then the three things about the copy that can be chosen.
-   Trailer is only here when there is one, and Remove only when the thing is
-   actually on the deck. */
-function actions(): Action[] {
-  const out: Action[] = [];
-  const tmdbTrailer = art.factsFor(item)?.trailerKey;
+/* The best trailer: TMDB's, else the held copy's own. */
+function playTrailer() {
+  const youtube = art.factsFor(item)?.trailerKey;
   const onTrailer = options.onTrailer;
+  if (youtube && onTrailer) onTrailer(youtube);
+  else if (extras[0]) start(extras[0].verdict, true);
+  else toast('No trailer for this one');
+}
+
+function hasTrailer(): boolean {
+  return !!((art.factsFor(item)?.trailerKey && options.onTrailer) || extras.length);
+}
+
+/* Resume, or Play when there is nothing to resume, then starting again where
+   there is, the copy and the audio track. A title neither server holds has
+   only its trailer to offer. */
+function actions(): Action[] {
   if (unheld) {
-    if (tmdbTrailer && onTrailer) {
-      out.push({
-        act: 'trailer',
-        glyph: glyphs.trailer,
-        caption: 'Trailer',
-        run: () => onTrailer(tmdbTrailer),
-      });
-    }
-    return out;
+    return hasTrailer()
+      ? [{ act: 'trailer', label: 'Trailer', glyph: glyphs.resumeLine, run: playTrailer }]
+      : [];
   }
-  out.push({
-    act: 'play',
-    label: 'Play',
-    primary: true,
-    caption: playCaption(),
-    run: () => {
-      start(verdict, false);
+  const at = resumeAt();
+  const out: Action[] = [
+    {
+      act: 'play',
+      label: at ? 'Resume' : 'Play',
+      sub: at ? hoursAndMinutes(at) : '',
+      glyph: glyphs.resumeLine,
+      run: () => start(verdict, false),
     },
-  });
-  /* Part way through, resuming and starting again are two different things to
-     want. Both are the verdict the buttons already settled — the second only
-     says where to begin. */
-  if (resumeAt()) {
-    out.push({
-      act: 'start',
-      label: 'From start',
-      primary: true,
-      quiet: true,
-      caption: verdict ? guard.label(verdict) : 'checking…',
-      run: () => {
-        start(verdict, false, 0);
-      },
-    });
-  }
-  const trailer = extras[0];
-  if (trailer) {
-    out.push({
-      act: 'trailer',
-      glyph: glyphs.trailer,
-      caption: trailer.title,
-      run: () => {
-        start(trailer.verdict, true);
-      },
-    });
-  } else if (tmdbTrailer && onTrailer) {
-    out.push({
-      act: 'trailer',
-      glyph: glyphs.trailer,
-      caption: 'Trailer',
-      run: () => onTrailer(tmdbTrailer),
-    });
-  }
-  out.push({
-    act: 'quality',
-    glyph: glyphs.quality,
-    caption: qualityCaption(),
-    run: openQuality,
-  });
-  out.push({ act: 'source', glyph: glyphs.source, caption: sourceCaption(), run: openSource });
-  out.push({
-    act: 'audio',
-    glyph: glyphs.audio,
-    run: openAudio,
-    caption: chosenAudio ? audioLabel(chosenAudio) : 'checking…',
-  });
-  out.push({
-    act: 'subtitles',
-    glyph: glyphs.subs,
-    caption: subLabel(chosenSub),
-    run: openSubs,
-  });
-  if (onDeck) {
-    out.push({
-      act: 'remove',
-      glyph: glyphs.remove,
-      run: removeFromDeck,
-      caption: 'Remove from Continue watching',
-    });
-  }
+  ];
+  if (at)
+    out.push({ act: 'start', glyph: glyphs.restartLine, run: () => start(verdict, false, 0) });
+  out.push({ act: 'source', glyph: glyphs.serverLine, run: openSource });
+  out.push({ act: 'audio', glyph: glyphs.audioLine, run: openAudio });
   return out;
 }
 
@@ -611,16 +487,58 @@ function renderActions() {
     actionsElement,
     ...actions().map((action, at) => {
       const button = div(
-        `dt-act${action.primary ? ' primary' : ''}${action.quiet ? ' quiet' : ''}` +
-          (strip === 0 && at === index ? ' on' : ''),
+        `dt-act${action.label ? ' primary' : ''}${strip === 0 && at === index ? ' on' : ''}`,
       );
       button.dataset.act = action.act;
-      const face = div('dt-act-btn');
-      put(face, action.glyph ? svg(action.glyph) : action.label || '');
-      put(button, face, div('dt-act-cap', action.caption || ''));
+      put(button, svg(action.glyph));
+      if (action.label) {
+        put(button, span('dt-act-label', action.label), span('dt-act-sub', action.sub || ''));
+        /* Read by the smoke: what the guard said about this combination. */
+        button.dataset.verdict = verdict ? guard.label(verdict) : '';
+      }
       return button;
     }),
   );
+}
+
+function isWatched(): boolean {
+  return !!(item && item.viewCount);
+}
+
+/* Every copy, because each server keeps its own watch state. */
+async function toggleWatched() {
+  if (!item || unheld) return;
+  const watched = !isWatched();
+  const writes: Promise<unknown>[] = [];
+  copies.forEach((copy) => {
+    if (!copy.server) return;
+    const write = watched ? plexScrobble : plexUnscrobble;
+    writes.push(write(copy.server, copy.item.ratingKey));
+  });
+  if (!writes.length) return toast('No server to mark it on');
+  const mine = generation;
+  try {
+    await Promise.all(writes);
+  } catch (error) {
+    debug(`watched: ${(error as Error).message}`);
+    return toast('Could not change it');
+  }
+  if (mine !== generation || !item) return;
+  item.viewCount = watched ? 1 : 0;
+  item.viewOffset = 0;
+  index = 0;
+  render();
+  toast(watched ? 'Marked watched' : 'Marked unwatched');
+}
+
+function legendEntries(): LegendEntry[] {
+  const out: LegendEntry[] = [];
+  const first = actions()[0];
+  if (first && first.label) out.push({ key: 'ok', label: first.label });
+  out.push({ key: 'yellow', label: 'Add to list' });
+  if (!unheld) out.push({ key: 'red', label: isWatched() ? 'Mark unwatched' : 'Mark watched' });
+  if (hasTrailer()) out.push({ key: 'blue', label: 'Trailer' });
+  return out;
 }
 
 /* The chooser sits under the button that opened it, clamped so a button near
@@ -643,110 +561,70 @@ function openSource() {
   openChooser<number>(
     {
       label: 'Play from',
-      icon: glyphs.source,
+      icon: glyphs.serverLine,
       rows: sourceRows,
       note: 'Every copy on every server, each already checked.',
     },
     (at) => {
       if (at === sel) return;
-      choose({ sel: at, audio: null, maxBitrate: null, forceStream: false });
-    },
-  );
-}
-
-function openQuality() {
-  openChooser<number | null>(
-    {
-      label: 'Quality',
-      icon: glyphs.quality,
-      rows: qualityRows,
-      note: 'Anything but Original asks the server to re-encode.',
-    },
-    (kbps) => {
-      if ((kbps || null) === maxBitrate) return;
-      choose({ sel: sel, audio: chosenAudio, maxBitrate: kbps, forceStream: forceStream });
+      choose({ sel: at, audio: null, forceStream: false });
     },
   );
 }
 
 function openAudio() {
-  openChooser<PlexStream>({ label: 'Audio', icon: glyphs.audio, rows: audioRows }, (stream) => {
+  openChooser<PlexStream>({ label: 'Audio', icon: glyphs.audioLine, rows: audioRows }, (stream) => {
     if (chosenAudio && String(chosenAudio.id) === String(stream.id)) return;
     /* A direct play hands the panel the whole file and the panel picks its own
        track, so a choice it cannot make itself means asking the server to mux
        — which on a 4K file the guard refuses, and rightly. */
-    choose({ sel, audio: stream, maxBitrate, forceStream: needsMux(stream) });
+    choose({ sel, audio: stream, forceStream: needsMux(stream) });
   });
 }
 
-/* Subtitles never reach the guard: they are fetched as text and drawn over the
-   video by js/subs.js, so they cost the server one GET and change nothing
-   about the stream. An image track is the exception — the only way to show one
-   is to have it burnt in, which is a transcode. */
-function openSubs() {
-  openChooser<PlexStream | null>(
-    {
-      label: 'Subtitles',
-      icon: glyphs.subs,
-      rows: subRows,
-      note: 'Drawn over the video as text, so they cost the server nothing.',
-    },
-    (stream) => {
-      if (stream && !isTextSub(stream)) {
-        toast('Kept as it was — an image track would have to be burnt in');
-        return;
-      }
-      chosenSub = stream;
-      render();
-    },
-  );
+/* ---------- trailers and extras ---------- */
+
+/* TMDB's trailers and teasers first, which an unheld title has too, then the
+   held copy's own extras. A TMDB clip has no still of its own, so it wears the
+   film's backdrop. */
+function clips(): Clip[] {
+  const out: Clip[] = [];
+  const onTrailer = options.onTrailer;
+  const videos = art.factsFor(item)?.videos ?? [];
+  if (onTrailer) {
+    const backdrop = art.hero(item);
+    videos.forEach((video) => {
+      out.push({ title: video.name, shot: backdrop, run: () => onTrailer(video.key) });
+    });
+  }
+  extras.forEach((extra) => {
+    out.push({
+      title: extra.title || '',
+      shot: plexPhotoUrl(extra.server, extra.copy.item.thumb, 480, 270),
+      run: () => start(extra.verdict, true),
+    });
+  });
+  return out;
 }
 
-/* ---------- the extras strip ---------- */
-
-/* A trailer is a card, not a line: a still with a play glyph and its length,
-   the verdict under it because a clip is guarded like anything else. */
-function extraCard(source: Source, focused: boolean): HTMLElement {
-  const chosenVerdict = source.verdict;
-  const state = chosenVerdict
-    ? chosenVerdict.ok
-      ? 'good'
-      : chosenVerdict.state === 'noaudio'
-        ? 'bad'
-        : 'warn'
-    : '';
-  const clip = source.copy.item;
-  const mins = clip.duration ? `${Math.max(1, Math.round(clip.duration / 60000))} min` : '';
-  const shot = plexPhotoUrl(source.server, clip.thumb, 480, 270);
-
+function clipCard(clip: Clip, focused: boolean): HTMLElement {
   const card = div(`dt-extra${focused ? ' on' : ''}`);
-  const still = div('dt-extra-shot');
-  if (shot) still.style.setProperty('--shot', `url("${shot}")`);
-  put(still, svg(PLAY_GLYPH), mins ? div('dt-extra-len', mins) : null);
-  put(
-    card,
-    still,
-    div('dt-extra-title', source.title || ''),
-    div(`dt-extra-verdict badge ${state}`, guard.label(chosenVerdict)),
-  );
+  if (clip.shot) card.style.setProperty('--shot', `url("${clip.shot}")`);
+  put(card, div('dt-extra-title', clip.title));
   return card;
 }
 
 function render() {
   adoptDefault();
+  renderHead();
   renderActions();
-  fill(
-    extrasElement,
-    ...extras.map((extra, at) => extraCard(extra, strip === EXTRAS && at === index)),
-  );
+  legend(legendElement, legendEntries(), true);
+  const shown = clips();
+  fill(extrasElement, ...shown.map((clip, at) => clipCard(clip, strip === EXTRAS && at === index)));
+  extrasLabelElement.classList.toggle('hidden', shown.length === 0);
   focusCast();
-  extrasLabelElement.classList.toggle('hidden', extras.length === 0);
-  /* Stepping into the extras lifts them clear of the bottom edge; the
-     stylesheet owns what else moves out of their way. */
   viewElement.classList.toggle('down', strip === EXTRAS);
-  /* The quality chip names the copy that would play, so it follows the
-     Source button. */
-  fill(chipsElement, ...chipNodes());
+  viewElement.classList.toggle('cast', strip === CAST || strip === PERSON);
 }
 
 /* ---------- the rest of the page ---------- */
@@ -757,23 +635,28 @@ function paintSkeleton() {
   if (!item) return;
   headMetadata = null;
   titleElement.textContent = item.title || '';
-  taglineElement.textContent = '';
-  summaryElement.textContent = description(null);
-  namesElement.textContent = namesLine(null);
-  fill(crewElement);
-  fill(castElement);
-  renderHead();
-
-  const backdrop = unheld ? art.hero(item) : plexArtUrl(item, 960, 540);
-  artElement.style.setProperty('--art', backdrop ? `url("${backdrop}")` : 'none');
+  fill(trackElement);
+  /* Drops an actor's panel left open by the page this one replaces. */
+  fill(castElement, trackElement);
+  castLabelElement.classList.add('hidden');
 }
 
-/* The kicker, the chips and the ratings, from whatever we have so far. Called
-   again as metadata lands and as the selection moves. */
+/* The eyebrow, the service, the meta line and its pill, and the synopsis, from
+   whatever we have so far. */
 function renderHead() {
-  kickerElement.textContent = kickerLine();
-  fill(chipsElement, ...chipNodes());
-  fill(ratingsElement, ...ratingNodes());
+  const facts = art.factsFor(item);
+  eyebrowElement.textContent = eyebrow();
+  const service = (facts && facts.service) || null;
+  serviceElement.classList.toggle('hidden', !service);
+  serviceNameElement.textContent = service ? service.name : '';
+  logoElement.classList.toggle('hidden', !(service && service.logo));
+  const logo = service && service.logo ? art.url(service.logo, 'w92') : '';
+  if (logo && logoElement.getAttribute('src') !== logo) logoElement.src = logo;
+  metaElement.textContent = metaLine(facts);
+  const pill = unheld ? 'Not available on the server' : endsLine(facts);
+  pillElement.textContent = pill;
+  pillElement.classList.toggle('hidden', !pill);
+  summaryElement.textContent = description(headMetadata);
 }
 
 /* The header says what the rail's header said, which means TMDB's overview
@@ -785,35 +668,26 @@ function description(metadata: PlexItem | null): string {
   return (metadata && metadata.summary) || (item && item.summary) || '';
 }
 
-/* Key actors, names only. Same source as the header above, so the strip of
-   photographs further down never contradicts it. */
-function namesLine(metadata: PlexItem | null): string {
-  const got = art.factsFor(item);
-  const names =
-    got && got.cast.length
-      ? got.cast
-      : metadata && metadata.Role
-        ? metadata.Role.slice(0, 4).map((role) => {
-            return role.tag;
-          })
-        : [];
-  return names.join('  ·  ');
+/* How much of the copy is left, in minutes, when there is a place to resume. */
+function minutesLeft(): number {
+  const total = (item && item.duration) || 0;
+  return resumeAt() && total ? Math.max(1, Math.round(total / 60000 - resumeAt() / 60)) : 0;
 }
 
-/* "MOVIE · SCIENCE FICTION · DENIS VILLENEUVE" — what it is, in amber caps.
-   An episode is named by its show; anything we do not have drops out with its
-   separator rather than leaving a gap. */
-function kickerLine() {
+/* "Resume · 48 min left"; an episode leads with its show. Nothing to resume
+   says the genre instead, once the metadata has it. */
+function eyebrow(): string {
   if (!item) return '';
-  const bits = [item.type === 'episode' ? item.grandparentTitle : item.type];
+  const parts: string[] = [];
+  if (item.type === 'episode' && item.grandparentTitle) parts.push(item.grandparentTitle);
+  const left = minutesLeft();
   const genre = headMetadata && headMetadata.Genre && headMetadata.Genre[0];
-  const director = headMetadata && headMetadata.Director && headMetadata.Director[0];
-  if (genre) bits.push(genre.tag);
-  if (director) bits.push(director.tag);
-  return bits.filter(Boolean).join(' · ');
+  if (left) parts.push(`Resume · ${left} min left`);
+  else if (genre && genre.tag && item.type !== 'episode') parts.push(genre.tag);
+  return parts.join(' · ');
 }
 
-/* episodeLabel leads with the show, which the kicker already says. */
+/* episodeLabel leads with the show, which the eyebrow already says. */
 function episodeChip() {
   const label = episodeLabel(item);
   const at = label.lastIndexOf('·');
@@ -822,66 +696,31 @@ function episodeChip() {
 
 /* TMDB's run time when we have it — it is the film's, where the item's
    duration is this copy's file. */
-function runtimeChip() {
-  const got = art.factsFor(item);
-  const mins =
-    (got && got.runtime) || (item && item.duration ? Math.round(item.duration / 60000) : 0);
-  if (!mins) return '';
-  if (mins < 60) return `${mins}m`;
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+function runtimeMinutes(facts: ArtFacts | null): number {
+  return (
+    (facts && facts.runtime) || (item && item.duration ? Math.round(item.duration / 60000) : 0)
+  );
 }
 
-/* The quality of the copy that would play if Play were pressed now. HDR only
-   when the server says so — a claim we cannot check is worse than silence. */
-function qualityChip() {
-  const source = sources[sel];
-  const media = (source && source.media) || null;
-  const resolution = String((media && media.videoResolution) || '').toLowerCase();
-  if (!media || !resolution) return '';
-  const name =
-    resolution === '4k'
-      ? '4K'
-      : /^\d+$/.test(resolution)
-        ? `${resolution}p`
-        : resolution.toUpperCase();
-  return /hdr|dovi|dolby/i.test(media.videoDynamicRange || '') ? `${name} HDR` : name;
+/* "2023 · 15 · 1h 52m · ★ 7.8", anything we do not have left out. */
+function metaLine(facts: ArtFacts | null): string {
+  if (!item) return '';
+  const mins = runtimeMinutes(facts);
+  const parts: (string | number | undefined)[] = [
+    episodeChip(),
+    item.year,
+    item.contentRating,
+    mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : mins ? `${mins}m` : '',
+    facts && facts.rating ? `★ ${facts.rating}` : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
 }
 
-/* Certificate, where it sits in a show, year, run time and quality. A chip we
-   have nothing for is absent, never an empty outline. */
-function chipNodes(): HTMLElement[] {
-  const out: HTMLElement[] = [];
-  function add(text: string | number | undefined, outlined: boolean) {
-    if (!text) return;
-    out.push(span(`dt-chip${outlined ? ' out' : ''}`, String(text)));
-  }
-  if (!item) return out;
-  add(item.contentRating, true);
-  add(episodeChip(), true);
-  add(item.year, false);
-  add(runtimeChip(), false);
-  add(qualityChip(), true);
-  if (unheld) out.push(span('dt-chip out unavailable', 'Not available on the server'));
-  return out;
-}
-
-/* Up to three scores, each labelled with the source it actually came from.
-   There is no IMDb here: Plex gives critics and audience, TMDB gives its
-   own, and a number under the wrong badge is a lie the user cannot check. */
-function ratingNodes(): HTMLElement[] {
-  const got = art.factsFor(item);
-  const out: HTMLElement[] = [];
-  function add(text: string) {
-    const score = span('dt-rating');
-    put(score, svg(STAR_GLYPH), span('dt-rating-text', text));
-    out.push(score);
-  }
-  if (headMetadata && headMetadata.rating) add(`${Math.round(headMetadata.rating * 10)}% Critics`);
-  if (headMetadata && headMetadata.audienceRating) {
-    add(`${Math.round(headMetadata.audienceRating * 10)}% Audience`);
-  }
-  if (got && got.rating) add(`${got.rating} TMDB`);
-  return out;
+/* When it would finish if started now: from the resume point, else the whole run. */
+function endsLine(facts: ArtFacts | null): string {
+  const left = minutesLeft() || runtimeMinutes(facts);
+  const at = endsAt(new Date(), left * 60);
+  return at ? `Ends ${at}` : '';
 }
 
 /* Metadata for every copy: each one tells us its versions, and the first to
@@ -898,39 +737,16 @@ function loadDetails() {
       if (filled) return;
       filled = true;
       headMetadata = metadata;
-      renderHead();
-      taglineElement.textContent = metadata.tagline || '';
-      summaryElement.textContent = description(metadata);
-      namesElement.textContent = namesLine(metadata);
-      fill(crewElement, ...crewNodes(metadata));
       cast = (metadata.Role || []).slice(0, 8);
-      fill(castElement, ...castNodes(metadata));
+      castServer = servers.of(metadata);
+      fill(trackElement, ...castNodes());
+      castLabelElement.classList.toggle('hidden', !cast.length);
+      render();
       resumeActor();
       addExtras(metadata);
       addOtherVersions(metadata);
     });
   });
-}
-
-function crewNodes(metadata: PlexItem): Node[] {
-  const out: Node[] = [];
-  function names(list: PlexTag[]): string {
-    return list
-      .map((credit) => credit.tag || '')
-      .filter(Boolean)
-      .join(', ');
-  }
-  function add(label: string, text: string) {
-    if (!text) return;
-    if (out.length) out.push(span('dt-gap'));
-    const name = document.createElement('b');
-    name.textContent = label;
-    out.push(name, document.createTextNode(` ${text}`));
-  }
-  add('Director', names(metadata.Director || []));
-  add('Writer', names(metadata.Writer || []));
-  add('Studio', metadata.studio || '');
-  return out;
 }
 
 /* The first letters of the first two words: "Ada Lovelace" is AL. */
@@ -946,10 +762,10 @@ function initials(name: string): string {
   return out;
 }
 
-function castNodes(metadata: PlexItem): HTMLElement[] {
+function castNodes(): HTMLElement[] {
   return cast.map((role) => {
     const name = role.tag || '';
-    const url = plexPhotoUrl(servers.of(metadata), role.thumb, 240, 240);
+    const url = plexPhotoUrl(castServer, role.thumb, 240, 240);
     const actor = div('dt-actor');
     let face;
     if (url) {
@@ -964,11 +780,14 @@ function castNodes(metadata: PlexItem): HTMLElement[] {
   });
 }
 
+/* Past the sixth column the row slides so the focused face stays on screen. */
 function focusCast(): void {
-  const faces = castElement.children;
+  const faces = trackElement.children;
   for (let at = 0; at < faces.length; at++) {
     (faces[at] as HTMLElement).classList.toggle('on', strip === CAST && at === index);
   }
+  const past = strip === CAST ? Math.max(0, index - CAST_SHOWN + 1) : 0;
+  trackElement.style.setProperty('--cast-x', `${-past * CAST_STEP}px`);
 }
 
 /* ---------- an actor, open in place ---------- */
@@ -998,7 +817,7 @@ function refuse(why: string): void {
 
 async function openPerson(credit = 0): Promise<void> {
   const role = cast[index];
-  const card = castElement.children[index] as HTMLElement | undefined;
+  const card = trackElement.children[index] as HTMLElement | undefined;
   if (!role?.tag || !card) return refuse('No name for this actor');
   const ids = castIds();
   if (!ids.length) {
@@ -1068,7 +887,7 @@ function personKey(code: number): void {
 /* Hand a verdict to the caller, or say why there is nothing to hand over. A
    refusal is the long form on the message screen: this is the one moment the
    user has asked for the whole story. `at` is seconds to begin at, left out
-   to pick up wherever the item says. */
+   to pick up wherever the item says. Subtitles are the player's to choose. */
 function start(chosenVerdict: Verdict | null | undefined, isExtra?: boolean, at?: number) {
   if (!chosenVerdict) {
     toast('Still checking that copy…');
@@ -1080,13 +899,7 @@ function start(chosenVerdict: Verdict | null | undefined, isExtra?: boolean, at?
     return;
   }
   if (options.onPlay && item) {
-    options.onPlay(
-      item,
-      chosenVerdict,
-      isExtra,
-      isExtra ? null : chosenSub && chosenSub.languageCode,
-      at,
-    );
+    options.onPlay(item, chosenVerdict, isExtra, null, at);
   }
 }
 
@@ -1097,7 +910,20 @@ export function key(code: number): boolean {
     personKey(code);
     return true;
   }
-  const lanes = [actions().length, extras.length, cast.length];
+  if (code === KEY.YELLOW) {
+    toast('Lists are coming');
+    return true;
+  }
+  if (code === KEY.RED) {
+    void toggleWatched();
+    return true;
+  }
+  if (code === BLUE) {
+    playTrailer();
+    return true;
+  }
+  const shown = clips();
+  const lanes = [actions().length, shown.length, cast.length];
   const last = (lanes[strip] ?? 0) - 1;
 
   if (code === K.LEFT && index > 0) {
@@ -1111,7 +937,7 @@ export function key(code: number): boolean {
     return true;
   }
   if (code === K.DOWN && strip !== EXTRAS) {
-    const next = strip === 0 && cast.length ? CAST : extras.length ? EXTRAS : strip;
+    const next = strip === 0 && cast.length ? CAST : shown.length ? EXTRAS : strip;
     if (next !== strip) {
       strip = next;
       index = 0;
@@ -1129,10 +955,7 @@ export function key(code: number): boolean {
     const action = strip === 0 ? actions()[index] : null;
     if (action) action.run();
     else if (strip === CAST) void openPerson();
-    else if (strip === EXTRAS) {
-      const extra = extras[index];
-      start(extra && extra.verdict, true);
-    }
+    else if (strip === EXTRAS) shown[index]?.run();
     return true;
   }
   if (isBack(code)) {

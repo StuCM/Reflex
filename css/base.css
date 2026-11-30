@@ -157,45 +157,32 @@ html, body {
 .chip.cur { color: var(--fg); }
 .chip.on { color: var(--fg); border-bottom-color: var(--ac); }
 
-/* The player's control row wears the same button, so the rules are written
-   once here and the two screens differ only in what marks them: the film page
-   has one focus, where the player separates the button you are on from the
-   panel that is open. */
-.dt-act-btn, .osd-btn {
+/* The player's control row: it separates the button you are on from the panel
+   that is open. */
+.osd-btn {
   width: var(--c-btn); height: var(--c-btn); margin: 0 auto; border-radius: var(--r-pill);
   background: var(--surface); border: 3px solid transparent; color: var(--dim);
   -webkit-transition: -webkit-transform var(--t-quick) var(--ease);
   transition: transform var(--t-quick) var(--ease);
 }
-.dt-act-btn svg, .osd-btn svg { display: block; margin: 19px auto 0; }
+.osd-btn svg { display: block; margin: 19px auto 0; }
 
-.dt-act.primary .dt-act-btn {
-  background: var(--ac); color: var(--bg);
-  font-size: 30px; line-height: var(--c-btn); letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* The violet ring. On the film page it follows the focus; in the player it is
-   reserved for whichever panel is open. */
-.dt-act.on .dt-act-btn, .osd-ctl.on .osd-btn { border-color: var(--ac); }
-.dt-act.on .dt-act-btn, .osd-ctl.foc .osd-btn {
-  color: var(--fg);
-  -webkit-transform: scale(1.06); transform: scale(1.06);
-}
+/* The ring is reserved for whichever panel is open. */
+.osd-ctl.on .osd-btn { border-color: var(--ac); }
 /* 7b rings the focused control. Scale alone reads as a wobble on a 2018 panel
    at three metres; the ring is what says "this one". Toggled, never
    transitioned — an animated shadow repaints over the video. */
-.osd-ctl.foc .osd-btn, .dt-act.on .dt-act-btn {
+.osd-ctl.foc .osd-btn {
+  color: var(--fg);
+  -webkit-transform: scale(1.06); transform: scale(1.06);
   box-shadow: var(--ac-ring);
   background: var(--ac-soft);
 }
-.dt-act.primary.on .dt-act-btn { border-color: var(--fg); color: var(--bg); }
-
-.dt-act-cap, .osd-cap {
+.osd-cap {
   margin-top: 12px; height: 48px; overflow: hidden;
   font-size: 19px; line-height: 1.25; color: var(--dim2);
 }
-.dt-act.on .dt-act-cap, .osd-ctl.foc .osd-cap { color: var(--fg); }
+.osd-ctl.foc .osd-cap { color: var(--fg); }
 
 .menu-tab {
   display: inline-block; margin-right: 40px; padding-bottom: 6px;
