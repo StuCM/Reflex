@@ -1,0 +1,99 @@
+{
+  "title": "v2 smoothness, new releases, the film and series pages",
+  "summary": "Stop the hero picture and glows repainting the screen on every key (measured on the B8), add New on <service> rows so new releases appear, and rebuild the film and series pages to their boards.",
+  "stage": "approve",
+  "questions": [],
+  "gaps": [
+    {
+      "id": "g-youtube",
+      "text": "Launching the YouTube app with a search term is unverified on the B8.",
+      "next": "orchestrator tests on the TV with Stuart's ok; 092 plays in-app until then"
+    },
+    {
+      "id": "g-home-discover",
+      "text": "Home and Discover become one page (Stuart 2026-11-30); not specced yet.",
+      "next": "scout the Discover boards and Stuart's answers on the merged page's rows"
+    }
+  ],
+  "findings": [],
+  "brief": {
+    "shape": "replace",
+    "target": [
+      {
+        "path": "src/view/masthead.ts",
+        "name": "hero picture per key"
+      },
+      {
+        "path": "src/api/tmdb.ts",
+        "line": 12,
+        "name": "MIN_VOTES"
+      },
+      {
+        "path": "src/screen/detail.ts",
+        "name": "the v1 film page"
+      },
+      {
+        "path": "src/screen/showpage.ts",
+        "name": "the v1 series page"
+      }
+    ],
+    "direction": "Fix the measured repaint cost first, add dated low-floor rows for new releases, then replace the v1 film and series pages with their boards, sharing a v2 frame (tab bar, glows, legend) built once.",
+    "rejected": [
+      {
+        "option": "Accept the jitter as the TV's limit",
+        "why": "measured: hiding the hero picture alone takes frames 60ms -> 24ms; rows without picture changes run 16.7ms"
+      },
+      {
+        "option": "Lower MIN_VOTES globally",
+        "why": "lets noise into every popular row; dated rows with their own floor fix new releases only"
+      },
+      {
+        "option": "Restyle the v1 film/series pages in place",
+        "why": "the boards' structure differs (button set, states, modals); patching keeps v1 captions the smoke depends on"
+      }
+    ],
+    "decided": [
+      "Performance is still not great. Just feels a bit jittery and sluggish.",
+      "Can we get a list that is updated daily?",
+      "continue with the rest of the redesign, matching the designs as close as possible",
+      "yes these all seem good (the 16 recommendations, 2026-11-30)"
+    ],
+    "exploring": [
+      "I'm thinking that home and discovery should just be one page"
+    ]
+  },
+  "order": [
+    "084",
+    "085",
+    "086",
+    "087",
+    "088",
+    "089",
+    "090",
+    "091",
+    "092"
+  ],
+  "challenge": {
+    "verdict": "QUESTION",
+    "points": [
+      {
+        "q": "084 rebuilt hero-picture timing that already exists (heroHold + two fixed layers). Per key, render() writes --hold on #masthead and restarts .fa/.fb fades over three full-screen composited layers.",
+        "evidence": "src/view/masthead.ts:24-75,142-158; css/browse.css:84-91; index.html:32-34",
+        "if": "rewrite 084 around per-key masthead writes and fades; acceptance is a B8 re-measure",
+        "answer": "Orchestrator: 084 rewritten accordingly (measure first; no per-key --hold or fade restarts; masthead its own layer; drift on rest; menu settle); B8 re-measure is the acceptance."
+      },
+      {
+        "q": "Should the low-vote fix reach Discover's On Prime Video row, where Stuart looked?",
+        "evidence": "src/core/config.ts:152-155; src/api/tmdb.ts:80-95 onProvider always 500",
+        "if": "085 also adds New on rows to Discover via onProvider",
+        "answer": "Orchestrator: 085 now includes Discover (where Stuart saw the gap)."
+      },
+      {
+        "q": "Who builds the dimmed Cast peek on Series and the trailers-row tops on MovieDetail?",
+        "evidence": "Series.dc.html:104-112; MovieDetail.dc.html",
+        "if": "add to 090 and 087",
+        "answer": "Orchestrator: added to 090 and 087 (board-forced)."
+      }
+    ]
+  }
+}
