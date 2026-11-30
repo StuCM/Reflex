@@ -25,11 +25,26 @@ module.exports = function (h) {
     titles,
     transcodeStarts,
     waitForConfirm,
+    pageChrome,
+    expectChrome,
   } = h;
 
   return (
     h
       .ready()
+
+      .then(function () {
+        return step(
+          'the film page wears the tab bar with Movies underlined, the glows and the clock',
+          function () {
+            return openTitle(titles.shared.title)
+              .then(pageChrome)
+              .then(function (got) {
+                expectChrome(got, 'Movies');
+              });
+          },
+        );
+      })
 
       .then(function () {
         /* A 4K remux whose only tracks are TrueHD and DTS-HD MA. Neither can cross

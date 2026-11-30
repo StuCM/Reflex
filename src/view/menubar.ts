@@ -1,5 +1,5 @@
 /* The v2 top menu: the tab bar at rest, and the glass tiles Up opens. */
-import { KEY } from '../core/ui';
+import { KEY, onShow } from '../core/ui';
 import { div, fill, must, put, svg } from './dom';
 import * as glyphs from './glyphs';
 
@@ -25,6 +25,7 @@ const strip = must('mb-strip');
 const tabList = must('tab-list');
 const hint = must('menu-hint-title');
 const browseView = must('browse');
+const tabBar = must('tabs');
 const ground = must('bg');
 let focus = 0;
 let showing = false;
@@ -42,6 +43,17 @@ export function tabs(pages: readonly string[], current: string): void {
   tabsAt = drawn;
   fill(tabList, ...pages.map((id) => div(id === current ? 'tab on' : 'tab', label(id))));
 }
+
+const PAGE_OF_VIEW: Record<string, string> = { detail: 'movies', show: 'tv' };
+
+onShow((view) => {
+  const id = PAGE_OF_VIEW[view];
+  if (!id) return;
+  tabsAt = '';
+  Array.from(tabList.children).forEach((tab) =>
+    tab.classList.toggle('on', tab.textContent === label(id)),
+  );
+});
 
 const tileElements = TILES.map((tile) => {
   const element = div('mb-tile');
@@ -65,6 +77,7 @@ export function open(id: string, rowTitle: string): void {
   hint.textContent = rowTitle;
   showing = true;
   browseView.classList.add('menu');
+  tabBar.classList.add('menu');
   ground.classList.add('menu');
   paint();
 }
@@ -72,6 +85,7 @@ export function open(id: string, rowTitle: string): void {
 export function close(): void {
   showing = false;
   browseView.classList.remove('menu');
+  tabBar.classList.remove('menu');
   ground.classList.remove('menu');
 }
 

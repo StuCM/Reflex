@@ -56,6 +56,70 @@ module.exports = function (h) {
 
     .then(function () {
       return step(
+        'the legend column sits at right 96, top 190, in the board colours',
+        async function () {
+          const got = await page.evaluate(function () {
+            const host = document.createElement('div');
+            document.body.appendChild(host);
+            window.Legend.legend(
+              host,
+              [
+                { key: 'ok', label: 'Play' },
+                { key: 'red', label: 'Watched' },
+                { key: 'yellow', label: 'List' },
+                { key: 'blue', label: 'Trailer' },
+              ],
+              true,
+            );
+            const rect = (el) => el.getBoundingClientRect();
+            const css = (el) => getComputedStyle(el);
+            const items = Array.prototype.slice.call(host.querySelectorAll('.lg-item'));
+            const pill = host.querySelector('.lg-pill');
+            const dot = host.querySelector('.lg-red');
+            const out = {
+              right: 1920 - rect(host).right,
+              top: rect(host).top,
+              gaps: items
+                .slice(1)
+                .map((it, i) => Math.round(rect(it).top - rect(items[i]).bottom))
+                .join(','),
+              text: css(items[0]).fontSize,
+              pill: [
+                css(pill).fontSize,
+                css(pill).fontWeight,
+                css(pill).borderTopWidth,
+                css(pill).borderTopColor,
+                css(pill).borderTopLeftRadius,
+                css(pill).paddingTop,
+                css(pill).paddingLeft,
+              ].join(' '),
+              dot: [rect(dot).width, css(dot).marginRight, css(dot).marginLeft].join(' '),
+              colours: ['red', 'yellow', 'blue']
+                .map((k) => css(host.querySelector('.lg-' + k)).backgroundColor)
+                .join('|'),
+              count: items.length,
+            };
+            host.parentNode.removeChild(host);
+            return out;
+          });
+          assertEqual(got.count, 4, 'legend items');
+          assertEqual(got.right, 96, 'legend right');
+          assertEqual(got.top, 190, 'legend top');
+          assertEqual(got.gaps, '14,14,14', 'legend item gaps');
+          assertEqual(got.text, '26px', 'legend text');
+          assertEqual(got.pill, '24px 600 1px rgba(255, 255, 255, 0.5) 10px 3px 14px', 'OK pill');
+          assertEqual(got.dot, '24 18px 8px', 'dot size and margins');
+          assertEqual(
+            got.colours,
+            'rgb(255, 90, 90)|rgb(245, 200, 76)|rgb(90, 160, 255)',
+            'colours',
+          );
+        },
+      );
+    })
+
+    .then(function () {
+      return step(
         'the legend lists its keys in order with their colour classes',
         async function () {
           const got = await page.evaluate(function () {

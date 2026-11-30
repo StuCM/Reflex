@@ -1232,6 +1232,38 @@ function drive(page, titles, port) {
      Search finds shows as well as films, so a show with an unambiguous title is
      reached exactly the way a film is; OK on it opens the series page. */
 
+  /* The chrome every v2 page wears: the tab bar, the glows and the clock. */
+  async function pageChrome() {
+    return page.evaluate(function () {
+      const rect = (id) => document.getElementById(id).getBoundingClientRect();
+      const on = document.querySelectorAll('#tab-list .tab.on');
+      const pad = (n) => (n < 10 ? '0' : '') + n;
+      const now = new Date();
+      return {
+        on: Array.prototype.map.call(on, (t) => t.textContent).join(','),
+        tabs: getComputedStyle(document.getElementById('tabs')).display,
+        tabsOpacity: getComputedStyle(document.getElementById('tabs')).opacity,
+        tabsTop: rect('tabs').top,
+        glows: getComputedStyle(document.getElementById('bg')).display,
+        clock: document.getElementById('clock').textContent,
+        wall: pad(now.getHours()) + ':' + pad(now.getMinutes()),
+        clockRight: 1920 - rect('clock').right,
+        clockTop: rect('clock').top,
+      };
+    });
+  }
+
+  function expectChrome(got, tab) {
+    const want = { on: tab, tabs: 'block', tabsOpacity: '1', tabsTop: 22, glows: 'block' };
+    Object.keys(want).forEach(function (key) {
+      if (got[key] !== want[key]) throw new Error(key + ' was ' + got[key] + ', want ' + want[key]);
+    });
+    if (!/^\d\d:\d\d$/.test(got.clock)) throw new Error('clock reads ' + got.clock);
+    if (got.clockRight !== 96 || got.clockTop !== 44) {
+      throw new Error('clock at ' + got.clockRight + ',' + got.clockTop);
+    }
+  }
+
   function openShowPage(title) {
     return searchFor(title)
       .then(function () {
@@ -1503,6 +1535,8 @@ function drive(page, titles, port) {
     detailFace,
     kickerParts,
     openShowPage,
+    pageChrome,
+    expectChrome,
     reopenShowPage,
     recapStrip,
     episodeDetails,

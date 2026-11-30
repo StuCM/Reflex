@@ -58,11 +58,6 @@
   <!-- What the keys mean while green has Continue watching in select mode.
        Empty and hidden the rest of the time. -->
   <div id="browse-hint" class="hidden"></div>
-  <div id="tabs">
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.55)"
-      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
-    <div id="tab-list"></div>
-  </div>
   <div id="menubar"><div id="mb-strip"></div></div>
   <div id="menu-hint">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -256,6 +251,13 @@
 <div id="recap" class="hidden">
   <iframe id="recap-frame" frameborder="0" allow="autoplay" allowfullscreen></iframe>
   <div class="msg-hint" id="recap-hint">BACK closes it</div>
+</div>
+
+<!-- Over browse, the film page and the show page; ui.show decides which. -->
+<div id="tabs">
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.55)"
+    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+  <div id="tab-list"></div>
 </div>
 
 <!-- After #video, so css/v2.css can hide it while a film plays. -->

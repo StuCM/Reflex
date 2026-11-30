@@ -46,15 +46,24 @@ export function isBack(code: number): boolean {
 }
 
 /* The v2 background sits behind these only once their scrims are v2 too. */
-const BARE = ['detail', 'show', 'player'];
+const BARE = ['player'];
+const TABBED = ['browse', 'detail', 'show'];
+const shown: Array<(name: string) => void> = [];
+
+/** Calls `listener` with the name of each view as it is shown. */
+export function onShow(listener: (name: string) => void): void {
+  shown.push(listener);
+}
 
 export function show(name: string): void {
   current = name;
   document.body.classList.toggle('on-browse', name === 'browse');
   document.body.classList.toggle('no-bg', BARE.indexOf(name) >= 0);
+  document.body.classList.toggle('with-tabs', TABBED.indexOf(name) >= 0);
   VIEWS.forEach((each) => {
     views[each]?.classList.toggle('hidden', each !== name);
   });
+  shown.forEach((listener) => listener(name));
 }
 
 const GLOW_SHIFTS = [
