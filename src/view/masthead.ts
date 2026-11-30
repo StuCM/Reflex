@@ -24,6 +24,7 @@ const castElement = must('mh-cast');
 
 const layers = [must('hero-art-a'), must('hero-art-b')];
 const background = must('bg');
+const stage = must('browse');
 let shown = 0;
 let lastUrl = '';
 
@@ -33,7 +34,7 @@ let wanted: PlexItem | null = null;
 
 /* The picture comes back only on rest: facts landing mid-move also reach paintArt. */
 function settle(): void {
-  if (!waiting) background.classList.remove('moving');
+  if (!waiting) stage.classList.remove('moving');
 }
 
 function clearArt(): void {
@@ -179,7 +180,7 @@ export function render(
     waiting = true;
     masthead.classList.remove('fade');
     masthead.classList.add('wait');
-    background.classList.add('moving');
+    stage.classList.add('moving');
   }
   shownText = text;
 

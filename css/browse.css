@@ -57,12 +57,12 @@
 
 /* While the focus moves the picture and its scrims are gone, and hidden once the fade
    ends so the GPU stops blending a transparent full-screen layer; they return on rest. */
-#bg.moving #hero-art, #bg.moving #hero-scrim-x, #bg.moving #hero-scrim-y {
+#browse.moving #hero-art, #browse.moving #hero-scrim-x, #browse.moving #hero-scrim-y {
   opacity: 0; visibility: hidden;
   -webkit-transition: opacity var(--t-quick) var(--ease), visibility 0s linear var(--t-quick);
   transition: opacity var(--t-quick) var(--ease), visibility 0s linear var(--t-quick);
 }
-#bg.moving .hero-layer { will-change: auto; }
+#browse.moving .hero-layer { will-change: auto; }
 
 /* ---- masthead ----
 
