@@ -403,6 +403,7 @@ module.exports = function (h) {
                   throw new Error('picture did not return on rest: ' + JSON.stringify(st));
                 }
               });
+              return press('ArrowLeft', 15);
             });
         },
       );
