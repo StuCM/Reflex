@@ -1,11 +1,11 @@
 ---
 id: 084
 slug: panning-stops-repainting-the-screen
-status: approved
+status: done
 branch: crew/084-panning-stops-repainting-the-screen
 model: opus
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - src/view/masthead.ts
@@ -31,6 +31,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: a98cc8bf0501e6739feb596725a8ddd5e3f2ca3a
+gateAt: 2026-11-30T12:20:01.217Z
 ---
 
 # Panning stops repainting the screen: the hero's text stops restarting its fade per key, and the menu loads only where it settles
@@ -112,6 +115,57 @@ Measured on the B8 by the orchestrator over CDP, 2026-11-30 (scratchpad scripts 
 
 ## Review rounds
 
+- Round 1 (a98cc8b): **PASS**. Advice only: the settled offer now re-renders, which is cheap and is what
+  re-arms the walk for the page the focus rests on; kept.
+
 ## Worker notes
 
+Measured on the laptop (headless Chromium, 1920×1080, CDP trace: `Paint` events by owning node, `Animation` starts),
+Home row 1, 8 Rights at 60 ms. Scripts: scratchpad `trace.js`, `menu*.js`, `ctl.js`.
+
+- **Before:** 42 animations started per burst; 5 per key were the masthead children (`mh-row`, `mh-title`,
+  `mh-info`, `mh-desc`, `mh-cast`), restarted on every title change and each promoted to its own layer for the
+  run. `--hold` was written on `#masthead` every key (12 style writes in 12 keys, smoke).
+  `#document` (the root layer) repainted once per key.
+- **After:** 7 per burst, all tile/ring/strip; no masthead animation during the pan, one on rest. `#masthead` is
+  now its own layer (`will-change: opacity`), and its text repaints are attributed to it, not the root.
+  `#masthead`/`#bg` style writes during the pan: 0.
+- **Still repainting per key:** `#document` repaints once per key with the masthead hidden too, so it is the rail
+  (tiles), not the hero. Out of scope here; worth a look if the B8 number does not come down enough.
+- Headless has no GPU raster and the mock serves SVG art, so the 60 → 24 ms question is the B8's to answer.
+
+Per file:
+- `src/view/masthead.ts` — no `--hold` write; a new title adds `.wait` (text hidden, no animation), and the
+  existing rest timer (`heroHold()`) adds `.fade` once. The rest also applies the drift.
+- `css/browse.css` — `.wait`/`.fade` replace `.fa`/`.fb` and the `--hold` delay.
+- `css/v2.css` — `#masthead` gets `will-change: opacity`, and `.nowc` turns it off with the rest.
+- `src/core/ui.ts` — `setDrift` only records; `applyDrift` writes `--f`/`--r` on `#bg`, skipping a repeat.
+- `src/view/menubar.ts` — `settling()`: a settle is pending.
+- `src/screen/browse.ts` (net zero, 1547) — the merge walk and the Discovery resolve check `settling()` when they
+  fire; a settled offer re-renders so they are armed again for the page it rests on. `generationGuard` lost two
+  lines to pay for it.
+- `dev/smoke/shell.js` — two steps, and the old fade count is now 4 class changes (wait on the key, fade on rest).
+
+**The menu: not reproduced on the laptop.** With pages kept (fresh and stale), at 60 ms gaps, and with the CPU
+throttled 15×, a walk asked the servers for posters only — never `/all`, `/genre`, `onDeck` or `hubs/promoted`.
+The path that can do it: an unsettled offer restores a kept page and renders, which arms the merge walk (150 ms)
+and the Discovery resolve; the next arrow lands on a non-page tile and renders nothing, so those timers fire
+against the restored page while the focus is elsewhere. That is closed. A second possibility I cannot rule out
+from here: on the B8 a long frame may delay the next key past the 150 ms settle, so the settle fires mid-walk and
+loads legitimately as far as the app can tell. The new smoke step passes on the base branch as well — it guards
+the behaviour, it does not reproduce the B8 report. The B8 measurement decides.
+
+Smoke clock: the shell area runs with a page clock months behind the one that stamped kept pages, so
+`h.AGE_PAGES` (+3 min) cannot make Home stale there. The menu step reloads and uses a never-loaded Collections as
+its control instead.
+
+When `hero` is `off`, the rest is 0 ms, so the text fade and the drift follow every key, as the fade did before.
+
 ## Graph writes proposed
+
+- Pattern: on Chromium 53, restarting a CSS animation per key (alternating classes) on text over full-screen
+  layers is a per-key repaint even when the animation is only opacity; hide on the key, animate once on rest.
+- Pattern: a debounced timer armed by a render during an unsettled menu offer fires after the focus has left that
+  page; any timer that asks a server should check the menu is not mid-walk when it fires.
+- Gotcha: the smoke's shell area runs on a page clock far behind kept pages' `loadedAt`; `AGE_PAGES` does not
+  make a page stale there.
