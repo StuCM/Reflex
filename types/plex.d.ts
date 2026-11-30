@@ -118,6 +118,7 @@ interface PlexItem {
   art?: string;
   summary?: string;
   viewOffset?: number;
+  viewCount?: number;
   lastViewedAt?: number;
   index?: number;
   parentIndex?: number;
@@ -445,6 +446,7 @@ interface TmdbDetails {
 
 interface TmdbVideo {
   key?: string;
+  name?: string;
   site?: string;
   type?: string;
   official?: boolean;
@@ -463,6 +465,13 @@ interface ArtFacts {
   service?: { id: number; name: string; logo: string | null } | null;
   /** A show's season count, null for a film; absent on an entry cached before it. */
   seasons?: number | null;
+  /** Its YouTube trailers and teasers, best first; absent on an entry cached before it. */
+  videos?: TmdbClip[];
+}
+
+interface TmdbClip {
+  key: string;
+  name: string;
 }
 
 interface CastId {

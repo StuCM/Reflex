@@ -218,5 +218,31 @@ test('tmdb art picking', () => {
   delete unseasoned.facts.seasons;
   assert.strictEqual(Art.isComplete(unseasoned), false, 'cached before seasons existed: refetch');
 
+  const unvideoed = { hero: null, poster: '/p', facts: { ...whole.facts } };
+  delete unvideoed.facts.videos;
+  assert.strictEqual(Art.isComplete(unvideoed), false, 'cached before videos existed: refetch');
+
+  const clips = Art.facts({
+    videos: {
+      results: [
+        { key: 'tz', name: 'Teaser', site: 'YouTube', type: 'Teaser' },
+        { key: 'vm', name: 'On Vimeo', site: 'Vimeo', type: 'Trailer', official: true },
+        { key: 'fan', name: 'Fan cut', site: 'YouTube', type: 'Trailer' },
+        { key: 'bts', name: 'Making of', site: 'YouTube', type: 'Featurette' },
+        { key: 'off', name: 'Official Trailer', site: 'YouTube', type: 'Trailer', official: true },
+      ],
+    },
+  });
+  assert.deepStrictEqual(
+    JSON.parse(JSON.stringify(clips.videos)),
+    [
+      { key: 'off', name: 'Official Trailer' },
+      { key: 'fan', name: 'Fan cut' },
+      { key: 'tz', name: 'Teaser' },
+    ],
+    'YouTube trailers, official first, then teasers',
+  );
+  assert.strictEqual(clips.trailerKey, 'off', 'the trailer is the first of the videos');
+
   console.log('art: pick chooses a backdrop and a poster, and facts read the header');
 });
