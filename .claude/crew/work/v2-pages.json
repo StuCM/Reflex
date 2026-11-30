@@ -56,7 +56,9 @@
       "Performance is still not great. Just feels a bit jittery and sluggish.",
       "Can we get a list that is updated daily?",
       "continue with the rest of the redesign, matching the designs as close as possible",
-      "yes these all seem good (the 16 recommendations, 2026-11-30)"
+      "yes these all seem good (the 16 recommendations, 2026-11-30)",
+      "lets have the hero fade in and out",
+      "yes keep all three (film page: trailers focus lifts the row, unheld main button is Trailer, TMDB trailer card uses the backdrop)"
     ],
     "exploring": [
       "I'm thinking that home and discovery should just be one page"
@@ -68,6 +70,7 @@
     "085",
     "086",
     "087",
+    "093",
     "088",
     "089",
     "090",
