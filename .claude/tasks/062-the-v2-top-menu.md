@@ -1,11 +1,11 @@
 ---
 id: 062
 slug: the-v2-top-menu
-status: approved
+status: done
 branch: crew/062-the-v2-top-menu
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 2
 work: v2-shell
 files:
   - index.html
@@ -21,6 +21,9 @@ files:
   - dev/smoke.js
   - src/view/hud.ts
   - css/base.css
+gate: pass
+gateSha: 4a7f969a9989b4c796c42519d6a02cf492b952c2
+gateAt: 2026-11-16T23:32:06.962Z
 ---
 
 # The v2 top menu, and a background that travels between pages
@@ -114,7 +117,34 @@ After 061 (`index.html`, `css/v2.css`, `src/app.ts`, `src/core/ui.ts`,
 
 ## Review rounds
 
+Round 1: PASS (gate 141/141 on d4de9f9).
+Round 2: PASS (gate on 4a7f969): menu order, travelling glows, three-way key 3 with drift.
+
 ## Graph writes proposed
+
+## Blocked (worker, 2026-11-16)
+The spec removes "left off the row opens the sidebar", but the smoke harness depends on exactly that
+route and the helper lives outside `files:`. `openSidebar()` in `dev/smoke.js` (~line 573) loops
+`ArrowLeft` until `#sidebar.open`; `sidebarPick`, `watchingPick` and `sidebarWalkTo` build on it and are
+used by `dev/smoke/{devices,link,recaps,discovery,show,deck,detail,browse,sections}.js`. Rewriting only
+`sections.js` and `browse.js` (the two named) leaves seven other suites red, and the gate runs them all.
+Decision needed: add `dev/smoke.js` to `files:` so `openSidebar` becomes menu-then-More (UP to open the
+bar, RIGHT to More, OK) and the other suites keep working unchanged. Alternatively keep a left route
+(contradicts the DoD). Nothing has been edited; no commits. Note: `npm ci` fails in this worktree
+(lock out of sync); `npm install --no-package-lock` worked and left the tree clean.
 
 
 Unblocked 2026-11-16 by the orchestrator: `dev/smoke.js` added to `files:`. `openSidebar()` (~line 573) becomes menu-then-More (▲ to open the bar, → to More, OK), so `sidebarPick`, `watchingPick`, `sidebarWalkTo` and every suite built on them keep working unchanged.
+
+## Worker notes
+- src/view/menubar.ts: new; tiles, focus, 300ms settle timer so sweeping loads only the page the focus rests on.
+- src/screen/browse.ts: UP on row 0 opens the menu; left-off-row sidebar route removed; goToPage/menuKey; More OK opens the sidebar; openKids closes the menu.
+- css/v2.css, index.html: #menubar, #menu-hint chevron, 130px push of #masthead/#viewport.
+- dev/smoke.js: openSidebar = menu -> More -> OK; new topRow(); sidebarWalkTo exported. browse.js/sections.js use topRow; sections.js expands TV Shows (the menu lands the sidebar on Continue watching).
+- dev/smoke/shell.js: two new steps.
+- Spec gap: dev/smoke.js was missing from files (fixed by orchestrator). Home and Movies both load section 0; Collections loads the first collection only.
+
+## Graph writes proposed
+Pattern: UP on row 0 opens the menu, so smoke code that mashes ArrowUp to reach the top must use topRow(); and the menu path leaves rowIndex 0, so the sidebar opens on Continue watching.
+
+Round 1 follow-up (orchestrator, 2026-11-16): the worktree got a stale copy of the spec; the committed amendment adds (1) menu order Home, Movies, TV, Kids, Collections, Discover, More; (2) the travelling background (Background, Approach step 3); (3) panel key 3 three-way. Implement these, then gate and review round 2.

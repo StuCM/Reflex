@@ -1,11 +1,11 @@
 ---
 id: 057
 slug: the-home-hold-menu-matches-the-others
-status: approved
+status: done
 branch: crew/057-the-home-hold-menu-matches-the-others
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: browse-polish
 files:
   - index.html
@@ -19,6 +19,9 @@ files:
   - src/app.ts
   - dev/smoke/browse.js
   - dev/smoke/show.js
+gate: pass
+gateSha: 541d001e14977782e7dc07e4886327e634cdfbf1
+gateAt: 2026-11-10T16:14:34.452Z
 ---
 
 # The home-row hold menu is the same menu as the series page's, and a hold always lands
@@ -113,3 +116,10 @@ None in flight. Runs before 058 (both touch `showpage.ts`, `css/show.css`,
 ## Review rounds
 
 ## Graph writes proposed
+
+Round 1: PASS. Nits left unfixed to keep the gate stamp: stale doc comment above anchorMenu in showpage.ts, base.css comment names showpage.ts rather than menu.holdMenuAt, stray double blank lines in base.css/browse.css.
+
+Changed: hold.ts cancel() clears held; menu.ts holdMenuAt; showpage.ts uses it, cancels on non-OK keys; browse.ts film menu on #hold-menu with head/icons/scrim; app.ts routes OK keyup to both screens; base.css shared .hold-menu; browse.css scrim; smoke steps added in browse.js.
+
+## Graph writes proposed
+Pattern: a held-OK flag released only by keyup on the current view sticks when the hold navigates away; route OK keyup to every screen and make cancel() clear held.

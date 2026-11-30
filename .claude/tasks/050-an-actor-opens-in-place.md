@@ -1,11 +1,11 @@
 ---
 id: 050
 slug: an-actor-opens-in-place
-status: approved
+status: done
 branch: crew/050-an-actor-opens-in-place
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 2
 work: actors-in-place
 files:
   - src/api/tmdb.ts
@@ -20,6 +20,9 @@ files:
   - dev/mock-tmdb.js
   - dev/smoke/show.js
   - test/people.test.ts
+gate: pass
+gateSha: 1ef588c187a4c183181db7a966fc720aeb59668b
+gateAt: 2026-11-09T18:14:06.447Z
 ---
 
 # On the series page, OK on an actor shows their work in place
@@ -115,4 +118,15 @@ After 048 (`showpage.ts`, `app.ts`) and 051 (`tmdb.ts`, `types/plex.d.ts`,
 
 ## Review rounds
 
+Round 1 (CHANGES): `#sh-cast` (`css/show.css:137-158`) is still `height: 210px; overflow: hidden`, so with 160px faces the role line under every card is clipped by ~24px. Step 7's reflow is not done; the smoke checks only the face size. Raise the height or move the cast up, keep the recaps lift clear, and assert the role line is inside `#sh-cast`.
+
+Round 2 (PASS): the cast row is 240px tall at top 772 (label 730), clear of the strip; the smoke asserts the role line sits inside `#sh-cast` and fails on the old CSS.
+
+## What changed
+- tmdb.ts: `film()` exported, `person()`. people.ts (new): `match`, `newestFirst`, cached `person`. art.ts: `castIds` in facts, `castIds(item)`. cached.ts, plex.d.ts: types and cache family.
+- view/person.ts (new): panel, bio, list arithmetic. showpage.ts: `'person'` zone, `ActorState`, `onOpenTitle`. app.ts: `back` threaded through `openItem`, `openDiscovered`, `openShow`.
+- show.css: 160px faces, taller cast row, person panel. mock-tmdb.js: credits ids/profile, `/person`. smoke/show.js: actor step (also clears `tmdb2:` cache so discovery's lookup counts are unaffected). test/people.test.ts.
+
 ## Graph writes proposed
+- Pattern: a smoke step that resolves a TMDB title writes the `tmdb2:` lookup cache shared by later areas; clear it or discovery's lookup counters read zero.
+- Pattern: a Plex show's bare TMDB id is also a film's; ask cast/credits by the `tv/<id>` key.

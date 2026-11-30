@@ -5,13 +5,16 @@ status: approved
 branch: crew/054-yellow-goes-to-kids
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: kids-discovery
 files:
   - src/core/ui.ts
   - src/app.ts
   - src/screen/browse.ts
   - dev/smoke/browse.js
+gate: pass
+gateSha: 2db89f441d51d6e1c5c99221514dfde890880a6a
+gateAt: 2026-11-09T18:42:35.685Z
 ---
 
 # The yellow key goes straight to Kids
@@ -59,5 +62,15 @@ After 053 (and 048, which also edits `src/app.ts`).
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+Round 1: PASS (crew-reviewer).
+
+## Changes
+- src/core/ui.ts: KEY.YELLOW = 405.
+- src/app.ts: onKey routes yellow (after player and recap checks) by sending BACK through a new dispatch() until the view is browse, then browse.openKids().
+- src/screen/browse.ts: exported openKids() closes sidebar and menu, no-op if already in kids mode, else loadKids().
+- dev/smoke/browse.js: yellow from the library and from a film page open Kids.
+
+## Spec notes
+Yellow-during-playback smoke step NOT added: an attempt in browse.js passed itself but left the shared deck changed and broke later steps (hold OK on a film, film page opens on Play) in this order-dependent area. It belongs in player.js (outside files:). The guarantee is structural: onKey returns to player.key before the yellow branch.
 
 ## Graph writes proposed

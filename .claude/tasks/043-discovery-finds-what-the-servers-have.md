@@ -1,11 +1,11 @@
 ---
 id: 043
 slug: discovery-finds-what-the-servers-have
-status: approved
+status: done
 branch: crew/043-discovery-finds-what-the-servers-have
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: discovery-matches-and-tv
 files:
   - src/data/discovery.ts
@@ -14,6 +14,9 @@ files:
   - dev/mock-plex.js
   - dev/library.js
   - dev/smoke/discovery.js
+gate: pass
+gateSha: 38d241efdda97fb0469ebda574f3d94d183da221
+gateAt: 2026-11-03T12:55:04.654Z
 ---
 
 # Discovery finds what the servers have
@@ -100,5 +103,16 @@ So: search by title, keep a hit only if its `tmdb://` Guid is the entry's TMDB i
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+Round 1: PASS. Smoke discovery 7/7, tsc clean.
+
+Pre-fix evidence (main's src, honest mock): `FAIL a title we do hold opens the ordinary film page: timed out waiting for the focus back on ` (5/7 passed).
+
+Changes:
+- src/api/plex/library.ts: search passes includeGuids=1; findByGuid deleted (copiesByGuid kept, allVersions uses it).
+- src/data/discovery.ts: askServers searches by title, keeps the movie whose tmdbId matches.
+- src/data/cached.ts: lookup prefix tmdb: -> tmdb2:.
+- dev/library.js: byGuid indexes plex:// guids only.
+- dev/mock-plex.js: search returns Guid only with includeGuids, an album hub, and a same-title decoy movie (tmdb://1) for 'genre ' queries.
+- dev/smoke/discovery.js: collector counts /hubs/search titles; exactly-one step is the non-zero control.
 
 ## Graph writes proposed

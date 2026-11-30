@@ -1,11 +1,11 @@
 ---
 id: 052
 slug: a-weekly-index-of-kids-titles
-status: building
+status: done
 branch: crew/052-a-weekly-index-of-kids-titles
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: kids-discovery
 files:
   - src/api/plex/library.ts
@@ -16,6 +16,9 @@ files:
   - dev/library.js
   - dev/mock-plex.js
   - test/kids.test.ts
+gate: pass
+gateSha: 76406f1e04d3386280d22c15c8e39c3bc1192c47
+gateAt: 2026-11-09T16:44:17.348Z
 ---
 
 # A weekly index of the kids titles the servers hold
@@ -103,5 +106,13 @@ Genre keys differ per server and library — look them up by title.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+- Round 1: PASS. Gaps noted, not blocking: paging loop and stale-rebuild path untested; mock counters are log lines only.
+
+## Changes
+- library.ts: `genres()`. cached.ts: `refreshed` factory and `kids` (7 days, stale hit returned). kids.ts: `held`, `isHeld`, `keyOf`.
+- discovery.ts: `keep` on `load` and `more`, skipped for `upcoming`; an emptied first page adds no row.
+- dev/library.js, dev/mock-plex.js: Movies - Kids library (listed only with `opts.kids`, so existing smoke counts hold), Family genre on library 1, `/genre` endpoint.
+- test/kids.test.ts: key mapping, `held` contents and no second request, `keep` filter.
+- Spec notes: `held()` awaits a build when nothing is cached, so 053 should call it unawaited. `browse.ts` calls `more()` and must pass `keep` (053). types/plex.d.ts needed no change.
 
 ## Graph writes proposed

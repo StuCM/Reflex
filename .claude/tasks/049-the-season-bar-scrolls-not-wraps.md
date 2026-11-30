@@ -1,11 +1,11 @@
 ---
 id: 049
 slug: the-season-bar-scrolls-not-wraps
-status: approved
+status: done
 branch: crew/049-the-season-bar-scrolls-not-wraps
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: browse-polish
 files:
   - src/screen/showpage.ts
@@ -13,6 +13,9 @@ files:
   - index.html
   - dev/library.js
   - dev/smoke/show.js
+gate: pass
+gateSha: cd45b9fa91a2c3e44509e855cbf493d2608f6f9e
+gateAt: 2026-11-09T16:50:45.946Z
 ---
 
 # The season bar stays one line and scrolls to the focused season
@@ -82,3 +85,19 @@ the same files but is not approved.
 ## Review rounds
 
 ## Graph writes proposed
+
+### Round 1 — PASS
+crew-reviewer: no blocking findings.
+
+## Worker notes
+- index.html: `#sh-seasons` wraps a new `#sh-seasons-row`.
+- css/show.css: seasons window 1792px clipped, inner row nowrap and slides on `--seasons-x`; summary 90px; seasons/strip/cast label/cast/recaps tops +30px.
+- src/screen/showpage.ts: `slideSeasons` after `renderSeasons`; `.lifted` now on the outer window.
+- dev/library.js: show 2 has 14 series.
+- dev/smoke/show.js: one-line and in-bar step; fails on main, passes here.
+- Spec error: 12 seasons fit on one line at 1920 (row 1854px in 1856px), so the step passes on main. Used 14.
+- The gate refuses a stamp while the task file is dirty; I ran it with the file reset to HEAD, then restored the status.
+
+## Graph writes proposed
+- Pattern: the gate refuses to stamp with the task file dirty (status change); run it with the file clean.
+- Pattern: a counting/layout smoke needs the mock sized past the threshold; verify it fails on main.

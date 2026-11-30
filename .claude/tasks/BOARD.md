@@ -6,6 +6,25 @@ Task files are the source of truth; this is the glance view.
 | id | task | status | env | branch |
 |---|---|---|---|---|
 | 035 | The guard reads as async/await, and is finally tested | `draft` | laptop | crew/035-the-guard-converts-and-gains-a-test *(gone)* |
+| 042 | The series page gets the icons and the action row 6d actually draws | `draft` | laptop | crew/036-the-series-page-gets-what-6d-actually-draws *(gone)* |
+| 059 | An actor's bio under their posters | `draft` | laptop | crew/059-an-actors-bio-under-their-posters *(gone)* |
+| 064 | A Servers entry to browse each server as Plex does | `draft` | laptop | crew/064-a-servers-entry-to-browse-each-server *(gone)* |
+| 082 | Home matches the Combo board exactly | `draft` | ? | — |
+| 061 | The v2 background, motion settings, and a tuning panel on the real app | `review` | laptop | crew/061-the-v2-shell-and-its-tuning-panel *(gone)* |
+| 063 | Home looks like v2: smaller posters that grow on focus, and a v2 hero | `review` | laptop | crew/063-the-v2-home-look *(gone)* |
+| 065 | v2 pans no worse than v1, the label clears the zoom, and focus style is tunable | `review` | laptop | crew/065-v2-pans-as-cheaply-as-v1 *(gone)* |
+| 066 | A key press restyles only what moved | `review` | laptop | crew/066-a-key-press-restyles-only-what-moved *(gone)* |
+| 067 | Browse pages drop the backdrop photo, and the panel tunes poster size | `review` | laptop | crew/067-pictures-cost-less-to-show *(gone)* |
+| 054 | The yellow key goes straight to Kids | `approved` | laptop | crew/054-yellow-goes-to-kids *(gone)* |
+| 084 | Panning stops repainting the screen: the hero's text stops restarting its fade per key, and the menu loads only where it settles | `approved` | laptop | crew/084-panning-stops-repainting-the-screen *(gone)* |
+| 085 | New on each service: rows of this week's releases, so a new film is there the day after it lands | `approved` | laptop | crew/085-new-on-each-service *(gone)* |
+| 086 | The film and series pages wear v2: the tab bar, glows and clock, and the board legend | `approved` | laptop | crew/086-the-film-and-series-pages-wear-v2 *(gone)* |
+| 087 | The film page is the MovieDetail board: hero, Resume and icon buttons, legend, cast and trailers | `approved` | laptop | crew/087-the-film-page-to-its-board *(gone)* |
+| 088 | The film page shows "Part of <franchise>" with what you have seen and what the servers lack | `approved` | laptop | crew/088-part-of-a-franchise *(gone)* |
+| 089 | The film page's Server button opens the board's glass server picker | `approved` | laptop | crew/089-the-server-picker *(gone)* |
+| 090 | The series page is the Series board: hero, season bar, episode cards and legend | `approved` | laptop | crew/090-the-series-page-to-its-board *(gone)* |
+| 091 | The series page's cast, an actor's titles and More like this, as the boards draw them | `approved` | laptop | crew/091-series-cast-and-their-titles *(gone)* |
+| 092 | Blue on a show opens the board's recap picker | `approved` | laptop | crew/092-the-recap-picker *(gone)* |
 | 001 | Make a fresh clone verify green | `done` | laptop | crew/001-verify-fixture *(gone)* |
 | 002 | Make the collision check see unmerged branches | `done` | laptop | crew/002-branch-collision *(gone)* |
 | 003 | Land the audio-switch fix stranded on claude/player-features | `done` | laptop | crew/003-land-audio-switch *(gone)* |
@@ -36,19 +55,70 @@ Task files are the source of truth; this is the glance view.
 | 028 | One press moves the strip and changes one tile, not twelve | `done` | laptop | crew/028-the-rail-recycles-one-tile-a-move *(gone)* |
 | 029 | The migration bridge becomes a named test seam | `done` | laptop | crew/029-delete-the-bridge *(gone)* |
 | 030 | The layer rules resolve imports instead of matching text | `done` | laptop | crew/030-the-layers-become-import-lint *(gone)* |
-| 031 | Holding OK on an episode opens a menu against the card | `done` | laptop | crew/031-long-press-opens-a-menu-on-an-episode *(gone)* |
-| 032 | The series page carries its episodes across, not down | `done` | laptop | crew/032-the-series-page-to-6d *(gone)* |
-| 033 | The fetching half of data/ reads as async/await | `done` | laptop | crew/033-async-await-in-the-fetching-half-of-data *(gone)* |
-| 034 | The holding half of data/ reads as async/await | `done` | laptop | crew/034-async-await-in-the-holding-half-of-data *(gone)* |
-| 036 | A TMDB row keeps going when you reach its end | `done` | laptop | crew/036-tmdb-rows-keep-loading |
-| 037 | Delete on the TV keyboard deletes a letter instead of leaving search | `done` | laptop | crew/037-backspace-deletes-in-search |
-| 038 | Continue watching shows what you have been watching, promptly | `done` | laptop | crew/038-continue-watching-is-fresh |
-| 039 | Player controls fade even when something is focused | `done` | laptop | crew/039-player-controls-fade-when-focused |
+| 031 | Holding OK on an episode opens a menu against the card | `done` | laptop | crew/031-long-press-opens-a-menu-on-an-episode |
+| 032 | The series page carries its episodes across, not down | `done` | laptop | crew/032-the-series-page-to-6d |
+| 033 | The fetching half of data/ reads as async/await | `done` | laptop | crew/033-async-await-in-the-fetching-half-of-data |
+| 034 | The holding half of data/ reads as async/await | `done` | laptop | crew/034-async-await-in-the-holding-half-of-data |
+| 036 | A TMDB row keeps going when you reach its end | `done` | laptop | crew/036-tmdb-rows-keep-loading *(gone)* |
+| 037 | Delete on the TV keyboard deletes a letter instead of leaving search | `done` | laptop | crew/037-backspace-deletes-in-search *(gone)* |
+| 038 | Continue watching shows what you have been watching, promptly | `done` | laptop | crew/038-continue-watching-is-fresh *(gone)* |
+| 039 | Player controls fade even when something is focused | `done` | laptop | crew/039-player-controls-fade-when-focused *(gone)* |
+| 040 | The servers' own collections are in the sidebar | `done` | laptop | crew/038-plex-collections-in-the-sidebar *(gone)* |
+| 041 | Cam copies and sports matches never appear as films | `done` | laptop | crew/039-cam-and-sports-libraries-are-not-films *(gone)* |
+| 043 | Discovery finds what the servers have | `done` | laptop | crew/043-discovery-finds-what-the-servers-have *(gone)* |
+| 044 | A title we do not have still opens a page, with its trailer | `done` | laptop | crew/044-a-title-we-lack-still-has-a-page *(gone)* |
+| 045 | TV shows in Discovery, as their own rows | `done` | laptop | crew/045-tv-shows-in-discovery *(gone)* |
+| 046 | Continue watching holds one tile per show | `done` | laptop | crew/046-seasons-merge-across-servers *(gone)* |
+| 047 | The series page says which year the season is from | `done` | laptop | crew/047-release-date-in-the-description *(gone)* |
+| 048 | Holding OK on a film in the browse rows opens a menu | `done` | laptop | crew/048-long-press-on-a-film-at-home *(gone)* |
+| 049 | The season bar stays one line and scrolls to the focused season | `done` | laptop | crew/049-the-season-bar-scrolls-not-wraps *(gone)* |
+| 050 | On the series page, OK on an actor shows their work in place | `done` | laptop | crew/050-an-actor-opens-in-place *(gone)* |
+| 051 | TMDB can answer the Kids page's rows | `done` | laptop | crew/051-tmdb-rows-for-kids *(gone)* |
+| 052 | A weekly index of the kids titles the servers hold | `done` | laptop | crew/052-a-weekly-index-of-kids-titles *(gone)* |
+| 053 | The Kids page: their Continue watching, then TMDB's kids rows | `done` | laptop | crew/053-the-kids-page *(gone)* |
+| 055 | On the film page, the cast can be chosen too, and the extras are bigger | `done` | laptop | crew/055-the-film-page-cast-opens-in-place *(gone)* |
+| 056 | The Kids rows appear without waiting for the index, and survive it failing | `done` | laptop | crew/056-kids-rows-do-not-wait-for-the-index *(gone)* |
+| 057 | The home-row hold menu is the same menu as the series page's, and a hold always lands | `done` | laptop | crew/057-the-home-hold-menu-matches-the-others *(gone)* |
+| 058 | An actor opens inside the cast row: their face, their posters, their story | `done` | laptop | crew/058-an-actor-opens-in-the-cast-row *(gone)* |
+| 060 | New and coming is the family films coming to UK cinemas | `done` | laptop | crew/060-new-and-coming-is-kids-cinema *(gone)* |
+| 062 | The v2 top menu, and a background that travels between pages | `done` | laptop | crew/062-the-v2-top-menu *(gone)* |
+| 068 | The hero picture comes back, cheaper, and the glows step aside where it shows | `done` | laptop | crew/068-the-hero-picture-returns-the-glows-step-aside *(gone)* |
+| 069 | A page's rows come from one request per server, not one per library | `done` | laptop | crew/069-one-rows-request-per-server *(gone)* |
+| 070 | A page comes back instantly, refreshes without a visible swap, and shows shapes while it waits | `done` | laptop | crew/070-a-page-comes-back-instantly-and-refreshes-quietly *(gone)* |
+| 071 | TMDB rows and the kids index load in parallel, and the menu waits less | `done` | laptop | crew/071-tmdb-and-the-kids-index-in-parallel *(gone)* |
+| 072 | The guard warns about a 4K transcode and lets you play anyway | `done` | laptop | crew/072-the-guard-warns-and-lets-you-play *(gone)* |
+| 073 | Each page has its own loader and its own memory, and Home is no longer Movies | `done` | laptop | crew/073-each-page-has-its-own-loader *(gone)* |
+| 074 | The pieces most v2 pages share: glass modal, colour-key legend, tabs, poster grid | `done` | laptop | crew/074-the-shared-v2-pieces *(gone)* |
+| 075 | Profiles underneath: who is watching, their accent, and their plays | `done` | laptop | crew/075-profiles-underneath *(gone)* |
+| 076 | TMDB feeds Movies and TV need: one-title recommendations, a row cap, and the service a title is on | `done` | laptop | crew/076-tmdb-feeds-for-movies-and-tv *(gone)* |
+| 077 | Movies and TV are our rows, from TMDB, with no server rows | `done` | laptop | crew/077-movies-and-tv-are-our-rows *(gone)* |
+| 078 | The Top 10 row draws its numerals, and Movies and TV keep the hero tall | `done` | laptop | crew/078-the-top-10-row *(gone)* |
+| 079 | The hero says what the focused title is, where it streams, and if we lack it | `done` | laptop | crew/079-the-movies-and-tv-hero *(gone)* |
+| 080 | Home has a Continue watching row for films and one for TV | `done` | laptop | crew/080-home-splits-continue-watching *(gone)* |
+| 081 | The top menu is the one the boards draw: tabs at rest, icon tiles on Up, and a clock | `done` | laptop | crew/081-the-menu-the-boards-draw *(gone)* |
 
 ## Waiting on you
 
 - **035 The guard reads as async/await, and is finally tested** — spec needs your approval before anyone starts
+- **042 The series page gets the icons and the action row 6d actually draws** — spec needs your approval before anyone starts
+- **059 An actor's bio under their posters** — spec needs your approval before anyone starts
+- **064 A Servers entry to browse each server as Plex does** — spec needs your approval before anyone starts
+- **082 Home matches the Combo board exactly** — spec needs your approval before anyone starts
 
 ## In flight
 
-Nothing running.
+- **061 The v2 background, motion settings, and a tuning panel on the real app** — `review` on `crew/061-the-v2-shell-and-its-tuning-panel`, round 1/2
+- **063 Home looks like v2: smaller posters that grow on focus, and a v2 hero** — `review` on `crew/063-the-v2-home-look`, round 2/2
+- **065 v2 pans no worse than v1, the label clears the zoom, and focus style is tunable** — `review` on `crew/065-v2-pans-as-cheaply-as-v1`, round 1/2
+- **066 A key press restyles only what moved** — `review` on `crew/066-a-key-press-restyles-only-what-moved`, round 1/2
+- **067 Browse pages drop the backdrop photo, and the panel tunes poster size** — `review` on `crew/067-pictures-cost-less-to-show`, round 1/2
+- **054 The yellow key goes straight to Kids** — `approved` on `crew/054-yellow-goes-to-kids`, round 1/2
+- **084 Panning stops repainting the screen: the hero's text stops restarting its fade per key, and the menu loads only where it settles** — `approved` on `crew/084-panning-stops-repainting-the-screen`
+- **085 New on each service: rows of this week's releases, so a new film is there the day after it lands** — `approved` on `crew/085-new-on-each-service`
+- **086 The film and series pages wear v2: the tab bar, glows and clock, and the board legend** — `approved` on `crew/086-the-film-and-series-pages-wear-v2`
+- **087 The film page is the MovieDetail board: hero, Resume and icon buttons, legend, cast and trailers** — `approved` on `crew/087-the-film-page-to-its-board`
+- **088 The film page shows "Part of <franchise>" with what you have seen and what the servers lack** — `approved` on `crew/088-part-of-a-franchise`
+- **089 The film page's Server button opens the board's glass server picker** — `approved` on `crew/089-the-server-picker`
+- **090 The series page is the Series board: hero, season bar, episode cards and legend** — `approved` on `crew/090-the-series-page-to-its-board`
+- **091 The series page's cast, an actor's titles and More like this, as the boards draw them** — `approved` on `crew/091-series-cast-and-their-titles`
+- **092 Blue on a show opens the board's recap picker** — `approved` on `crew/092-the-recap-picker`

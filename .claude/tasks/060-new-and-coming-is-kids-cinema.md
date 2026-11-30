@@ -1,17 +1,20 @@
 ---
 id: 060
 slug: new-and-coming-is-kids-cinema
-status: approved
+status: done
 branch: crew/060-new-and-coming-is-kids-cinema
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: kids-discovery
 files:
   - src/core/config.ts
   - src/api/tmdb.ts
   - test/tmdb.test.ts
   - dev/mock-tmdb.js
+gate: pass
+gateSha: 4dcfc22f526bb59693e9aa33eb323113d50a9612
+gateAt: 2026-11-10T17:30:34.668Z
 ---
 
 # New and coming is the family films coming to UK cinemas
@@ -64,3 +67,14 @@ kid related". Approved: "Fix and deploy".
 ## Review rounds
 
 ## Graph writes proposed
+
+Round 1: PASS. Nit: `lte` is local midnight through toISOString (UTC), so one day early in BST; harmless over six months.
+
+## Done
+- src/core/config.ts: New and coming params now genre 10751, region GB, release type 3.
+- src/api/tmdb.ts: upcoming adds lte (today + 6 months) and sorts popularity.desc.
+- test/tmdb.test.ts: asserts gte, lte, sort, region, release type, genre, no certification, zero-vote kept.
+- dev/mock-tmdb.js: unchanged; it keys on gte, still sent.
+
+## Graph writes proposed
+None.

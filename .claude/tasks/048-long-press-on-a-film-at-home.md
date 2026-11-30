@@ -1,11 +1,11 @@
 ---
 id: 048
 slug: long-press-on-a-film-at-home
-status: building
+status: done
 branch: crew/048-long-press-on-a-film-at-home
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: browse-polish
 files:
   - src/view/hold.ts
@@ -16,6 +16,9 @@ files:
   - css/browse.css
   - dev/mock-plex.js
   - dev/smoke/browse.js
+gate: pass
+gateSha: 7fce34b7405256ed42e641891b352cddee797836
+gateAt: 2026-11-09T16:11:16.313Z
 ---
 
 # Holding OK on a film in the browse rows opens a menu
@@ -92,5 +95,15 @@ None. 044 (running) touches `src/app.ts`; run after it merges.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+Round 1: PASS. Minor: smoke cancels at the removal confirmation (the mock deck is shared with the later deck area; clearOne itself is covered by deck.js).
+
+## What changed
+- src/view/hold.ts: new `createHold(onTap, onHold)` lifted from showpage's state machine.
+- src/screen/showpage.ts: uses it, no behaviour change.
+- src/screen/browse.ts: OK goes through the hold; film menu in the #confirm host; `setWatched` writes every copy; exports `keyUp`.
+- src/app.ts: routes keyup to browse.
+- src/api/plex/library.ts: `unscrobble`.
+- dev/mock-plex.js, dev/smoke/browse.js: unscrobble endpoint and the hold step.
+- css/browse.css untouched: the existing #confirm host is already centred.
 
 ## Graph writes proposed

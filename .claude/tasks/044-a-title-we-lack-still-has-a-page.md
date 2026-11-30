@@ -1,11 +1,11 @@
 ---
 id: 044
 slug: a-title-we-lack-still-has-a-page
-status: approved
+status: done
 branch: crew/044-a-title-we-lack-still-has-a-page
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: discovery-matches-and-tv
 files:
   - src/app.ts
@@ -16,6 +16,9 @@ files:
   - css/detail.css
   - dev/mock-tmdb.js
   - dev/smoke/discovery.js
+gate: pass
+gateSha: 08d4337667c28c481bfa416dc7b2f54f3314ac34
+gateAt: 2026-11-09T12:27:49.160Z
 ---
 
 # A title we do not have still opens a page, with its trailer
@@ -98,3 +101,21 @@ Builds on 043 and 045 (both edit `dev/smoke/discovery.js`, 045 `art.ts` and
 ## Review rounds
 
 ## Graph writes proposed
+
+### Round 1: PASS
+Reviewer: unheld film and show pages, TMDB trailer via openRecap, collector with held control all verified; verify 118/118. Notes: cast photo strip is empty for an unheld title (names only); old art cache entries refetch once for trailerKey.
+
+## Changes
+- src/api/tmdb.ts: `videos` appended to details.
+- src/data/art.ts: `trailerOf`, `trailerKey` in facts; cache entry without it is a miss.
+- types/plex.d.ts: TmdbVideo, trailerKey.
+- src/screen/detail.ts: `unheld` mode (no copies, no guard), "Not available" chip, Trailer-only action row, `onTrailer`; held titles without a Plex extra get the TMDB trailer.
+- src/app.ts: openDiscovered opens the page; openDetail passes onTrailer to openRecap.
+- css/detail.css: `.dt-chip.unavailable`.
+- dev/mock-tmdb.js: videos in details.
+- dev/smoke/discovery.js: unheldPage helper (film and show), metadata collector with held control.
+
+Spec notes: `crew gate` refuses to stamp with the task file dirty (status edit), so status was changed after the gate.
+
+## Graph writes proposed
+- Pattern: crew gate needs the task file clean to stamp; edit status only after gating. Worktrees need node_modules symlinked from the main checkout.
