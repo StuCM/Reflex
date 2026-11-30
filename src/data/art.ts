@@ -1,6 +1,6 @@
 /* A title's picture and its facts, from TMDB — queued, cached, and published
    when they land. Painting never waits on it: tile() and hero() answer
-   synchronously and warm() repaints one tile when the lookup returns. */
+   synchronously, and warm() is for the title being rested on, never every tile drawn. */
 import { photoUrl, posterUrl, artUrl } from '../api/plex/images';
 import { tmdbId } from '../api/plex/library';
 import { details, enabled } from '../api/tmdb';
@@ -138,11 +138,14 @@ function picked(item: PlexItem | null | undefined): ArtEntry | null {
   return id ? (held[id] ?? null) : null;
 }
 
-/* The tile picture, always a poster: TMDB's, else for an episode its show's —
-   Plex hands that over as grandparentThumb, so it costs no lookup — else the
-   item's own thumb. Never a backdrop: 16:9 in a 2:3 box is a smear. */
+/* The tile picture, always a poster: the one a TMDB list sent with the entry,
+   else TMDB's once looked up, else for an episode its show's — Plex hands that
+   over as grandparentThumb, so it costs no lookup — else the item's own thumb.
+   Never a backdrop: 16:9 in a 2:3 box is a smear. */
 export function tile(item: PlexItem | null | undefined, width: number, height: number): string {
   if (!item) return '';
+  const listed = (item as DiscoveryEntry)._tmdb?.poster_path;
+  if (listed) return url(listed, posterSize);
   const got = picked(item);
   if (got?.poster) return url(got.poster, posterSize);
   if (item.type === 'episode') {
@@ -166,7 +169,7 @@ export function factsFor(item: PlexItem | null | undefined): ArtFacts | null {
 }
 
 /* Look a title's artwork up once, then tell the listeners so they can repaint.
-   Cheap to call on every draw: a hit, a miss and a request already in flight
+   Cheap to call again: a hit, a miss and a request already in flight
    all return without doing anything. */
 export function warm(item: PlexItem | null | undefined): void {
   const id = idOf(item);

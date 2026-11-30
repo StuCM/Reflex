@@ -20,7 +20,7 @@ export interface RailTileElement extends HTMLDivElement {
   _idx: number;
   _filled: boolean;
   _item: PlexItem | null;
-  /** Art has been asked for and has not landed yet. */
+  /** Its picture waits for the rail to settle. */
   _wait: boolean;
   /** Below the fold when drawn, so its poster was skipped. */
   _deferred: boolean;
@@ -83,9 +83,9 @@ const ROWS_VISIBLE = ROWS_FIT + 1;
 /* Where row 0 sits under the tall hero: low enough to clear the text, high enough that row 1's label peeks. */
 const BIG_DROP = 80;
 
-/* Sweeping a row used to cost a poster and a TMDB lookup per tile passed, all
-   for tiles already gone by. A tile's cheap parts still draw at once; its
-   picture waits this long for the movement to stop. */
+/* Sweeping a row used to cost a poster per tile passed, all for tiles already
+   gone by. A tile's cheap parts still draw at once; its picture waits this long
+   for the movement to stop. */
 const SETTLE = 160;
 
 const rowsElement = document.getElementById('rows');
@@ -219,11 +219,11 @@ export function invalidateEmpty(): void {
   });
 }
 
-/* The expensive half of a tile: the lookup and the picture. Art decides between
-   TMDB and Plex, so only a tile worth looking at is worth calling on. */
+/* The expensive half of a tile: its picture. It never looks a title up — that
+   is the masthead's, for the one title rested on — so a TMDB tile draws from its
+   list and a Plex tile from Plex until its title has been rested on. */
 function paint(tile: RailTileElement): void {
   tile._wait = false;
-  art.warm(tile._item);
   const url = art.tile(tile._item, TILE_W, TILE_H);
   if (url) draw(tile, url);
   else tile._img.removeAttribute('src');
@@ -363,8 +363,8 @@ function drawRow(
       continue;
     }
     tile._deferred = false;
-    /* The focused tile is the one being looked at and the one the hero is about
-       to draw, so it pays the lookup immediately whatever the rail is doing. */
+    /* The focused tile is the one being looked at, so it draws immediately
+       whatever the rail is doing. */
     if (focused) {
       paint(tile);
       continue;

@@ -423,6 +423,8 @@ function drive(page, titles, port) {
   const transcodeStarts = [];
   /* The library hubs a page's rows are built from, which Movies and TV must not ask for. */
   const hubCalls = [];
+  /* A title's full details, film or show: what a tile passed by must never cost. */
+  const detailLookups = [];
   page.on('request', function (r) {
     const u = r.url();
     if (/removeFromContinueWatching|\/:\/scrobble/.test(u)) deckWrites.push(u);
@@ -442,6 +444,7 @@ function drive(page, titles, port) {
     if (u.indexOf('/:/timeline?') >= 0) timelines.push(u);
     if (u.indexOf('/video/:/transcode/universal/start') >= 0) transcodeStarts.push(u);
     if (/\/hubs\/(sections\/|promoted)/.test(u)) hubCalls.push(u);
+    if (/\/__tmdb\/(movie|tv)\/\d+\?/.test(u)) detailLookups.push(u);
     /* 10.255.255.1 is the dead connection the mock advertises on purpose, so
        that discovery's race has something to lose to. */
     if (
@@ -1503,6 +1506,7 @@ function drive(page, titles, port) {
     deckWrites,
     transcodeStarts,
     hubCalls,
+    detailLookups,
     menuLabels,
     menuChoose,
     controlRow,

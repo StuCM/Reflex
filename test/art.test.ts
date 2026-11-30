@@ -269,3 +269,15 @@ test('tmdb art picking', () => {
 
   console.log('art: pick chooses a backdrop and a poster, and facts read the header');
 });
+
+test('a TMDB list entry draws from the poster its list sent', () => {
+  const entry = {
+    type: 'movie',
+    title: 'Listed',
+    Guid: [{ id: 'tmdb://4242' }],
+    _tmdb: { id: '4242', title: 'Listed', poster_path: '/from-the-list.jpg' },
+  };
+  const got = Art.tile(entry, 176, 264);
+  assert.ok(got.endsWith('/from-the-list.jpg'), got);
+  assert.ok(got.indexOf('/w') >= 0, `${got} carries a poster size`);
+});

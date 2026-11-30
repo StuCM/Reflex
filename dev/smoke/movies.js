@@ -2,7 +2,7 @@
 /* eslint-disable no-await-in-loop -- key presses and polls are sequential by nature */
 /* Movies and TV: the board's rows from TMDB, and no server hub */
 module.exports = function (h) {
-  const { page, press, step, trace, hubCalls, cachedRows } = h;
+  const { page, press, step, trace, hubCalls, detailLookups, cachedRows } = h;
 
   const assertEqual = (got, want, what) => {
     if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -628,6 +628,45 @@ module.exports = function (h) {
             'Movies',
             'yellow stays on Movies',
           );
+        },
+      );
+    })
+
+    .then(function () {
+      return step(
+        'a sweep along Movies looks nothing up, and the rested title is looked up once',
+        async function () {
+          await openTile('Movies');
+          await waitForRows('Top 10 today');
+          await h.topRow();
+          await press('ArrowDown', 2);
+          await page.waitForTimeout(600);
+          const before = detailLookups.length;
+          await press('ArrowRight', 12);
+          assertEqual(detailLookups.slice(before), [], 'detail requests during the sweep');
+          await page.waitForTimeout(1000);
+          const after = detailLookups.slice(before);
+          const focused = await page.evaluate(
+            'document.querySelector("#rows .row.on .tile.on")._item._tmdb.id',
+          );
+          assertEqual(after.length, 1, 'detail requests once rested');
+          if (after[0].indexOf('/movie/' + focused + '?') < 0) {
+            throw new Error(after[0] + ' is not the rested title, ' + focused);
+          }
+          const tiles = await page.evaluate(function () {
+            const row = document.querySelector('#rows .row.on');
+            return row._tiles
+              .filter(
+                (t) => t._item && !t.classList.contains('hidden') && t._img.getAttribute('src'),
+              )
+              .map((t) => [t._img.getAttribute('src'), t._item._tmdb.poster_path]);
+          });
+          if (tiles.length < 6) throw new Error('only ' + tiles.length + ' tiles drew a poster');
+          tiles.forEach(([src, path]) => {
+            if (!path || !/\/__tmdbimg\/w\d+\//.test(src) || !src.endsWith(path)) {
+              throw new Error(src + ' is not the list poster ' + path);
+            }
+          });
         },
       );
     });
