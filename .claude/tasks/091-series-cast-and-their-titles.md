@@ -10,6 +10,9 @@ work: v2-pages
 files:
   - src/screen/showpage.ts
   - src/view/person.ts
+  - src/screen/detail.ts
+  - src/data/art.ts
+  - types/plex.d.ts
   - css/show.css
   - css/detail.css
   - index.html
@@ -87,6 +90,8 @@ top-right; "Not on server" top-left at .45.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+
+- Stuart, after round 1 (2026-11-30, "Yep agree"): both match the board. (1) The actor-state hero shows the focused credit's service, certificate and runtime as the board does: fetch that credit's TMDB details on rest only (the same rest rule as the rails; no request per credit passed over), via `art`. (2) The film page's actor view uses the new `person.ts` layout too: `src/screen/detail.ts` added to `files:`. Neither goes under "Differs from board".
 
 ## Worker notes
 
