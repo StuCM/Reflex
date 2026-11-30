@@ -68,7 +68,7 @@ body.on-browse #bg.hero-on:not(.menu) .glow { opacity: 0; }
    tiles, fades the masthead and drops the first row to the tray, dimmed. */
 #tabs {
   position: absolute; top: 22px; left: 0; width: 1920px; z-index: 4;
-  text-align: center;
+  text-align: center; display: none;
   -webkit-transition: opacity var(--t-menu) var(--ease);
   transition: opacity var(--t-menu) var(--ease);
 }
@@ -79,7 +79,8 @@ body.on-browse #bg.hero-on:not(.menu) .glow { opacity: 0; }
   font: 600 30px var(--font-title); color: rgba(255, 255, 255, .42);
 }
 .tab.on { color: #fff; border-bottom-color: var(--ac); }
-#browse.menu #tabs { opacity: 0; }
+.with-tabs #tabs { display: block; }
+#tabs.menu { opacity: 0; }
 
 #menubar {
   position: absolute; top: 220px; left: 0; width: 1920px; height: 220px; z-index: 4;
@@ -236,9 +237,18 @@ body.on-browse #bg.hero-on:not(.menu) .glow { opacity: 0; }
 }
 .lg-label { vertical-align: middle; }
 .lg-ok { background: #fff; }
-.lg-red { background: #e5484d; }
+.lg-red { background: #ff5a5a; }
 .lg-yellow { background: #f5c84c; }
-.lg-blue { background: #4d8ef0; }
+.lg-blue { background: #5aa0ff; }
+
+/* The board's column: right 96, top 190, items 14 apart. */
+.lg-col { position: absolute; top: 190px; right: 96px; z-index: 4; }
+.lg-col .lg-item { display: block; margin: 0 0 14px; font-size: 26px; text-align: right; }
+.lg-col .lg-dot { width: 24px; height: 24px; margin: 0 18px 0 8px; }
+.lg-col .lg-pill {
+  display: inline-block; vertical-align: middle; padding: 3px 14px; margin-right: 18px;
+  font-size: 24px; font-weight: 600; border: 1px solid rgba(255, 255, 255, .5); border-radius: 10px;
+}
 
 /* ---- inner tabs ---- */
 .v2-tab {

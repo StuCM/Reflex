@@ -7,12 +7,16 @@ export interface LegendEntry {
   label: string;
 }
 
-export function legend(host: HTMLElement, entries: LegendEntry[]): void {
+/** Draws the keys into `host`; `column` stacks them at the board's place, right 96 and top 190. */
+export function legend(host: HTMLElement, entries: LegendEntry[], column = false): void {
+  host.classList.toggle('lg-col', column);
   fill(
     host,
     ...entries.map((entry) => {
       const item = div('lg-item');
-      item.appendChild(span(`lg-dot lg-${entry.key}`));
+      item.appendChild(
+        column && entry.key === 'ok' ? span('lg-pill', 'OK') : span(`lg-dot lg-${entry.key}`),
+      );
       item.appendChild(span('lg-label', entry.label));
       return item;
     }),

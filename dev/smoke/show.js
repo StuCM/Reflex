@@ -20,6 +20,8 @@ module.exports = function (h) {
     holdOk,
     kickerParts,
     page,
+    pageChrome,
+    expectChrome,
   } = h;
 
   /* Two shows to open by name: one TheTVDB gave a theme tune to and one it did
@@ -283,6 +285,19 @@ module.exports = function (h) {
 
   const suite = h
     .ready()
+
+    .then(function () {
+      return step(
+        'the series page wears the tab bar with TV underlined, the glows and the clock',
+        function () {
+          return openShowPage(themed)
+            .then(pageChrome)
+            .then(function (got) {
+              expectChrome(got, 'TV');
+            });
+        },
+      );
+    })
 
     .then(function () {
       return step('a show section drills into series and episodes', function () {
