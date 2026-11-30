@@ -1,7 +1,7 @@
 ---
 id: 096
 slug: kids-is-a-page
-status: draft
+status: approved
 branch: crew/096-kids-is-a-page
 model: sonnet
 env: laptop

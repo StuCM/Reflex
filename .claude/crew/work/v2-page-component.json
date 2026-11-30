@@ -1,7 +1,7 @@
 {
   "title": "One page component: every browse page is config",
   "summary": "Pages are plain-data definitions (title, look, hero, rows with sources and tiles) built by one loader and one renderer; Movies/TV first, then Home+Discover, Kids, Collections and Servers in grids. Fixes per-page divergence, including Movies' repaint cost on the B8.",
-  "stage": "approve",
+  "stage": "build",
   "questions": [],
   "gaps": [
     {
@@ -54,7 +54,8 @@
     ],
     "exploring": [
       "make this configurable for a user so they can move stuff round add rows etc. Not for now"
-    ]
+    ],
+    "approved": "2026-11-30"
   },
   "order": [
     "099",
@@ -71,7 +72,7 @@
         "q": "Split the per-key render rules into a measured task before 094?",
         "evidence": "rail.ts:319-321; css/v2.css:188-204; config.ts:120-127",
         "if": "new 099 first; 094 a pure refactor",
-        "answer": "Orchestrator: yes \u2014 099 built from B8 probes; 094 steps 4/6 and per-key DoD removed."
+        "answer": "Orchestrator: yes — 099 built from B8 probes; 094 steps 4/6 and per-key DoD removed."
       },
       {
         "q": "Home rows: also Your next episodes and Discover's trending rows?",

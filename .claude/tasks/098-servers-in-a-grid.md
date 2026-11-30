@@ -1,7 +1,7 @@
 ---
 id: 098
 slug: servers-in-a-grid
-status: draft
+status: approved
 branch: crew/098-servers-in-a-grid
 model: sonnet
 env: laptop
