@@ -79,6 +79,8 @@ export const recaps = kept<Recap[]>('recaps:');
 export const lookup = misses<PlexItem>('tmdb2:', 7 * DAY);
 /** Per server and library; the sidebar must not ask on every open. */
 export const collections = daily<PlexCollection[]>('col:', DAY);
+/** Per collection: its films and their release dates. */
+export const franchise = daily<TmdbPart[]>('franchise:', DAY);
 export const catalogue = daily<TmdbFilm[]>('disc:', DAY);
 /** Per server: the TMDB keys of its kids and family titles. */
 export const kids = refreshed<string[]>('kids:', 7 * DAY);

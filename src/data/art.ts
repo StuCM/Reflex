@@ -102,9 +102,18 @@ export function facts(payload: TmdbDetails | null | undefined): ArtFacts {
     cast,
     castIds: ids,
     trailerKey: clips[0]?.key ?? null,
-    videos: clips.map((clip) => ({ key: clip.key ?? '', name: clip.name ?? clip.type ?? '' })),
+    videos: clips.map((clip) => ({
+      key: clip.key ?? '',
+      name: clip.name ?? clip.type ?? '',
+    })),
     service: serviceOf(payload),
     seasons: payload?.number_of_seasons ? payload.number_of_seasons : null,
+    collection: payload?.belongs_to_collection?.id
+      ? {
+          id: String(payload.belongs_to_collection.id),
+          name: payload.belongs_to_collection.name ?? '',
+        }
+      : null,
   };
 }
 
@@ -201,6 +210,7 @@ export function isComplete(entry: ArtEntry | undefined): boolean {
     entry.facts.service !== undefined &&
     entry.facts.seasons !== undefined &&
     entry.facts.videos !== undefined &&
+    entry.facts.collection !== undefined &&
     entry.poster !== undefined
   );
 }

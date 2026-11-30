@@ -9,6 +9,7 @@ import assert from 'node:assert';
 import { test } from 'vitest';
 import { Discovery, Plex, Tmdb } from './modules';
 import settings from '../src/core/config';
+import { byDate, released } from '../src/data/franchise';
 
 test('catalogue dispatch and the vote floor', () => {
   /* What TMDB was asked for, and what it answered. The client is XHR, so a fake
@@ -97,7 +98,13 @@ test('catalogue dispatch and the vote floor', () => {
           assert.ok(/sort_by=primary_release_date\.desc/.test(got.asked[0]), got.asked[0]);
           assert.ok(/primary_release_date\.lte=\d{4}-\d\d-\d\d/.test(got.asked[0]), got.asked[0]);
           assert.strictEqual(got.films.length, 1, 'a 12-vote title survives the floor of 5');
-          return fetched({ kind: 'provider', id: 9, media: 'tv', minVotes: 5, newest: true });
+          return fetched({
+            kind: 'provider',
+            id: 9,
+            media: 'tv',
+            minVotes: 5,
+            newest: true,
+          });
         })
         .then(function (got) {
           assert.ok(/sort_by=first_air_date\.desc/.test(got.asked[0]), got.asked[0]);
@@ -335,4 +342,34 @@ test('catalogue dispatch and the vote floor', () => {
         process.exit(1);
       },
     );
+});
+
+test('a franchise runs in release order', () => {
+  const part = (id: string, date: string) => ({
+    film: {
+      id,
+      title: id,
+      year: null,
+      poster_path: null,
+      backdrop_path: null,
+      vote_average: 0,
+    },
+    date,
+  });
+  const ids = (parts: TmdbPart[]) => parts.map((one) => one.film.id).join(',');
+  assert.strictEqual(
+    ids(byDate([part('c', '2023-05-01'), part('a', '2016-05-01'), part('b', '2018-05-01')])),
+    'a,b,c',
+  );
+  assert.strictEqual(ids(byDate([part('x', ''), part('a', '2016-05-01')])), 'a,x', 'undated last');
+  const twelve = [];
+  for (let at = 0; at < 12; at++) twelve.push(part(String.fromCharCode(97 + at), '2020-01-01'));
+  assert.strictEqual(
+    ids(byDate(twelve)),
+    'a,b,c,d,e,f,g,h,i,j,k,l',
+    'equal dates keep their order',
+  );
+  assert.strictEqual(released(part('a', '2016-05-01'), '2026-01-01'), true);
+  assert.strictEqual(released(part('a', '2099-01-01'), '2026-01-01'), false);
+  assert.strictEqual(released(part('a', ''), '2026-01-01'), false);
 });

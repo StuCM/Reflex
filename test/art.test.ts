@@ -214,6 +214,17 @@ test('tmdb art picking', () => {
   delete old.facts.service;
   assert.strictEqual(Art.isComplete(old), false, 'cached before service existed: refetch');
 
+  assert.deepStrictEqual(
+    Art.facts({ belongs_to_collection: { id: 7000, name: 'Saltwater Saga' } }).collection,
+    { id: '7000', name: 'Saltwater Saga' },
+    'a film in a franchise keeps its collection',
+  );
+  assert.strictEqual(Art.facts({ runtime: 90 }).collection, null, 'a film on its own has none');
+  const unfranchised = { hero: null, poster: '/p', facts: { ...whole.facts } };
+  delete unfranchised.facts.collection;
+  assert.strictEqual(Art.isComplete(whole), true, 'null is an answer');
+  assert.strictEqual(Art.isComplete(unfranchised), false, 'cached before collections: refetch');
+
   const unseasoned = { hero: null, poster: '/p', facts: { ...whole.facts } };
   delete unseasoned.facts.seasons;
   assert.strictEqual(Art.isComplete(unseasoned), false, 'cached before seasons existed: refetch');
@@ -226,10 +237,22 @@ test('tmdb art picking', () => {
     videos: {
       results: [
         { key: 'tz', name: 'Teaser', site: 'YouTube', type: 'Teaser' },
-        { key: 'vm', name: 'On Vimeo', site: 'Vimeo', type: 'Trailer', official: true },
+        {
+          key: 'vm',
+          name: 'On Vimeo',
+          site: 'Vimeo',
+          type: 'Trailer',
+          official: true,
+        },
         { key: 'fan', name: 'Fan cut', site: 'YouTube', type: 'Trailer' },
         { key: 'bts', name: 'Making of', site: 'YouTube', type: 'Featurette' },
-        { key: 'off', name: 'Official Trailer', site: 'YouTube', type: 'Trailer', official: true },
+        {
+          key: 'off',
+          name: 'Official Trailer',
+          site: 'YouTube',
+          type: 'Trailer',
+          official: true,
+        },
       ],
     },
   });
