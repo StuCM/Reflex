@@ -1,11 +1,11 @@
 ---
 id: 063
 slug: the-v2-home-look
-status: approved
+status: review
 branch: crew/063-the-v2-home-look
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 2
 work: v2-shell
 files:
   - src/view/rail.ts
@@ -22,6 +22,9 @@ files:
   - css/base.css
   - dev/smoke.js
   - src/data/art.ts
+gate: pass
+gateSha: 623d683ab20a4ff3babcbea6d74ff3d1d1159e9b
+gateAt: 2026-11-17T00:09:31.577Z
 ---
 
 # Home looks like v2: smaller posters that grow on focus, and a v2 hero
@@ -92,3 +95,19 @@ After 062.
 ## Review rounds
 
 ## Graph writes proposed
+
+### Round 1: CHANGES
+Hero smoke missing, fade ignored the hold, bare BIG_DROP, square picked ring, loose peek step. All fixed.
+### Round 2: PASS
+
+## Changes
+- src/view/rail.ts: 176x264 tiles, gap 26, ROW_H 418, nine across, BIG_DROP 80.
+- src/view/masthead.ts: alternating fa/fb classes and --hold (heroHold) restart the hero fade.
+- css/browse.css: tile sizes, focus is scale 1.19 only, picked ring as ::after, v2 hero type.
+- css/base.css: --font-title, --font-body, --t-hero.
+- src/data/art.ts, dev/smoke.js, dev/smoke/browse.js, dev/smoke/sections.js: numbers, counter control, hero and peek steps.
+- css/v2.css, index.html, deck/discovery/shell smoke: untouched, nothing needed.
+
+## Graph writes proposed
+- Pattern: a tile-width literal also lives in a smoke URL filter (`width=209`); a counter that can pass on nothing needs a post-settle non-zero control.
+- Decision: hero text is v2 type at 92px (spec) not the design's 112px.

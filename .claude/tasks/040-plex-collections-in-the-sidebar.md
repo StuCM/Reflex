@@ -1,5 +1,5 @@
 ---
-id: 038
+id: 040
 slug: plex-collections-in-the-sidebar
 status: done
 branch: crew/038-plex-collections-in-the-sidebar
@@ -18,8 +18,8 @@ files:
   - dev/mock-plex.js
   - dev/smoke/sections.js
 gate: pass
-gateSha: b56c5e249b825c8a27364e8b709cb78240306008
-gateAt: 2026-10-11T11:22:22.557Z
+gateSha: cab43e0aeaa3198d269f9c226622452ccc134e7e
+gateAt: 2026-11-03T08:26:32.667Z
 ---
 
 # The servers' own collections are in the sidebar

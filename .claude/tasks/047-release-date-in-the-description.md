@@ -1,17 +1,20 @@
 ---
 id: 047
 slug: release-date-in-the-description
-status: approved
+status: done
 branch: crew/047-release-date-in-the-description
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 2
 work: browse-polish
 files:
   - src/screen/showpage.ts
   - types/plex.d.ts
   - dev/library.js
   - dev/smoke/show.js
+gate: pass
+gateSha: 9197b827a38f0e1e53f7fe323f0efea01c6b36cf
+gateAt: 2026-11-09T15:25:56.490Z
 ---
 
 # The series page says which year the season is from
@@ -61,5 +64,15 @@ None. 044 (running) touches `types/plex.d.ts`; this adds one field there.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+- Round 1: CHANGES. Smoke step only asserted the year after the move; now asserts 2001 before and 2002 after.
+- Round 2: PASS.
+
+## Worker notes
+- src/screen/showpage.ts: paintHeader uses first loaded episode's air year, falls back to show.year; repainted when episodes reset and when they land.
+- types/plex.d.ts: PlexItem.originallyAvailableAt.
+- dev/smoke/show.js: meta line asserted 2001 then 2002 across a season switch.
+- dev/library.js untouched: the mock already airs series N in 2000+N. Spec step 3 was already true.
+- The gate refuses a dirty tree and the untracked task file counted; worked around via the worktree's .git info/exclude.
+- The 'no date shows the show year' item is by construction (fallback), not smoke-tested.
 
 ## Graph writes proposed

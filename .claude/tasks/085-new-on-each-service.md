@@ -1,7 +1,7 @@
 ---
 id: 085
 slug: new-on-each-service
-status: draft
+status: approved
 branch: crew/085-new-on-each-service
 model: sonnet
 env: laptop

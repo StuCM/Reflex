@@ -1,7 +1,7 @@
 {
   "title": "v2 smoothness, new releases, the film and series pages",
   "summary": "Stop the hero picture and glows repainting the screen on every key (measured on the B8), add New on <service> rows so new releases appear, and rebuild the film and series pages to their boards.",
-  "stage": "approve",
+  "stage": "build",
   "questions": [],
   "gaps": [
     {
@@ -60,7 +60,8 @@
     ],
     "exploring": [
       "I'm thinking that home and discovery should just be one page"
-    ]
+    ],
+    "approved": "2026-11-30"
   },
   "order": [
     "084",

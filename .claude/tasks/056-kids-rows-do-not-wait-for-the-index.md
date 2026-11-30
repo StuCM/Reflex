@@ -1,11 +1,11 @@
 ---
 id: 056
 slug: kids-rows-do-not-wait-for-the-index
-status: building
+status: done
 branch: crew/056-kids-rows-do-not-wait-for-the-index
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: kids-discovery
 files:
   - src/screen/browse.ts
@@ -15,6 +15,9 @@ files:
   - dev/mock-plex.js
   - dev/smoke/browse.js
   - test/kids.test.ts
+gate: pass
+gateSha: d27ba6303ccf6626be32197fbd4afa4a96dbf97f
+gateAt: 2026-11-09T22:24:03.277Z
 ---
 
 # The Kids rows appear without waiting for the index, and survive it failing
@@ -89,4 +92,10 @@ None in flight.
 
 ## Review rounds
 
+Round 1: PASS (crew-reviewer). Both new smoke steps fail on main (checked by the worker with src/ stashed).
+
+Changed: src/screen/browse.ts loadKids starts discovery at once, holds back non-upcoming rows until the set lands, drops them if held() rejects. src/data/kids.ts slim index params, per-library failure tolerated, incomplete or empty builds not cached. dev/mock-plex.js /kids-index control (delay, fail as 200 HTML) and /kids-index-reads. dev/smoke/browse.js two steps. test/kids.test.ts two tests. library.ts and dev/server.js untouched (not needed).
+
 ## Graph writes proposed
+
+Pattern: a smoke failure injected as a 5xx is a console error the suite reads as a bug; answer 200 with an HTML body, as Plex does.

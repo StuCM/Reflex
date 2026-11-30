@@ -1,17 +1,20 @@
 ---
 id: 055
 slug: the-film-page-cast-opens-in-place
-status: approved
+status: done
 branch: crew/055-the-film-page-cast-opens-in-place
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: actors-in-place
 files:
   - src/screen/detail.ts
   - src/app.ts
   - css/detail.css
   - dev/smoke/detail.js
+gate: pass
+gateSha: 1724f3d638244e1e663d490901ad72ed69861562
+gateAt: 2026-11-09T18:57:59.089Z
 ---
 
 # On the film page, the cast can be chosen too, and the extras are bigger
@@ -64,4 +67,11 @@ After 050 (reuses `src/view/person.ts`, `src/data/people.ts`, `onOpenTitle`).
 
 ## Review rounds
 
+Round 1: PASS. Gate 127/127.
+
+Changed: detail.ts (cast zone, person view in place, resume via actor option, extras capped at 5), app.ts (onOpenTitle, actor), detail.css (160px faces, 320x180 extras, lift -230, person layout), smoke/detail.js (existing steps press down/up twice; new cast step).
+Spec gaps: art.castIds forces the tv/ key and the mock's film cast names never match Plex roles, so the smoke injects castIds via the Art seam. Extras capped 6 -> 5 so 320px cards fit the strip.
+
 ## Graph writes proposed
+
+Pattern: worktrees lack node_modules; symlink ../Reflex/node_modules before the gate.

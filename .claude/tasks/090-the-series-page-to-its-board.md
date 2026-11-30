@@ -1,7 +1,7 @@
 ---
 id: 090
 slug: the-series-page-to-its-board
-status: draft
+status: approved
 branch: crew/090-the-series-page-to-its-board
 model: opus
 env: laptop

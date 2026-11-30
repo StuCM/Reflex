@@ -1,7 +1,7 @@
 ---
 id: 091
 slug: series-cast-and-their-titles
-status: draft
+status: approved
 branch: crew/091-series-cast-and-their-titles
 model: sonnet
 env: laptop

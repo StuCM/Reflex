@@ -1,11 +1,11 @@
 ---
 id: 061
 slug: the-v2-shell-and-its-tuning-panel
-status: approved
+status: review
 branch: crew/061-the-v2-shell-and-its-tuning-panel
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-shell
 files:
   - css/base.css
@@ -24,6 +24,10 @@ files:
   - eslint.config.mjs
   - dev/smoke/shell.js
   - dev/smoke.js
+  - dev/smoke/sections.js
+gate: pass
+gateSha: e69156340194bb6ddd29fa65ba8f58ca6c2a2416
+gateAt: 2026-11-16T22:41:29.262Z
 ---
 
 # The v2 background, motion settings, and a tuning panel on the real app
@@ -145,3 +149,18 @@ follow and depend on this.
 ## Review rounds
 
 ## Graph writes proposed
+
+## Worker notes
+
+Blocked at the gate (138/139). `dev/smoke/sections.js:512` asserts `--bg === '#161826'`
+("the Mantis palette is what the stylesheet is serving"); the spec moves `--bg` to
+`#0B0912`, so that step must change to the new value. `dev/smoke/sections.js` is not
+in `files:`. Add it (one-line change) and re-run the gate. Everything else is done and
+committed (67d7aa1): shell smoke area passes 9/9; tokens, #bg, noise, fonts, hud.ts,
+skip on repeat, hero hold setting. eslint.config.mjs needed no edit: LAYERS is by
+directory, so view/hud.ts is already covered. Package/ipk listing not yet done.
+
+
+Unblocked 2026-11-16 by the orchestrator: `dev/smoke/sections.js` added to `files:` so the palette step (`sections.js:512`) can assert the v2 `--bg` `#0B0912`. Change only that assertion there.
+
+Round 1: PASS (crew-reviewer). Gate 139/139 on e691563. Shell steps fail on feat/v2 code (1/9 pass; font step hardened after it passed vacuously, now fails there too). ipk contains noise-*.png and both space-grotesk woff2 under assets/. Notes: `{ ...DEFAULTS }` and `catch {` in hud.ts are lowered by the chrome53 target; eslint.config.mjs unchanged as LAYERS is directory-keyed; sections.js palette step updated to --bg #0B0912 and --t-move 360ms.

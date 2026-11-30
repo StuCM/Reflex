@@ -1,11 +1,13 @@
 ---
 id: 051
 slug: tmdb-rows-for-kids
-status: approved
+status: done
 branch: crew/051-tmdb-rows-for-kids
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
+gate: pass
+gateSha: da061869886be813ef663961379767668760812f
 work: kids-discovery
 files:
   - types/plex.d.ts
@@ -107,3 +109,18 @@ Verified 2026-11-09 against TMDB:
 ## Review rounds
 
 ## Graph writes proposed
+
+### Round 1 - PASS
+Reviewer: all DoD items met; nits only (unrelated reformat of the videos block in dev/mock-tmdb.js; mock.discovered not read by a test yet).
+
+## Done
+- types/plex.d.ts: DiscoveryCategory gains kinds discover/upcoming, params, minVotes.
+- src/api/tmdb.ts: discover(), goodEnough/films/paged take minVotes; catalogue handles discover and upcoming.
+- src/data/discovery.ts: exported pageKey carries params and minVotes; load takes optional categories.
+- src/core/config.ts: kidsCategories.
+- dev/mock-tmdb.js: records /discover queries as `discovered`.
+- test/tmdb.test.ts: discover, upcoming, PG ceiling, cache key tests.
+- Note: the worktree has no node_modules (symlinked from the main checkout); the gate stamp lives in the task frontmatter, so restoring the file by hand drops it.
+
+## Graph writes proposed
+- Pattern: cache key for a paged TMDB row must include its filters, or two discover rows share a page.

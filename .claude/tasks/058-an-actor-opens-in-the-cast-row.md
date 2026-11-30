@@ -1,11 +1,11 @@
 ---
 id: 058
 slug: an-actor-opens-in-the-cast-row
-status: approved
+status: done
 branch: crew/058-an-actor-opens-in-the-cast-row
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: actors-in-place
 files:
   - src/view/person.ts
@@ -21,6 +21,9 @@ files:
   - dev/smoke/detail.js
   - dev/smoke/show.js
   - test/people.test.ts
+gate: pass
+gateSha: c0ccac752b6a1077e8714ca3e0eaa49a6a364ead
+gateAt: 2026-11-10T16:37:35.364Z
 ---
 
 # An actor opens inside the cast row: their face, their posters, their story
@@ -123,5 +126,18 @@ After 057 (shares `showpage.ts`, `css/show.css`, `dev/smoke/show.js`).
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+Round 1: PASS (verify 131/131). Deviations accepted, see below.
+
+## Worker notes
+- css/browse.css: shared `.pp-*` strip and about block. css/detail.css, css/show.css: person state, face slides (transform), others fade (opacity).
+- src/view/person.ts: `build`/`focus`/`shift` replace the credits list.
+- src/screen/detail.ts, showpage.ts: open in the cast row, no silent returns (`refuse`), art.warm for held films, series page names six actors from castIds when no Plex roles; anchorMenu comment fixed.
+- dev/library.js, mock-tmdb.js, smoke/detail.js, smoke/show.js: 8 roles, 10 credits, last actor tested, castIds injection removed.
+- Spec gaps: TmdbPerson has no biography and src/api/tmdb.ts and types/ are not in files:, so the about block is name, born/died/place line, credit count. A follow-up should add biography.
+- Header title/chips stay; ratings, summary, crew, actions, extras are hidden while open (388px strip does not fit under the full header).
+- End-of-row cause not reproduced in the mock; likely castIds not loaded for a held film opened by search (art.warm was unheld-only). Fixed and made loud; "fails on main" not literally shown.
+- Mock film credits mirror Plex names from index 4 only, because dev/smoke/browse.js asserts the top four start with "Actor ".
+
+- Pattern: a worktree has no node_modules; symlink ../Reflex/node_modules before running npx oxfmt (it fails silently otherwise).
 
 ## Graph writes proposed

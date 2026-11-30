@@ -1,7 +1,7 @@
 ---
 id: 089
 slug: the-server-picker
-status: draft
+status: approved
 branch: crew/089-the-server-picker
 model: sonnet
 env: laptop

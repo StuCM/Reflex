@@ -1,7 +1,7 @@
 ---
 id: 092
 slug: the-recap-picker
-status: draft
+status: approved
 branch: crew/092-the-recap-picker
 model: sonnet
 env: laptop

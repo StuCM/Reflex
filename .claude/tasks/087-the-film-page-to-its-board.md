@@ -1,7 +1,7 @@
 ---
 id: 087
 slug: the-film-page-to-its-board
-status: draft
+status: approved
 branch: crew/087-the-film-page-to-its-board
 model: opus
 env: laptop

@@ -1,7 +1,7 @@
 ---
 id: 084
 slug: panning-stops-repainting-the-screen
-status: draft
+status: approved
 branch: crew/084-panning-stops-repainting-the-screen
 model: opus
 env: laptop

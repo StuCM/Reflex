@@ -1,11 +1,11 @@
 ---
 id: 053
 slug: the-kids-page
-status: approved
+status: done
 branch: crew/053-the-kids-page
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: kids-discovery
 files:
   - src/screen/browse.ts
@@ -20,6 +20,9 @@ files:
   - dev/library.js
   - test/rating.test.ts
   - dev/server.js
+gate: pass
+gateSha: d70e50131423a7b230efcac3c3cd399e100ff75d
+gateAt: 2026-11-09T17:19:48.454Z
 ---
 
 # The Kids page: their Continue watching, then TMDB's kids rows
@@ -101,4 +104,16 @@ after 051 and 052.
 
 ## Review rounds
 
+Round 1: PASS (crew-reviewer). Gate 122/122 on d70e501.
+
 ## Graph writes proposed
+
+## Done
+- src/screen/browse.ts: loadKids is Continue watching (deck items in a /kids/i library, or films in kids.held()) then discovery.load with keep; shared addDiscoveryRow; keepHeld passed to discovery.more; clear entry hidden outside library mode.
+- src/rules/ratings.ts, src/api/plex/library.ts, dev/library.js, dev/mock-plex.js, test/rating.test.ts: isKidsRating, KIDS_MAX_AGE, contentRatings, mock endpoint and test removed.
+- dev/server.js: mock Kids library on. dev/mock-plex.js: one deck episode in "TV - Kids". dev/mock-tmdb.js: kids film rows mix held and unheld, one upcoming film nobody holds.
+- dev/smoke/browse.js: Kids steps rewritten; dev/smoke/sections.js: film library counts 3 to 4.
+- Spec gap: deck episodes carry no TMDB guid, so episodes match by library title only. The Clear entry would otherwise appear in Kids and break deck.js.
+
+## Graph writes proposed
+- Pattern: crew gate refuses a tree dirty only by the task file's status change; restore status after the gate stamps.
