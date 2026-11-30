@@ -87,7 +87,10 @@ export async function onProvider(
 ): Promise<TmdbPage> {
   const dated = media === 'tv' ? 'first_air_date' : 'primary_release_date';
   const order: Record<string, string> = newest
-    ? { [`${dated}.lte`]: new Date().toISOString().slice(0, 10), sort_by: `${dated}.desc` }
+    ? {
+        [`${dated}.lte`]: new Date().toISOString().slice(0, 10),
+        sort_by: `${dated}.desc`,
+      }
     : { sort_by: 'popularity.desc' };
   return paged(
     await get(`/discover/${media}`, {
@@ -223,6 +226,17 @@ export function details(tmdbId: string): Promise<TmdbResponse> {
     append_to_response: 'images,credits,videos,watch/providers',
     include_image_language: 'en,null',
   });
+}
+
+/** The films of one collection, in TMDB's order. */
+export async function collection(id: string): Promise<TmdbPart[]> {
+  const body = (await get(`/collection/${id}`)) as { parts?: TmdbResult[] };
+  return (body.parts ?? [])
+    .filter((part) => part.id)
+    .map((part) => ({
+      film: film(part, 'movie'),
+      date: part.release_date ?? '',
+    }));
 }
 
 interface PersonBody {

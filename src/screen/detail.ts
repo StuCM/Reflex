@@ -11,10 +11,12 @@ import {
   unscrobble as plexUnscrobble,
 } from '../api/plex/library';
 import { photoUrl as plexPhotoUrl } from '../api/plex/images';
+import { tmdbId } from '../api/plex/library';
 import { probeFeatures } from '../core/panel';
 import { KEY, clamp, debug, isBack, message, show as showView, toast } from '../core/ui';
 import * as art from '../data/art';
 import * as discovery from '../data/discovery';
+import * as franchise from '../data/franchise';
 import * as guard from '../data/guard';
 import * as merge from '../data/merge';
 import * as meta from '../data/meta';
@@ -49,6 +51,11 @@ const extrasLabelElement = must('dt-extras-label');
 const castLabelElement = must('dt-cast-label');
 const castElement = must('dt-cast');
 const trackElement = must('dt-cast-track');
+const frHeadElement = must('dt-fr-head');
+const frTitleElement = must('dt-fr-title');
+const frSubElement = must('dt-fr-sub');
+const frPosElement = must('dt-fr-pos');
+const frElement = must('dt-fr');
 
 /* Not in KEY, which is the core's; app.ts names it the same way. */
 const BLUE = 406;
@@ -56,6 +63,11 @@ const BLUE = 406;
 const CAST_STEP = 278;
 /* How many cast columns fit before the row has to slide. */
 const CAST_SHOWN = 6;
+/* A franchise column and the gap after it, and how many fit before it slides. */
+const PART_STEP = 216;
+const PARTS_SHOWN = 7;
+const TICK =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="#1A1030" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 
 interface Copy {
   item: PlexItem;
@@ -135,6 +147,7 @@ let sel = 0;
 const EXTRAS = 1;
 const CAST = 2;
 const PERSON = 3;
+const FRANCHISE = 4;
 /** 0 = the action row, EXTRAS, CAST, or PERSON: an actor open in place. */
 let strip = 0;
 let cast: PlexTag[] = [];
@@ -148,6 +161,10 @@ let opened: {
 } | null = null;
 /** Within that row. */
 let index = 0;
+/** The collection this film is in, once TMDB has said so and listed it. */
+let saga: franchise.Franchise | null = null;
+/** The collection id already asked for, so a repaint does not ask again. */
+let sagaFor = '';
 /** The first copy's metadata: what the header says. */
 let headMetadata: PlexItem | null = null;
 let options: DetailOptions = {};
@@ -177,6 +194,8 @@ export function open(entry: PlexItem | null, chosen?: DetailOptions) {
   extras = [];
   cast = [];
   opened = null;
+  saga = null;
+  sagaFor = '';
   viewElement.classList.remove('person');
   strip = 0;
   index = 0;
@@ -206,6 +225,7 @@ function close() {
   extras = [];
   cast = [];
   opened = null;
+  saga = null;
   viewElement.classList.remove('person');
   verdict = null;
   if (options.onExit) options.onExit();
@@ -462,7 +482,14 @@ function hasTrailer(): boolean {
 function actions(): Action[] {
   if (unheld) {
     return hasTrailer()
-      ? [{ act: 'trailer', label: 'Trailer', glyph: glyphs.resumeLine, run: playTrailer }]
+      ? [
+          {
+            act: 'trailer',
+            label: 'Trailer',
+            glyph: glyphs.resumeLine,
+            run: playTrailer,
+          },
+        ]
       : [];
   }
   const at = resumeAt();
@@ -476,7 +503,11 @@ function actions(): Action[] {
     },
   ];
   if (at)
-    out.push({ act: 'start', glyph: glyphs.restartLine, run: () => start(verdict, false, 0) });
+    out.push({
+      act: 'start',
+      glyph: glyphs.restartLine,
+      run: () => start(verdict, false, 0),
+    });
   out.push({ act: 'source', glyph: glyphs.serverLine, run: openSource });
   out.push({ act: 'audio', glyph: glyphs.audioLine, run: openAudio });
   return out;
@@ -536,7 +567,11 @@ function legendEntries(): LegendEntry[] {
   const first = actions()[0];
   if (first && first.label) out.push({ key: 'ok', label: first.label });
   out.push({ key: 'yellow', label: 'Add to list' });
-  if (!unheld) out.push({ key: 'red', label: isWatched() ? 'Mark unwatched' : 'Mark watched' });
+  if (!unheld)
+    out.push({
+      key: 'red',
+      label: isWatched() ? 'Mark unwatched' : 'Mark watched',
+    });
   if (hasTrailer()) out.push({ key: 'blue', label: 'Trailer' });
   return out;
 }
@@ -594,7 +629,11 @@ function clips(): Clip[] {
   if (onTrailer) {
     const backdrop = art.hero(item);
     videos.forEach((video) => {
-      out.push({ title: video.name, shot: backdrop, run: () => onTrailer(video.key) });
+      out.push({
+        title: video.name,
+        shot: backdrop,
+        run: () => onTrailer(video.key),
+      });
     });
   }
   extras.forEach((extra) => {
@@ -623,7 +662,11 @@ function render() {
   fill(extrasElement, ...shown.map((clip, at) => clipCard(clip, strip === EXTRAS && at === index)));
   extrasLabelElement.classList.toggle('hidden', shown.length === 0);
   focusCast();
+  watchFranchise();
+  renderFranchise();
   viewElement.classList.toggle('down', strip === EXTRAS);
+  viewElement.classList.toggle('fran', strip === FRANCHISE);
+  viewElement.classList.toggle('fr', hasParts());
   viewElement.classList.toggle('cast', strip === CAST || strip === PERSON);
 }
 
@@ -790,6 +833,92 @@ function focusCast(): void {
   trackElement.style.setProperty('--cast-x', `${-past * CAST_STEP}px`);
 }
 
+/* ---------- the franchise ---------- */
+
+function hasParts(): boolean {
+  return !!saga && saga.parts.length > 1;
+}
+
+function hereAt(): number {
+  const mine = tmdbId(item);
+  return saga ? saga.parts.findIndex((member) => member.film.id === mine) : -1;
+}
+
+/* The collection is one TMDB request, made as soon as the facts name it. */
+function watchFranchise(): void {
+  const ref = art.factsFor(item)?.collection;
+  if (!ref || sagaFor === ref.id) return;
+  sagaFor = ref.id;
+  const mine = generation;
+  franchise.load(ref).then(
+    (got) => {
+      if (mine !== generation) return;
+      saga = got;
+      render();
+    },
+    (error: Error) => debug(`franchise: ${error.message}`),
+  );
+}
+
+/* The servers are asked only now, when the row has the focus. */
+function askFranchise(): void {
+  if (!saga || !item || saga.asked) return;
+  const mine = generation;
+  void franchise.ask(saga, item, !unheld).then(() => {
+    if (mine === generation) render();
+  });
+}
+
+function isSeen(member: franchise.Part, here: boolean): boolean {
+  return here ? isWatched() : (member.found?.viewCount ?? 0) > 0;
+}
+
+function partNode(member: franchise.Part, at: number, today: string): HTMLElement {
+  const here = at === hereAt();
+  const focused = strip === FRANCHISE && at === index;
+  const coming = !franchise.released(member, today);
+  const off = !here && (coming || member.found === null);
+  const node = div(`dt-part${focused ? ' on' : ''}${here ? ' here' : ''}${off ? ' off' : ''}`);
+  if (isSeen(member, here)) node.classList.add('seen');
+  const tile = div('dt-part-tile');
+  if (member.film.poster_path) {
+    tile.style.setProperty('--shot', `url("${art.url(member.film.poster_path, 'w185')}")`);
+  }
+  const tick = div('dt-part-tick');
+  put(tick, svg(TICK));
+  const tag = div('dt-part-tag', coming ? 'Coming soon' : 'Not on server');
+  put(tile, div('dt-part-name', member.film.title), tick, tag);
+  let caption = '';
+  if (here) caption = 'You are here';
+  else if (isSeen(member, here)) caption = 'Watched';
+  put(node, div('dt-part-year', member.date.slice(0, 4)), tile, div('dt-part-cap', caption));
+  return node;
+}
+
+function renderFranchise(): void {
+  const shown = hasParts() ? saga : null;
+  frHeadElement.classList.toggle('hidden', !shown);
+  if (!shown) {
+    fill(frElement);
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const here = hereAt();
+  const seen = shown.parts.filter((member, at) => isSeen(member, at === here)).length;
+  const count = shown.asked ? `Seen ${seen} of ${shown.parts.length}` : '';
+  const focused = strip === FRANCHISE;
+  frTitleElement.textContent = focused ? shown.name : `Part of ${shown.name}`;
+  frSubElement.textContent = focused
+    ? [count, 'in release order'].filter(Boolean).join(' · ')
+    : count;
+  const place = document.createElement('b');
+  place.textContent = String(index + 1);
+  fill(frPosElement, place, ` of ${shown.parts.length}`);
+  fill(frElement, ...shown.parts.map((member, at) => partNode(member, at, today)));
+  const past = focused ? Math.max(0, index - PARTS_SHOWN + 1) : 0;
+  frElement.style.setProperty('--fr-x', `${-past * PART_STEP}px`);
+}
+
 /* ---------- an actor, open in place ---------- */
 
 /* Reopened from a title the actor's page led to: needs the roles and the TMDB
@@ -878,7 +1007,11 @@ function personKey(code: number): void {
     personView.focus(opened.panel, opened.index);
   } else if (code === K.OK) {
     const credit = opened.credits[opened.index];
-    if (credit) options.onOpenTitle?.(credit, { name: opened.name, credit: opened.index });
+    if (credit)
+      options.onOpenTitle?.(credit, {
+        name: opened.name,
+        credit: opened.index,
+      });
   }
 }
 
@@ -903,6 +1036,29 @@ function start(chosenVerdict: Verdict | null | undefined, isExtra?: boolean, at?
   }
 }
 
+/* Top to bottom: the buttons, the cast, the franchise, the trailers. */
+function lanesShown(clipCount: number): number[] {
+  const out = [0];
+  if (cast.length) out.push(CAST);
+  if (hasParts()) out.push(FRANCHISE);
+  if (clipCount) out.push(EXTRAS);
+  return out;
+}
+
+function laneSize(lane: number, clipCount: number): number {
+  if (lane === 0) return actions().length;
+  if (lane === EXTRAS) return clipCount;
+  if (lane === FRANCHISE) return saga?.parts.length ?? 0;
+  return cast.length;
+}
+
+/* OK on another film opens it, held or not; the open one has nothing to open. */
+function openPart(): void {
+  const member = saga?.parts[index];
+  if (!member || index === hereAt()) return;
+  options.onOpenTitle?.(member.film, { name: '', credit: 0 });
+}
+
 export function key(code: number): boolean {
   const K = KEY;
   if (menu.isOpen()) return menu.key(code);
@@ -923,8 +1079,7 @@ export function key(code: number): boolean {
     return true;
   }
   const shown = clips();
-  const lanes = [actions().length, shown.length, cast.length];
-  const last = (lanes[strip] ?? 0) - 1;
+  const last = laneSize(strip, shown.length) - 1;
 
   if (code === K.LEFT && index > 0) {
     index--;
@@ -936,25 +1091,22 @@ export function key(code: number): boolean {
     render();
     return true;
   }
-  if (code === K.DOWN && strip !== EXTRAS) {
-    const next = strip === 0 && cast.length ? CAST : shown.length ? EXTRAS : strip;
-    if (next !== strip) {
+  if (code === K.DOWN || code === K.UP) {
+    const lanes = lanesShown(shown.length);
+    const next = lanes[lanes.indexOf(strip) + (code === K.DOWN ? 1 : -1)];
+    if (next !== undefined) {
       strip = next;
-      index = 0;
+      index = next === FRANCHISE ? Math.max(0, hereAt()) : 0;
+      if (next === FRANCHISE) askFranchise();
       render();
     }
-    return true;
-  }
-  if (code === K.UP && strip !== 0) {
-    strip = strip === EXTRAS && cast.length ? CAST : 0;
-    index = 0;
-    render();
     return true;
   }
   if (code === K.OK) {
     const action = strip === 0 ? actions()[index] : null;
     if (action) action.run();
     else if (strip === CAST) void openPerson();
+    else if (strip === FRANCHISE) openPart();
     else if (strip === EXTRAS) shown[index]?.run();
     return true;
   }

@@ -199,9 +199,47 @@ function create(opts) {
         GB: { flatrate: on ? [{ provider_id: on[0], logo_path: on[1] }] : [] },
       },
     };
+    if (
+      !tv &&
+      saga.some(function (part) {
+        return String(part.id) === String(id);
+      })
+    ) {
+      body.belongs_to_collection = { id: SAGA, name: 'Saltwater Saga' };
+    }
     if (tv) body.number_of_seasons = 2 + (Number(id) % 3);
     if (!creditless[id]) body.credits = { cast: castFor(id, tv) };
     return body;
+  }
+
+  /* A franchise of five: three films the mock servers hold (their TMDB ids are the library's,
+     here listed out of order), then one nobody holds that is out, then one not yet out. The
+     held ones carry their library titles, so a search for the title finds them. */
+  const SAGA = 7000;
+  const saga = [
+    { id: 990202, title: 'Saga Next Chapter', date: '2099-01-01' },
+    { id: films[3].tmdb, title: films[3].title, date: '2023-05-01' },
+    { id: films[2].tmdb, title: films[2].title, date: '2016-05-01' },
+    { id: 990201, title: 'Saga Lost Chapter', date: '2025-05-01' },
+    { id: films[4].tmdb, title: films[4].title, date: '2018-05-01' },
+  ];
+
+  function collectionFor() {
+    return {
+      id: SAGA,
+      name: 'Saltwater Saga',
+      parts: saga.map(function (part) {
+        return {
+          id: part.id,
+          title: part.title,
+          release_date: part.date,
+          poster_path: '/poster/' + part.id + '/0.svg',
+          backdrop_path: '/backdrop/' + part.id + '/0.svg',
+          vote_count: 900,
+          vote_average: 7.5,
+        };
+      }),
+    };
   }
 
   /* In billing order, so taking the first four is taking the top of the bill. */
@@ -343,6 +381,10 @@ function create(opts) {
       json(res, detailsFor(m[1], true));
       return true;
     }
+    if (p === '/collection/' + SAGA) {
+      json(res, collectionFor());
+      return true;
+    }
     m = p.match(/^\/person\/(\d+)$/);
     if (m) {
       json(res, personFor(m[1]));
@@ -422,7 +464,10 @@ function create(opts) {
   function image(res, p) {
     const logo = p.match(/^\/\w+\/(\w+)\.svg$/);
     if (logo) {
-      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=60' });
+      res.writeHead(200, {
+        'Content-Type': 'image/svg+xml',
+        'Cache-Control': 'max-age=60',
+      });
       res.end(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>',
       );

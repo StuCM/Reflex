@@ -168,7 +168,7 @@
    face slides to the row's start, so the row itself stops sliding. */
 #detail.person #dt-info, #detail.person #dt-summary, #detail.person #dt-legend,
 #detail.person #dt-cast-label, #detail.person #dt-extras-label,
-#detail.person #dt-extras { display: none; }
+#detail.person #dt-extras, #detail.person #dt-fr-head, #detail.person #dt-fr { display: none; }
 #detail.person #dt-cast { top: 300px; height: 650px; padding-top: 4px; }
 #detail.person #dt-cast-track { -webkit-transform: none; transform: none; }
 #detail.person .dt-actor { opacity: 0; }
@@ -191,7 +191,8 @@
   -webkit-transition: -webkit-transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
   transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
 }
-#detail.cast #dt-extras-label, #detail.cast #dt-extras {
+#detail.cast #dt-extras-label, #detail.cast #dt-extras,
+#detail.cast #dt-fr-head, #detail.cast #dt-fr {
   -webkit-transform: translateY(20px); transform: translateY(20px);
 }
 #detail.down #dt-extras-label, #detail.down #dt-extras {
@@ -202,7 +203,8 @@
   -webkit-transition: opacity var(--t-move) var(--ease);
   transition: opacity var(--t-move) var(--ease);
 }
-#detail.down #dt-cast-label, #detail.down #dt-cast, #detail.down #dt-actions { opacity: 0; }
+#detail.down #dt-cast-label, #detail.down #dt-cast, #detail.down #dt-actions,
+#detail.fran #dt-cast-label, #detail.fran #dt-cast, #detail.fran #dt-actions { opacity: 0; }
 
 .dt-extra {
   position: relative; display: inline-block; vertical-align: top;
@@ -220,4 +222,97 @@
   position: absolute; left: 16px; right: 16px; bottom: 12px; z-index: 1;
   font-size: 22px; font-weight: 600; color: #fff;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---- the franchise (MovieFranchise) ----
+   Under the cast, dimmed; .fran lifts it to where the cast was and the trailers
+   go below it. A film with no franchise has neither .fr nor any of this. */
+
+#dt-fr-head {
+  position: absolute; top: 900px; left: var(--sp-edge); width: 1728px;
+  display: -webkit-flex; display: flex;
+  -webkit-justify-content: space-between; justify-content: space-between;
+  -webkit-align-items: baseline; align-items: baseline;
+  opacity: .6;
+}
+#dt-fr-title { font-family: var(--font-title); font-size: 30px; font-weight: 700; line-height: 39px; }
+#dt-fr-sub { margin-left: 14px; font-size: 24px; color: rgba(255, 255, 255, .65); }
+#dt-fr-pos { display: none; font-size: 26px; color: rgba(255, 255, 255, .6); }
+#dt-fr-pos b { font-weight: 600; color: #fff; }
+
+#dt-fr {
+  position: absolute; top: 946px; left: var(--sp-edge); white-space: nowrap; opacity: .6;
+  -webkit-transform: translateX(var(--fr-x, 0px)); transform: translateX(var(--fr-x, 0px));
+}
+#dt-fr-head, #dt-fr {
+  -webkit-transition: -webkit-transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
+  transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
+}
+
+#detail.fran #dt-fr-head, #detail.fran #dt-fr { opacity: 1; }
+#detail.fran #dt-fr-head { -webkit-transform: translateY(-380px); transform: translateY(-380px); }
+#detail.fran #dt-fr { top: 590px; }
+#detail.fran #dt-fr-title { font-size: 36px; line-height: 46px; }
+#detail.fran #dt-fr-sub { margin-left: 18px; font-size: 26px; color: rgba(255, 255, 255, .6); }
+#detail.fran #dt-fr-pos { display: block; }
+#detail.down #dt-fr-head, #detail.down #dt-fr { opacity: 0; }
+
+.dt-part { display: inline-block; vertical-align: top; width: 176px; margin-right: 40px; }
+.dt-part.on { width: 210px; }
+.dt-part-year, .dt-part-cap { display: none; }
+.dt-part-tile {
+  position: relative; width: 176px; height: 264px; border-radius: 14px; overflow: hidden;
+  background-color: var(--surface); background-image: var(--shot, none);
+  background-position: center; background-size: cover;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+}
+.dt-part.on .dt-part-tile { width: 210px; height: 315px; }
+.dt-part-tile::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40%;
+  background-image: -webkit-linear-gradient(bottom, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0));
+  background-image: linear-gradient(0deg, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0));
+}
+.dt-part-name {
+  display: none; position: absolute; left: 14px; right: 14px; bottom: 16px; z-index: 1;
+  font-family: var(--font-title); font-size: 18px; font-weight: 700; line-height: 1.05;
+  letter-spacing: 2px; text-transform: uppercase; white-space: normal;
+}
+.dt-part-tick, .dt-part-tag { display: none; position: absolute; z-index: 1; top: 10px; }
+.dt-part-tick {
+  right: 10px; width: 40px; height: 40px; border-radius: 50%;
+  background: rgba(255, 255, 255, .92);
+}
+.dt-part-tick svg { display: block; margin: 8px; width: 24px; height: 24px; }
+.dt-part-tag {
+  left: 10px; padding: 3px 10px; border-radius: 8px;
+  background: rgba(0, 0, 0, .6); font-size: 18px; font-weight: 600; line-height: 22px;
+}
+#detail.cast .dt-part.seen .dt-part-tick, #detail.fran .dt-part.seen .dt-part-tick { display: block; }
+
+#detail.fran .dt-part-year {
+  display: block; height: 36px; font-family: var(--font-title); font-size: 28px;
+  font-weight: 700; line-height: 36px; color: rgba(255, 255, 255, .6);
+}
+#detail.fran .dt-part.on .dt-part-year { color: #fff; }
+#detail.fran .dt-part-cap {
+  display: block; min-height: 29px; margin-top: 12px; font-size: 24px; line-height: 29px;
+  color: rgba(255, 255, 255, .6);
+}
+#detail.fran .dt-part.here .dt-part-cap { color: var(--ac); }
+#detail.fran .dt-part-name { display: block; }
+#detail.fran .dt-part.on .dt-part-name { font-size: 22px; }
+#detail.fran .dt-part.on .dt-part-tile {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), 0 20px 50px rgba(0, 0, 0, .55);
+}
+#detail.fran .dt-part.off .dt-part-tile { opacity: .45; }
+#detail.fran .dt-part.off .dt-part-tag { display: block; }
+
+/* With a franchise the trailers sit under it, and are only seen once it has
+   the focus or they have. */
+#detail.fr #dt-extras-label { top: 940px; }
+#detail.fr #dt-extras { top: 986px; }
+#detail.fr #dt-extras-label, #detail.fr #dt-extras { opacity: 0; }
+#detail.fr.fran #dt-extras-label, #detail.fr.fran #dt-extras { opacity: .6; }
+#detail.fr.down #dt-extras-label, #detail.fr.down #dt-extras {
+  opacity: 1; -webkit-transform: translateY(-420px); transform: translateY(-420px);
 }

@@ -272,6 +272,13 @@ interface TmdbFilm {
   media?: 'movie' | 'tv';
 }
 
+/** One film of a TMDB collection, with the date it is or will be released. */
+interface TmdbPart {
+  film: TmdbFilm;
+  /** `YYYY-MM-DD`, or empty when TMDB has no date yet. */
+  date: string;
+}
+
 interface TmdbResponse {
   results?: TmdbResult[];
   total_pages?: number;
@@ -439,6 +446,7 @@ interface TmdbDetails {
   runtime?: number;
   number_of_seasons?: number;
   vote_average?: number;
+  belongs_to_collection?: { id?: number; name?: string } | null;
   'watch/providers'?: {
     results?: Record<string, { flatrate?: { provider_id: number; logo_path?: string | null }[] }>;
   };
@@ -467,6 +475,8 @@ interface ArtFacts {
   seasons?: number | null;
   /** Its YouTube trailers and teasers, best first; absent on an entry cached before it. */
   videos?: TmdbClip[];
+  /** The franchise a film belongs to, or null; absent on an entry cached before it. */
+  collection?: { id: string; name: string } | null;
 }
 
 interface TmdbClip {

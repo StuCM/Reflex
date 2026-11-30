@@ -875,7 +875,9 @@ module.exports = function (h) {
           const film = buildLibrary({ films: h.FILMS }).films.find(function (f) {
             return f.title === titles.directPlays.title;
           });
-          const stub = JSON.stringify({ Guid: [{ id: 'tmdb://' + film.tmdb }] });
+          const stub = JSON.stringify({
+            Guid: [{ id: 'tmdb://' + film.tmdb }],
+          });
           let actor = '';
           let credit = '';
 
@@ -1164,7 +1166,273 @@ module.exports = function (h) {
           },
         );
       })
+
+      .then(function () {
+        return step(
+          'a film in a franchise shows its row, and asks the servers only once the row is reached',
+          franchiseRow,
+        );
+      })
   );
+
+  /* ---- the franchise row (MovieFranchise) ---- */
+
+  /* The mock's Saltwater Saga: films 2, 4 and 3 of the library held, in 2016, 2018 and 2023,
+     then one nobody holds that is out and one not yet out. Film 2 is the one the servers say
+     has been seen. */
+  async function franchiseRow() {
+    const lib = buildLibrary({ films: h.FILMS });
+    const here = lib.films[3];
+    const seen = lib.films[2];
+    const next = lib.films[4];
+    const lost = 'Saga Lost Chapter';
+    const coming = 'Saga Next Chapter';
+    const searched = [];
+    function listen(r) {
+      const u = r.url();
+      if (u.indexOf('/hubs/search') >= 0) {
+        searched.push(decodeURIComponent(new URL(u).searchParams.get('query') || ''));
+      }
+    }
+    async function mark(route) {
+      const response = await route.fetch();
+      const body = await response.json();
+      ((body.MediaContainer || {}).Hub || []).forEach(function (hub) {
+        (hub.Metadata || []).forEach(function (m) {
+          if (m.title === seen.title) m.viewCount = 1;
+        });
+      });
+      await route.fulfill({ response: response, json: body });
+    }
+    const count = (title) => searched.filter((q) => q === title).length;
+    page.on('request', listen);
+    await page.route(/\/hubs\/search/, mark);
+    try {
+      await openTitle(here.title);
+      await waitFor(
+        'document.getElementById("detail").classList.contains("fr")',
+        'the franchise row',
+      );
+
+      const dim = await readRow();
+      same(dim.title, ['Part of Saltwater Saga', '30px', '700'], 'the dim heading');
+      same(dim.sub, ['', '24px', 'rgba(255, 255, 255, 0.65)'], 'the dim line, unasked');
+      same([dim.head.left, dim.head.top, dim.headOpacity], [96, 900, '0.6'], 'the dim heading box');
+      same(dim.tiles.length, 5, 'tiles in the dim row');
+      dim.tiles.forEach(function (t) {
+        same([t.w, t.h, t.top, t.radius], [176, 264, 946, '14px'], 'a dim tile');
+      });
+      same(dim.gaps, [40, 40, 40, 40], 'the gaps between dim tiles');
+      same(dim.rowOpacity, '0.6', 'the dim row');
+      const early = searched.filter((q) => q !== here.title);
+      if (early.length) {
+        throw new Error('the servers were asked before the row was reached: ' + early.join(' | '));
+      }
+
+      await press('ArrowDown', 2);
+      await waitFor(
+        'document.getElementById("dt-fr-sub").textContent.indexOf("Seen") === 0',
+        'the servers to have answered',
+      );
+      await page.waitForTimeout(700);
+      /* The control for the zero above: the same collector, now with the parts in it. */
+      [seen.title, next.title, lost].forEach(function (title) {
+        if (count(title) < 1) throw new Error('reaching the row never asked for ' + title);
+      });
+      if (count(coming) !== 0) throw new Error('a film not yet out was searched for');
+
+      const got = await readRow();
+      same(got.title, ['Saltwater Saga', '36px', '700'], 'the heading');
+      same(got.sub, ['Seen 1 of 5 · in release order', '26px', 'rgba(255, 255, 255, 0.6)'], 'sub');
+      same([got.head.top, got.head.left, got.headOpacity], [520, 96, '1'], 'the heading box');
+      same(
+        [got.pos.text, got.pos.size, got.pos.right, got.pos.hereColor, got.pos.hereWeight],
+        ['3 of 5', '26px', 1824, 'rgb(255, 255, 255)', '600'],
+        'the position',
+      );
+      same(
+        got.tiles.map((t) => t.name),
+        [seen.title, next.title, here.title, lost, coming],
+        'the parts in release order',
+      );
+      same(
+        got.tiles.map((t) => t.year),
+        ['2016', '2018', '2023', '2025', '2099'],
+        'the years',
+      );
+      got.tiles.forEach(function (t, at) {
+        const big = at === 2;
+        same(
+          [t.w, t.h, t.top, t.radius, t.yearSize, t.yearWeight, t.yearHeight, t.yearTop],
+          [big ? 210 : 176, big ? 315 : 264, 626, '14px', '28px', '700', 36, 590],
+          'tile ' + at,
+        );
+        same(
+          [t.nameSize, t.nameSpacing, t.nameCase, t.nameLeft, t.nameBottom],
+          [big ? '22px' : '18px', '2px', 'uppercase', 14, 16],
+          'the title on tile ' + at,
+        );
+        same(t.yearColor, big ? 'rgb(255, 255, 255)' : 'rgba(255, 255, 255, 0.6)', 'year colour');
+      });
+      same(got.gaps, [40, 40, 40, 40], 'the gaps between tiles');
+      if (got.tiles[2].shadow.indexOf('0px 0px 0px 3px') < 0) {
+        throw new Error('the open film is not ringed: ' + got.tiles[2].shadow);
+      }
+      same(
+        got.tiles.map((t) => t.caption),
+        ['Watched', '', 'You are here', '', ''],
+        'captions',
+      );
+      same(
+        [got.tiles[2].captionColor, got.tiles[2].captionTop, got.tiles[2].captionSize],
+        [got.accent, 626 + 315 + 12, '24px'],
+        'You are here',
+      );
+      same(
+        got.tiles.map((t) => t.tick),
+        [true, false, false, false, false],
+        'who has a tick',
+      );
+      same(
+        [got.tick.size, got.tick.top, got.tick.right, got.tick.fill, got.tick.check, got.tick.mark],
+        [[40, 40], 10, 10, 'rgba(255, 255, 255, 0.92)', [24, 24], 'rgb(26, 16, 48)'],
+        'the tick',
+      );
+      same(
+        got.tiles.map((t) => t.opacity),
+        ['1', '1', '1', '0.45', '0.45'],
+        'unavailable at .45',
+      );
+      same(
+        got.tiles
+          .slice(3)
+          .map((t) => [t.tag, t.tagSize, t.tagWeight, t.tagFill, t.tagRadius, t.tagLeft, t.tagTop]),
+        [
+          ['Not on server', '18px', '600', 'rgba(0, 0, 0, 0.6)', '8px', 10, 10],
+          ['Coming soon', '18px', '600', 'rgba(0, 0, 0, 0.6)', '8px', 10, 10],
+        ],
+        'the chips',
+      );
+
+      await shot('detail-franchise');
+      await press('ArrowDown');
+      await page.waitForTimeout(700);
+      const under = await page.evaluate(function () {
+        const box = document.getElementById('dt-extras');
+        const first = box.querySelector('.dt-extra');
+        const frame = getComputedStyle(document.getElementById('dt-fr'));
+        return [
+          Math.round(first.getBoundingClientRect().top),
+          getComputedStyle(box).opacity,
+          frame.opacity,
+        ];
+      });
+      same(under, [566, '1', '0'], 'the trailers come up where the franchise was');
+      await shot('detail-franchise-trailers');
+      await press('ArrowUp');
+      await page.waitForTimeout(700);
+      await press('ArrowLeft');
+      await page.waitForTimeout(300);
+      const moved = await readRow();
+      same(moved.pos.text, '2 of 5', 'the position after Left');
+      same(moved.tiles[1].w, 210, 'the focused tile grows');
+      same(moved.tiles[2].w, 176, 'and the one it left shrinks');
+      await press('Enter');
+      await waitFor(
+        'document.getElementById("dt-title").textContent.trim() === ' + JSON.stringify(next.title),
+        'OK on a part to open it',
+      );
+    } finally {
+      page.off('request', listen);
+      await page.unroute(/\/hubs\/search/, mark);
+    }
+    await backToLibrary();
+  }
+
+  /* Everything the board names about the row, as rects and computed styles. */
+  function readRow() {
+    return page.evaluate(function () {
+      const $ = (sel, from) => (from || document).querySelector(sel);
+      const css = (el) => getComputedStyle(el);
+      const rect = (el) => el.getBoundingClientRect();
+      const r = (n) => Math.round(n);
+      const head = rect($('#dt-fr-head'));
+      const place = $('#dt-fr-pos b');
+      const parts = Array.prototype.slice.call(document.querySelectorAll('#dt-fr .dt-part'));
+      const tiles = parts.map(function (part) {
+        const tile = $('.dt-part-tile', part);
+        const t = rect(tile);
+        const year = $('.dt-part-year', part);
+        const name = $('.dt-part-name', part);
+        const tick = $('.dt-part-tick', part);
+        const tag = $('.dt-part-tag', part);
+        const caption = $('.dt-part-cap', part);
+        return {
+          w: r(t.width),
+          h: r(t.height),
+          top: r(t.top),
+          radius: css(tile).borderRadius,
+          shadow: css(tile).boxShadow,
+          opacity: css(tile).opacity,
+          year: year.textContent,
+          yearSize: css(year).fontSize,
+          yearWeight: css(year).fontWeight,
+          yearHeight: r(rect(year).height),
+          yearTop: r(rect(year).top),
+          yearColor: css(year).color,
+          name: name.textContent,
+          nameSize: css(name).fontSize,
+          nameSpacing: css(name).letterSpacing,
+          nameCase: css(name).textTransform,
+          nameLeft: r(rect(name).left - t.left),
+          nameBottom: r(t.bottom - rect(name).bottom),
+          caption: caption.textContent,
+          captionColor: css(caption).color,
+          captionTop: r(rect(caption).top),
+          captionSize: css(caption).fontSize,
+          tick: css(tick).display !== 'none',
+          tag: tag.textContent,
+          tagSize: css(tag).fontSize,
+          tagWeight: css(tag).fontWeight,
+          tagFill: css(tag).backgroundColor,
+          tagRadius: css(tag).borderRadius,
+          tagLeft: r(rect(tag).left - t.left),
+          tagTop: r(rect(tag).top - t.top),
+        };
+      });
+      const firstTick = $('#dt-fr .dt-part-tick');
+      const tickBox = rect(firstTick);
+      const firstTile = rect($('#dt-fr .dt-part-tile'));
+      const check = $('svg', firstTick);
+      const titleEl = $('#dt-fr-title');
+      const subEl = $('#dt-fr-sub');
+      return {
+        title: [titleEl.textContent, css(titleEl).fontSize, css(titleEl).fontWeight],
+        sub: [subEl.textContent, css(subEl).fontSize, css(subEl).color],
+        head: { left: r(head.left), top: r(rect(titleEl).top) },
+        headOpacity: css($('#dt-fr-head')).opacity,
+        pos: {
+          text: $('#dt-fr-pos').textContent,
+          size: css($('#dt-fr-pos')).fontSize,
+          right: r(rect($('#dt-fr-pos')).right),
+          hereColor: css(place).color,
+          hereWeight: css(place).fontWeight,
+        },
+        rowOpacity: css($('#dt-fr')).opacity,
+        accent: css($('#dt-eyebrow')).color,
+        gaps: parts.slice(1).map((part, at) => r(rect(part).left - rect(parts[at]).right)),
+        tiles: tiles,
+        tick: {
+          size: [r(tickBox.width), r(tickBox.height)],
+          top: r(tickBox.top - firstTile.top),
+          right: r(firstTile.right - tickBox.right),
+          fill: css(firstTick).backgroundColor,
+          check: [r(rect(check).width), r(rect(check).height)],
+          mark: css(check).stroke,
+        },
+      };
+    });
+  }
 
   /* ---- what the page measures ---- */
 
@@ -1213,7 +1481,10 @@ module.exports = function (h) {
         accent: css($('#tab-list .tab.on')).borderBottomColor,
         eyebrow: type($('#dt-eyebrow')),
         title: type($('#dt-title')),
-        logo: { box: box($('#dt-logo')), radius: css($('#dt-logo')).borderRadius },
+        logo: {
+          box: box($('#dt-logo')),
+          radius: css($('#dt-logo')).borderRadius,
+        },
         service: type($('#dt-svc-name')),
         meta: type($('#dt-meta')),
         pill: Object.assign(type(pill), {
