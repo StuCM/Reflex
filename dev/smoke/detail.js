@@ -167,6 +167,98 @@ module.exports = function (h) {
       })
 
       .then(function () {
+        return step("the server picker is the board's modal", function () {
+          return openTitle(titles.shared.title)
+            .then(function () {
+              return openChooser('source');
+            })
+            .then(function () {
+              return waitFor(
+                '(function(){var r=document.querySelectorAll("#dt-menu:not(.hidden) .menu-row");' +
+                  'return r.length === 2 && !/checking/.test(r[0].textContent + r[1].textContent);})()',
+                'both copies checked',
+                15000,
+              );
+            })
+            .then(function () {
+              return page.evaluate(function () {
+                const q = (sel, root) => (root || document).querySelector(sel);
+                const box = (el) => {
+                  const r = el.getBoundingClientRect();
+                  return [Math.round(r.left), Math.round(r.top), Math.round(r.width)];
+                };
+                const css = (el, prop) => getComputedStyle(el)[prop];
+                const m = q('#dt-menu');
+                const row = q('#dt-menu .menu-row');
+                const on = q('#dt-menu .menu-row.on');
+                const tag = q('.menu-tag', row);
+                return {
+                  scrim: css(q('#glass-scrim'), 'backgroundColor'),
+                  panel: box(m),
+                  padding: css(m, 'padding'),
+                  radius: css(m, 'borderRadius'),
+                  border: css(m, 'borderTopWidth'),
+                  title: [
+                    q('.menu-head-title', m).textContent,
+                    css(q('.menu-head-title', m), 'fontSize'),
+                  ],
+                  sub: [q('.menu-kicker', m).textContent, css(q('.menu-kicker', m), 'fontSize')],
+                  rowH: Math.round(row.getBoundingClientRect().height),
+                  rowRadius: css(row, 'borderTopLeftRadius'),
+                  radio: [css(q('.menu-icon', row), 'width'), css(q('.menu-icon', row), 'height')],
+                  checked: !!q('.menu-icon svg', on),
+                  name: [
+                    q('.menu-label', row).textContent,
+                    css(q('.menu-label', row), 'fontSize'),
+                    css(q('.menu-label', row), 'fontWeight'),
+                  ],
+                  detail: [
+                    q('.menu-row-note', row).textContent,
+                    css(q('.menu-row-note', row), 'fontSize'),
+                  ],
+                  tag: [
+                    tag.textContent,
+                    css(tag, 'fontSize'),
+                    css(tag, 'fontWeight'),
+                    css(tag, 'borderTopLeftRadius'),
+                  ],
+                  legend: q('.pick-keys', m).textContent,
+                };
+              });
+            })
+            .then(function (v) {
+              const equal = (a, b, what) => {
+                if (JSON.stringify(a) !== JSON.stringify(b))
+                  throw new Error(what + ': ' + JSON.stringify(a) + ' not ' + JSON.stringify(b));
+              };
+              equal(v.scrim, 'rgba(8, 5, 18, 0.78)', 'scrim');
+              equal(v.panel, [460, 230, 1000], 'panel left, top, width');
+              equal(v.padding, '44px 52px', 'padding');
+              equal(v.radius, '36px', 'panel radius');
+              equal(v.border, '1px', 'panel border');
+              equal(v.title, ['Play from which server?', '44px'], 'title');
+              if (!/^.+ is on 2 of your servers$/.test(v.sub[0]) || v.sub[1] !== '24px')
+                throw new Error('sub: ' + JSON.stringify(v.sub));
+              equal(v.rowH, 96, 'row height');
+              equal(v.rowRadius, '20px', 'row radius');
+              equal(v.radio, ['34px', '34px'], 'radio');
+              equal(v.checked, true, 'check on the chosen row');
+              equal([v.name[1], v.name[2]], ['30px', '600'], 'name');
+              if (!/\d+p? ?\w* ?.*· \d+ (GB|MB)$/.test(v.detail[0]) || v.detail[1] !== '22px')
+                throw new Error('detail: ' + JSON.stringify(v.detail));
+              equal(v.tag.slice(1), ['22px', '600', '999px'], 'tag');
+              if (!/^(Direct play|4K transcode)/.test(v.tag[0]))
+                throw new Error('tag text: ' + v.tag[0]);
+              equal(v.legend, 'OKSelectBackClose', 'footer legend');
+            })
+            .then(function () {
+              return press('Backspace');
+            })
+            .then(backToLibrary);
+        });
+      })
+
+      .then(function () {
         return step('a film on both servers is one entry with two copies', function () {
           return openTitle(titles.shared.title)
             .then(function () {
@@ -217,7 +309,7 @@ module.exports = function (h) {
                 );
               }
               if (!src[0].preferred) throw new Error('the preferred server should be listed first');
-              if (!src[0].on) throw new Error('the preferred copy should be selected');
+              if (src[0].on !== true) throw new Error('the preferred copy should be selected');
             })
             .then(function () {
               return shot('detail-shared');
@@ -241,7 +333,7 @@ module.exports = function (h) {
               /* By the whole label: two copies of the same film routinely differ
                only in bitrate, so half of one matches the other as well. */
               label = uhd.version + ' \u00b7 ' + uhd.server;
-              return menuChoose(new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+              return menuChoose(new RegExp(uhd.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
             })
             .then(function () {
               return waitFor(
@@ -302,8 +394,7 @@ module.exports = function (h) {
                 return !s.on;
               });
               if (!was || !other) throw new Error('expected one chosen copy and one other');
-              const label = other.version + ' \u00b7 ' + other.server;
-              return menuChoose(new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+              return menuChoose(new RegExp(other.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
             })
             .then(function () {
               return waitFor(

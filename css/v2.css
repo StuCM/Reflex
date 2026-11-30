@@ -329,3 +329,41 @@ body.on-browse #bg.hero-on:not(.menu) .glow { opacity: 0; }
   font-size: 28px; line-height: 1.4; color: rgba(255, 255, 255, .88);
 }
 #masthead.board #mh-cast { display: none; }
+
+/* ---- the server picker: the film page's chooser as a centred modal (MovieServer) ---- */
+#dt-menu.picker {
+  top: 230px; bottom: auto; left: 460px; width: 1000px; box-sizing: border-box;
+  padding: 44px 52px; border-radius: 36px;
+}
+#dt-menu.picker .menu-tabs { display: none; }
+#dt-menu.picker .menu-head { display: -webkit-flex; display: flex; -webkit-flex-direction: column-reverse; flex-direction: column-reverse; }
+#dt-menu.picker .menu-head-title { font-size: 44px; font-weight: 700; }
+#dt-menu.picker .menu-kicker { font-size: 24px; color: rgba(255, 255, 255, .65); margin-top: 6px; }
+#dt-menu.picker .menu-list { max-height: 416px; margin-top: 26px; }
+#dt-menu.picker .menu-row { height: 96px; padding: 0 24px; border-radius: 20px; margin-bottom: 8px; }
+#dt-menu.picker .menu-row.on { background: rgba(255, 255, 255, .16); }
+#dt-menu.picker .menu-row.sel { background: rgba(255, 255, 255, .22); box-shadow: 0 0 0 3px #fff; }
+#dt-menu.picker .menu-icon {
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  box-sizing: border-box; width: 34px; height: 34px; margin-right: 20px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .55);
+}
+#dt-menu.picker .menu-row.on .menu-icon { border: 0 solid transparent; background: #fff; }
+#dt-menu.picker .menu-icon svg { width: 20px; height: 20px; }
+#dt-menu.picker .menu-text { -webkit-flex: 1; flex: 1; }
+#dt-menu.picker .menu-label { font-size: 30px; font-weight: 600; line-height: 36px; }
+#dt-menu.picker .menu-row-note { font-size: 22px; line-height: 28px; margin-top: 2px; color: rgba(255, 255, 255, .6); }
+#dt-menu.picker .menu-check { display: none; }
+#dt-menu.picker .menu-tag {
+  display: block; padding: 4px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .35);
+  font-size: 22px; font-weight: 600; color: rgba(255, 255, 255, .7);
+}
+#dt-menu.picker .menu-row.accent .menu-tag { color: var(--ac); }
+#dt-menu.picker .menu-note { height: auto; margin-top: 18px; }
+.pick-keys { font-size: 24px; color: rgba(255, 255, 255, .7); }
+.pick-key { display: inline-block; margin-right: 32px; }
+.pick-cap {
+  display: inline-block; margin-right: 12px; padding: 3px 14px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .5); color: #fff; font-weight: 600;
+}
