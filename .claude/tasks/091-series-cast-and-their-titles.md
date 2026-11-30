@@ -1,11 +1,11 @@
 ---
 id: 091
 slug: series-cast-and-their-titles
-status: approved
+status: done
 branch: crew/091-series-cast-and-their-titles
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 2
 work: v2-pages
 files:
   - src/screen/showpage.ts
@@ -35,6 +35,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: ec4572e569d083a33fbbf6739cca9c15ee750481
+gateAt: 2026-11-30T20:20:13.857Z
 ---
 
 # The series page's cast, an actor's titles and More like this, as the boards draw them
@@ -68,6 +71,7 @@ top-right; "Not on server" top-left at .45.
 
 ## Differs from board, because
 - Cast circles keep Plex photos where there are any (the board draws initials as placeholder).
+- In More like this, the page rises 380px so the posters are whole: the board's posters at 966 and 264 tall overflow 1080, and Stuart approved More like this as selectable.
 
 ## Approach
 1. The `cast` zone draws the row and More like this to the values; the hero follows the focused actor.
@@ -90,9 +94,21 @@ top-right; "Not on server" top-left at .45.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+Round 1: CHANGES. (1) Worker notes list two departures with no entry: the actor hero's service chip and cert/runtime line, and the film page's actor view not following. Neither is Stuart's call or forced by the board, so they are not entered under Differs. (2) The More like this label showed over nothing without recommendations: fixed (`has-more`). (3) The 380px lift: entered under Differs with its reason.
 
 - Stuart, after round 1 (2026-11-30, "Yep agree"): both match the board. (1) The actor-state hero shows the focused credit's service, certificate and runtime as the board does: fetch that credit's TMDB details on rest only (the same rest rule as the rails; no request per credit passed over), via `art`. (2) The film page's actor view uses the new `person.ts` layout too: `src/screen/detail.ts` added to `files:`. Neither goes under "Differs from board".
 
+Round 2: PASS. Round 1's findings resolved; the actor hero's facts and the film page's actor view match the board. Minor: no smoke step for the label hidden without recommendations.
+
 ## Worker notes
+- `src/screen/showpage.ts`: new `more` zone and `at-cast`/`at-more`/`person` classes (`paintZone`); cast state, More like this (one lazy `tmdb.recommendationsFor` on first entering the cast state), actor state, hero per zone, availability for focused credit +-1 after SETTLE (`askCredits`).
+- `src/view/person.ts`: now only the board layout: `face`, `faceColumn`, `creditStrip`, `focusCredit`, `markAbsent`, and `actorPage`/`focusPage` (head, face, credits) for the film page. The old `build`/`focus`/bio code is gone; `.pp` rules in `css/browse.css` (not in `files:`) are now unused.
+- `src/screen/detail.ts`: the film page's actor view is `personView.actorPage`, appended to the page and taken off by `leaveActor`; `css/detail.css` hides the cast row, trailers and franchise under it.
+- `src/data/art.ts`, `types/plex.d.ts`, `src/api/tmdb.ts`: facts carry the UK `certificate` (`release_dates` for a film, `content_ratings` for a show, appended to the details request); `art.credit(film)` asks for one credit's facts and refetches an entry cached without a certificate. `showpage.askCredits` calls it for the focused credit only, on rest; the hero line is `year · certificate · runtime` and the service chip and logo come with it.
+- `src/data/people.ts`: `alsoIn`, generic `newestFirst`. `src/api/tmdb.ts`: credits keep `character` and `overview` (`TmdbCredit`); credits cached before this lack them, so their hero line and synopsis are blank until the cache turns over.
+- `css/show.css`, `index.html`: pane header, person, more-like-this elements. `dev/mock-tmdb.js`: credits carry character and overview. `dev/smoke.js`: recaps `cast` flag reads `at-cast`. `dev/smoke/show.js`: cast, More like this and actor steps assert every Board value; search requests counted per rest (exactly the credits focused and next, then exactly three after a jump).
+- `dev/smoke/show.js` counts detail requests (exactly one on opening an actor, at most one per rest); `dev/smoke/detail.js` asserts the film page's actor view; `test/people.test.ts` covers `alsoIn` and the certificate. `discovery.ts` and the other smoke files are untouched.
 
 ## Graph writes proposed
+- Pattern: a smoke that presses `ArrowDown` N times to reach a zone races any zone that loads lazily; assert on a state class (`at-cast`) rather than on which element has focus.
+
