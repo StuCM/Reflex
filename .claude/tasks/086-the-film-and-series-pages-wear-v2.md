@@ -1,11 +1,11 @@
 ---
 id: 086
 slug: the-film-and-series-pages-wear-v2
-status: approved
+status: review
 branch: crew/086-the-film-and-series-pages-wear-v2
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - index.html
@@ -28,6 +28,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: b1d3617b74dccd784bdcd6f871c9b69607e643a9
+gateAt: 2026-11-30T13:39:25.675Z
 ---
 
 # The film and series pages wear v2: the tab bar, glows and clock, and the board legend
@@ -88,7 +91,12 @@ From `MovieDetail.dc.html` and `Series.dc.html`:
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+Round 1: PASS (verify 192/192).
 
 ## Worker notes
+- index.html: #tabs moved out of #browse, after the views. css/v2.css: tabs hidden unless body.with-tabs; legend colours to board; .lg-col column and OK pill.
+- src/core/ui.ts: BARE is now player only; with-tabs for browse/detail/show; onShow hook. src/view/menubar.ts: underlines Movies for detail, TV for show; .menu on #tabs.
+- src/view/legend.ts: `column` argument. dev/smoke*: chrome steps on film and series pages, legend column step.
+- Episode detail underlines Movies (detail view cannot tell a film from an episode).
 
 ## Graph writes proposed
