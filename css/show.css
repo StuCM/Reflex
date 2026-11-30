@@ -292,6 +292,18 @@
 }
 .sh-pface-name { margin-top: 14px; font-size: 26px; font-weight: 600; }
 
+.ap { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.ap-head {
+  position: absolute; top: 520px; left: var(--sp-edge); width: 1728px;
+  display: -webkit-flex; display: flex;
+  -webkit-justify-content: space-between; justify-content: space-between;
+  -webkit-align-items: baseline; align-items: baseline;
+}
+.ap-title { font-family: var(--font-title); font-size: 36px; font-weight: 700; }
+.ap-sub { font-size: 26px; font-weight: 400; color: rgba(255, 255, 255, .6); }
+.ap-count { font-size: 26px; color: rgba(255, 255, 255, .6); }
+.ap-at { font-weight: 600; color: #fff; }
+
 /* 20px of padding is where the first credit's ring may spill to. */
 .sh-credits {
   position: absolute; left: 330px; top: 590px; width: 1590px; height: 430px;

@@ -2,6 +2,7 @@
    Run: npx vitest run test/people.test.ts */
 import assert from 'node:assert';
 import { test } from 'vitest';
+import { facts } from '../src/data/art';
 import { alsoIn, match, newestFirst } from '../src/data/people';
 
 function credit(title: string, year: number | null): TmdbFilm {
@@ -41,4 +42,25 @@ test('alsoIn names the newest three other titles as a sentence', () => {
   assert.strictEqual(alsoIn(list, 'This Show'), 'A, B and C');
   assert.strictEqual(alsoIn([credit('This Show', 2025), credit('A', 2024)], 'This Show'), 'A');
   assert.strictEqual(alsoIn([credit('This Show', 2025)], 'This Show'), '');
+});
+
+test("a credit's certificate is the UK one: a show's rating, a film's first named release", () => {
+  const show = {
+    content_ratings: {
+      results: [
+        { iso_3166_1: 'US', rating: 'TV-MA' },
+        { iso_3166_1: 'GB', rating: '15' },
+      ],
+    },
+  };
+  const film = {
+    release_dates: {
+      results: [
+        { iso_3166_1: 'GB', release_dates: [{ certification: '' }, { certification: '12A' }] },
+      ],
+    },
+  };
+  assert.strictEqual(facts(show).certificate, '15');
+  assert.strictEqual(facts(film).certificate, '12A');
+  assert.strictEqual(facts({}).certificate, '');
 });

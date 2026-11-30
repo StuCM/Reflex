@@ -163,20 +163,10 @@
   color: rgba(255, 255, 255, .55);
 }
 
-/* An actor open in place: the title stays, everything under it makes way, and
-   the cast grows to hold their face, their posters and who they are. The open
-   face slides to the row's start, so the row itself stops sliding. */
-#detail.person #dt-info, #detail.person #dt-summary, #detail.person #dt-legend,
-#detail.person #dt-cast-label, #detail.person #dt-extras-label,
+/* An actor open in place: the Cast row, the franchise and the trailers make
+   way for their page (`.ap`, drawn by view/person). */
+#detail.person #dt-cast, #detail.person #dt-cast-label, #detail.person #dt-extras-label,
 #detail.person #dt-extras, #detail.person #dt-fr-head, #detail.person #dt-fr { display: none; }
-#detail.person #dt-cast { top: 300px; height: 650px; padding-top: 4px; }
-#detail.person #dt-cast-track { -webkit-transform: none; transform: none; }
-#detail.person .dt-actor { opacity: 0; }
-#detail.person .dt-actor.open {
-  opacity: 1;
-  -webkit-transform: translateX(var(--face-x, 0)); transform: translateX(var(--face-x, 0));
-}
-#dt-cast .pp { --pp-left: 278px; }
 
 /* ---- trailers and extras ---- */
 

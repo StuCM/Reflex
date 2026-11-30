@@ -223,7 +223,9 @@ export function details(tmdbId: string): Promise<TmdbResponse> {
   /* A show's id is `tv/<id>` everywhere it is keyed, so it is its own path. */
   const path = tmdbId.startsWith('tv/') ? `/${tmdbId}` : `/movie/${tmdbId}`;
   return get(path, {
-    append_to_response: 'images,credits,videos,watch/providers',
+    append_to_response: `images,credits,videos,watch/providers,${
+      tmdbId.startsWith('tv/') ? 'content_ratings' : 'release_dates'
+    }`,
     include_image_language: 'en,null',
   });
 }

@@ -975,7 +975,7 @@ module.exports = function (h) {
           function look() {
             return page.evaluate(function () {
               const cast = document.getElementById('dt-cast');
-              const root = document.querySelector('#dt-cast .pp');
+              const root = document.querySelector('#detail .ap');
               const faces = document.querySelectorAll('#dt-cast .dt-actor');
               const face = document.querySelector(
                 '#dt-cast .dt-actor img, #dt-cast .dt-actor-blank',
@@ -987,6 +987,16 @@ module.exports = function (h) {
               function text(sel) {
                 const found = root && root.querySelector(sel);
                 return found ? found.textContent.trim() : '';
+              }
+              function box(el) {
+                const r = el.getBoundingClientRect();
+                return {
+                  left: Math.round(r.left),
+                  top: Math.round(r.top),
+                  right: Math.round(r.right),
+                  width: Math.round(r.width),
+                  height: Math.round(r.height),
+                };
               }
               return {
                 faces: faces.length,
@@ -1008,31 +1018,18 @@ module.exports = function (h) {
                 extraInside: lastExtra ? lastExtra.getBoundingClientRect().bottom <= 1080 : false,
                 extrasOn: !!document.querySelector('#dt-extras .dt-extra.on'),
                 open: !!root,
-                name: text('.pp-name'),
-                about: text('.pp-bio'),
-                tiles: root ? root.querySelectorAll('.tile').length : 0,
-                firstTitle: text('.tile .tile-title'),
-                focused: text('.tile.on .tile-title'),
-                faded: Array.prototype.filter.call(faces, function (f) {
-                  return !f.classList.contains('open') && getComputedStyle(f).opacity === '0';
-                }).length,
-                others: Array.prototype.filter.call(faces, function (f) {
-                  return !f.classList.contains('open');
-                }).length,
-                faceLeft: document.querySelector('#dt-cast .dt-actor.open')
-                  ? document.querySelector('#dt-cast .dt-actor.open').getBoundingClientRect().left -
-                    cast.getBoundingClientRect().left
-                  : -1,
-                aboutInside: root
-                  ? root.querySelector('.pp-bio').getBoundingClientRect().bottom <=
-                      Math.min(cast.getBoundingClientRect().bottom, 1080) &&
-                    root.querySelector('.pp-count').getBoundingClientRect().bottom <=
-                      Math.min(cast.getBoundingClientRect().bottom, 1080)
-                  : false,
-                tilesInside: root
-                  ? root.querySelector('.tile .tile-sub').getBoundingClientRect().bottom <=
-                    root.querySelector('.pp-strip').getBoundingClientRect().bottom
-                  : false,
+                name: text('.sh-pface-name'),
+                head: text('.ap-title'),
+                count: text('.ap-count'),
+                faceBox: root ? box(root.querySelector('.sh-pface .sh-actor-face')) : null,
+                tiles: root ? root.querySelectorAll('.sh-credit').length : 0,
+                firstTitle: text('.sh-credit-title'),
+                focused: text('.sh-credit.on .sh-credit-title'),
+                firstBox: root ? box(root.querySelector('.sh-credit')) : null,
+                focusedBox: root
+                  ? box(root.querySelector('.sh-credit.on .sh-credit-poster'))
+                  : null,
+                castShown: cast.offsetParent !== null,
                 extrasShown: extras.offsetParent !== null,
                 pageShown: !document.getElementById('detail').classList.contains('hidden'),
               };
@@ -1090,7 +1087,7 @@ module.exports = function (h) {
               return press('Enter');
             })
             .then(function () {
-              return waitFor('!!document.querySelector("#dt-cast .pp")', 'the last actor', 5000);
+              return waitFor('!!document.querySelector("#detail .ap")', 'the last actor', 5000);
             })
             .then(function () {
               return page.waitForTimeout(600);
@@ -1098,21 +1095,24 @@ module.exports = function (h) {
             .then(look)
             .then(function (st) {
               if (st.name !== actor) throw new Error('the page names "' + st.name + '"');
-              if (st.others !== 7 || st.faded !== 7) {
-                throw new Error(st.faded + ' of ' + st.others + ' other faces have faded out');
+              if (st.head !== actor + ' \u00a0Newest first') {
+                throw new Error('the header reads "' + st.head + '"');
               }
-              if (Math.abs(st.faceLeft) > 2) {
-                throw new Error('the face is ' + st.faceLeft + 'px from the row start');
+              if (st.count !== '1 of 16') throw new Error('the counter reads "' + st.count + '"');
+              if (st.castShown) throw new Error('the cast row still shows beside the actor');
+              if (st.faceBox.width !== 190 || st.faceBox.left !== 101 || st.faceBox.top !== 596) {
+                throw new Error('the face is ' + JSON.stringify(st.faceBox));
               }
               if (st.tiles !== 16 || st.firstTitle !== 'Credit N') {
-                throw new Error(st.tiles + ' poster tiles, the first "' + st.firstTitle + '"');
+                throw new Error(st.tiles + ' credits, the first "' + st.firstTitle + '"');
               }
-              if (!st.focused) throw new Error('no poster is focused');
-              if (st.about.indexOf('Born 12 May 1962, London, England') !== 0) {
-                throw new Error('the about line reads "' + st.about + '"');
+              if (!st.focused) throw new Error('no credit is focused');
+              if (st.firstBox.left !== 350 || st.firstBox.top !== 590) {
+                throw new Error('the first credit is at ' + JSON.stringify(st.firstBox));
               }
-              if (!st.aboutInside) throw new Error('the about block is outside the cast area');
-              if (!st.tilesInside) throw new Error('a poster is clipped by its strip');
+              if (st.focusedBox.width + 'x' + st.focusedBox.height !== '210x315') {
+                throw new Error('the focused poster is ' + JSON.stringify(st.focusedBox));
+              }
               if (st.extrasShown) throw new Error('the extras still show beside the actor');
               return shot('detail-person');
             })
@@ -1138,7 +1138,7 @@ module.exports = function (h) {
             })
             .then(function () {
               return waitFor(
-                '(document.querySelector("#dt-cast .tile.on .tile-title") || {}).textContent === ' +
+                '(document.querySelector("#detail .ap .sh-credit.on .sh-credit-title") || {}).textContent === ' +
                   JSON.stringify(credit),
                 'the actor again, on ' + credit,
                 20000,

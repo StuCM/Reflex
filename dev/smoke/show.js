@@ -1863,7 +1863,9 @@ module.exports = function (h) {
               return c.title;
             });
             const searches = [];
+            const detailAsks = [];
             function watch(request) {
+              if (/\/(movie|tv)\/\d+\?/.test(request.url())) detailAsks.push(request.url());
               const hit = /\/hubs\/search\?.*query=([^&]+)/.exec(request.url());
               if (hit) searches.push(decodeURIComponent(hit[1].replace(/\+/g, ' ')));
             }
@@ -2037,7 +2039,10 @@ module.exports = function (h) {
                   (name + ' · Part of ' + titles[0] + ' · 2021').toLowerCase(),
                   'hero eyebrow',
                 );
-                same(b.head.meta.text, '2021 · Show', 'hero line');
+                matches(b.head.meta.text, /^2021 · 15 · \d+h \d+m$/, 'hero line');
+                same(b.head.serviceBox.shown, true, 'service on the credit hero');
+                same(b.head.service.text, 'Apple TV+', 'the credit service');
+                same(detailAsks.length, 1, 'detail requests on opening an actor');
                 same(b.head.summary.text, 'About ' + titles[0] + '.', 'hero synopsis');
                 same(b.legend.items[0], 'OKOpen', 'OK on a credit');
                 return shot('series-actor');
@@ -2046,6 +2051,7 @@ module.exports = function (h) {
                 /* Three at once, wherever the focus came from: walking four along
                  asks about the three there, not the four passed. */
                 searches.length = 0;
+                detailAsks.length = 0;
                 page.on('request', watch);
                 return press('ArrowRight', 4);
               })
@@ -2054,6 +2060,9 @@ module.exports = function (h) {
               })
               .then(function () {
                 page.off('request', watch);
+                if (detailAsks.length > 1) {
+                  throw new Error(detailAsks.length + ' detail requests for one rest');
+                }
                 same(
                   Array.from(new Set(searches)).join(' | '),
                   titles.slice(3, 6).join(' | '),

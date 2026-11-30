@@ -1,96 +1,70 @@
-/* One actor, drawn in the cast row: their work as poster tiles, newest first,
-   and a line about them. Owns no state; the page says which tile is focused. */
+/* An actor's titles as the Series board draws them: a face, and their work
+   as posters with a year over each, newest first. Owns no state; the page says
+   which credit is focused. */
 import * as art from '../data/art';
-import { div, put } from './dom';
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/** '1962-05-12' as '12 May 1962'; a date TMDB only half knows as what it has. */
-export function date(iso: string): string {
-  const [year, month, day] = iso.split('-');
-  const name = MONTHS[Number(month) - 1];
-  if (!year || !name) return year ?? '';
-  return day ? `${Number(day)} ${name} ${year}` : `${name} ${year}`;
-}
-
-export function bio(person: TmdbPerson): string {
-  const born = person.birthday ? date(person.birthday) : '';
-  let line = '';
-  if (born) line = `Born ${born}${person.placeOfBirth ? `, ${person.placeOfBirth}` : ''}`;
-  else if (person.placeOfBirth) line = `Born in ${person.placeOfBirth}`;
-  if (person.deathday) line += `${line ? '   ·   ' : ''}Died ${date(person.deathday)}`;
-  return line;
-}
+import { div, put, span } from './dom';
 
 /** The focused row moved by `by`, held inside the list. */
 export function step(index: number, delta: number, length: number): number {
   return Math.min(Math.max(index + delta, 0), Math.max(0, length - 1));
 }
 
-/** Tiles across the strip before it has to wind. */
+/** Credits across the strip before it has to wind. */
 const VISIBLE = 6;
-/** Tile width and the gap after it, which is how far one step winds the strip. */
-export const STRIDE = 233;
 const LEAD = 2;
 
-/** The offset of the strip's first tile: the focus sits LEAD tiles in until the credits run out. */
+/** The offset of the strip's first credit: the focus sits LEAD in until the credits run out. */
 export function shift(index: number, length: number): number {
   return Math.min(Math.max(index - LEAD, 0), Math.max(0, length - VISIBLE));
 }
 
-export interface PersonPanel {
+/** A face: the photograph when there is a url, else the name's first letters. */
+export function face(name: string, url: string): HTMLSpanElement {
+  const disc = span('sh-actor-face');
+  if (url) disc.style.setProperty('--face', `url("${url}")`);
+  else disc.textContent = initials(name);
+  return disc;
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+}
+
+/** The face at the left of the actor page, with their name under it. */
+export function faceColumn(name: string, disc: HTMLElement): HTMLDivElement {
+  const column = div('sh-pface');
+  put(column, disc, div('sh-pface-name', name));
+  return column;
+}
+
+export interface ActorPage {
   root: HTMLDivElement;
-  track: HTMLDivElement;
-  tiles: HTMLElement[];
+  strip: CreditStrip;
+  at: HTMLElement;
 }
 
-function tile(credit: TmdbFilm): HTMLElement {
-  const inner = div('tile-inner');
-  if (credit.poster_path) {
-    const poster = document.createElement('img');
-    poster.src = art.url(credit.poster_path, 'w342');
-    poster.alt = '';
-    put(inner, poster);
-  }
-  const kind = credit.media === 'tv' ? 'Show' : 'Film';
-  const sub = credit.year ? `${credit.year} · ${kind}` : kind;
-  const root = div('tile');
-  put(root, inner, div('tile-title', credit.title), div('tile-sub', sub));
-  return root;
+/** The whole actor page for a screen with no header of its own: head, face and credits. */
+export function actorPage(name: string, disc: HTMLElement, credits: TmdbFilm[]): ActorPage {
+  const strip = creditStrip(credits);
+  const at = span('ap-at');
+  const count = div('ap-count');
+  put(count, at, ` of ${credits.length}`);
+  const title = div('ap-title');
+  put(title, `${name} `, span('ap-sub', '\u00a0Newest first'));
+  const head = div('ap-head');
+  put(head, title, count);
+  const root = div('ap');
+  put(root, head, faceColumn(name, disc), strip.root);
+  return { root, strip, at };
 }
 
-/** Their work as poster tiles, and under it who they are. */
-export function build(person: TmdbPerson, name: string, credits: TmdbFilm[]): PersonPanel {
-  const tiles = credits.map(tile);
-  const track = div('pp-track');
-  put(track, ...tiles);
-  const strip = div('pp-strip');
-  put(strip, track);
-  const about = div('pp-about');
-  const count = credits.length ? `${credits.length} films and shows` : 'No other credits listed.';
-  put(about, div('pp-name', name), div('pp-bio', bio(person)), div('pp-count', count));
-  const root = div('pp');
-  put(root, strip, about);
-  return { root, track, tiles };
-}
-
-/** Rings the tile at `index` and winds the strip to keep it in view. */
-export function focus(panel: PersonPanel, index: number): void {
-  panel.tiles.forEach((one, at) => one.classList.toggle('on', at === index));
-  panel.track.style.setProperty('--strip-x', `${-shift(index, panel.tiles.length) * STRIDE}px`);
+/** Rings the credit at `index` and counts it in the page's own head. */
+export function focusPage(page: ActorPage, index: number): void {
+  focusCredit(page.strip, index);
+  page.at.textContent = page.strip.items.length ? String(index + 1) : '0';
 }
 
 /** One credit's pitch on the series page's actor strip: 176 wide and 36 between. */

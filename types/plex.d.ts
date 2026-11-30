@@ -449,6 +449,10 @@ interface TmdbDetails {
   last_air_date?: string;
   vote_average?: number;
   belongs_to_collection?: { id?: number; name?: string } | null;
+  release_dates?: {
+    results?: { iso_3166_1?: string; release_dates?: { certification?: string }[] }[];
+  };
+  content_ratings?: { results?: { iso_3166_1?: string; rating?: string }[] };
   'watch/providers'?: {
     results?: Record<string, { flatrate?: { provider_id: number; logo_path?: string | null }[] }>;
   };
@@ -467,6 +471,8 @@ interface ArtFacts {
   /** YouTube id of the best trailer, or null. */
   trailerKey: string | null;
   runtime: number | null;
+  /** Its UK certificate, '' when TMDB has none; absent on an entry cached before it. */
+  certificate?: string;
   rating: number | null;
   cast: string[];
   /** Billing order, with the TMDB person id; absent on an entry cached before it. */

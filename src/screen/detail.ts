@@ -153,11 +153,10 @@ let strip = 0;
 let cast: PlexTag[] = [];
 let castServer: PlexServer | null = null;
 let opened: {
-  panel: personView.PersonPanel;
+  page: personView.ActorPage;
   name: string;
   credits: TmdbFilm[];
   index: number;
-  card: HTMLElement;
 } | null = null;
 /** Within that row. */
 let index = 0;
@@ -193,7 +192,7 @@ export function open(entry: PlexItem | null, chosen?: DetailOptions) {
   art.warm(entry);
   extras = [];
   cast = [];
-  opened = null;
+  leaveActor();
   saga = null;
   sagaFor = '';
   viewElement.classList.remove('person');
@@ -224,7 +223,7 @@ function close() {
   sources = [];
   extras = [];
   cast = [];
-  opened = null;
+  leaveActor();
   saga = null;
   viewElement.classList.remove('person');
   verdict = null;
@@ -977,8 +976,7 @@ function refuse(why: string): void {
 
 async function openPerson(credit = 0): Promise<void> {
   const role = cast[index];
-  const card = trackElement.children[index] as HTMLElement | undefined;
-  if (!role?.tag || !card) return refuse('No name for this actor');
+  if (!role?.tag) return refuse('No name for this actor');
   const ids = castIds();
   if (!ids.length) {
     return refuse('Still reading the cast, try again in a moment');
@@ -1000,28 +998,28 @@ async function openPerson(credit = 0): Promise<void> {
     return;
   }
   const credits = people.newestFirst(got.credits);
-  const panel = personView.build(got, role.tag, credits);
-  opened = {
-    panel,
-    name: role.tag,
+  const page = personView.actorPage(
+    role.tag,
+    personView.face(role.tag, plexPhotoUrl(castServer, role.thumb, 240, 240)),
     credits,
-    index: personView.step(credit, 0, credits.length),
-    card,
-  };
-  personView.focus(panel, opened.index);
-  card.style.setProperty('--face-x', `${-card.offsetLeft}px`);
-  card.classList.add('open');
-  put(castElement, panel.root);
+  );
+  opened = { page, name: role.tag, credits, index: personView.step(credit, 0, credits.length) };
+  personView.focusPage(page, opened.index);
+  put(viewElement, page.root);
   viewElement.classList.add('person');
   strip = PERSON;
   render();
 }
 
+/* Takes the actor page off the screen, whichever way the page is being left. */
+function leaveActor(): void {
+  if (opened) viewElement.removeChild(opened.page.root);
+  opened = null;
+}
+
 function closePerson(): void {
   if (!opened) return;
-  castElement.removeChild(opened.panel.root);
-  opened.card.classList.remove('open');
-  opened = null;
+  leaveActor();
   viewElement.classList.remove('person');
   strip = CAST;
   render();
@@ -1035,7 +1033,7 @@ function personKey(code: number): void {
   } else if (code === K.LEFT || code === K.RIGHT) {
     const delta = code === K.LEFT ? -1 : 1;
     opened.index = personView.step(opened.index, delta, opened.credits.length);
-    personView.focus(opened.panel, opened.index);
+    personView.focusPage(opened.page, opened.index);
   } else if (code === K.OK) {
     const credit = opened.credits[opened.index];
     if (credit)

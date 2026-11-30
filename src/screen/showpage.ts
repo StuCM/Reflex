@@ -130,6 +130,8 @@ let opened: {
   credits: tmdb.TmdbCredit[];
   /** Per credit, whether the servers hold it; made when first asked about. */
   entries: (DiscoveryEntry | undefined)[];
+  /** The focused credit's TMDB facts, kept once it has been rested on. */
+  facts: (ArtFacts | undefined)[];
   index: number;
 } | null = null;
 /** What TMDB says resembles the show, asked the first time the cast state opens. */
@@ -222,6 +224,7 @@ interface Hero {
   title: string;
   words: [string, string, string];
   pill: string;
+  service?: ArtFacts['service'];
 }
 
 function kind(credit: TmdbFilm): string {
@@ -230,6 +233,11 @@ function kind(credit: TmdbFilm): string {
 
 function creditLine(credit: TmdbFilm): string {
   return [credit.year, kind(credit)].filter(Boolean).join(' · ');
+}
+
+function hoursMinutes(total: number | null | undefined): string {
+  if (!total) return '';
+  return total < 60 ? `${total}m` : `${Math.floor(total / 60)}h ${total % 60}m`;
 }
 
 /* The cast board's hero is the focused actor, the actor board's the focused
@@ -260,14 +268,16 @@ function peopleHero(): Hero | null {
   const credit = opened.credits[opened.index];
   if (!credit) return { title: opened.name, words: ['', 'No other credits listed.', ''], pill: '' };
   const held = opened.entries[opened.index]?._availability === 'held';
+  const got = opened.facts[opened.index];
   return {
     title: credit.title,
     words: [
       [opened.name, credit.character, credit.year].filter(Boolean).join(' · '),
-      creditLine(credit),
-      credit.overview ?? '',
+      [credit.year, got?.certificate, hoursMinutes(got?.runtime)].filter(Boolean).join(' · '),
+      credit.overview || got?.overview || '',
     ],
     pill: held ? 'On your server' : '',
+    service: got?.service,
   };
 }
 
@@ -286,7 +296,7 @@ function paintHero(): void {
   titleElement.textContent = named ? named.title : (show.title ?? '');
   metaElement.textContent = words[1];
   summaryElement.textContent = words[2];
-  const service = named ? null : (facts?.service ?? null);
+  const service = (named ? named.service : facts?.service) ?? null;
   serviceElement.classList.toggle('hidden', !service);
   serviceNameElement.textContent = service ? service.name : '';
   const logo = service?.logo ? art.url(service.logo, 'w92') : '';
@@ -455,12 +465,8 @@ function renderCast(): void {
 }
 
 function faceOf(role: PlexTag): HTMLSpanElement {
-  const face = span('sh-actor-face');
   const url = photoUrl(servers.of(show), role.thumb, FACE_ASKED, FACE_ASKED);
-  /* Initials rather than an empty disc: plenty of a library has no photographs. */
-  if (url) face.style.setProperty('--face', `url("${url}")`);
-  else face.textContent = initials(role.tag ?? '');
-  return face;
+  return personView.face(role.tag ?? '', url);
 }
 
 function actorCard(role: PlexTag): HTMLDivElement {
@@ -472,13 +478,6 @@ function actorCard(role: PlexTag): HTMLDivElement {
     div('sh-actor-role', role.role ?? ''),
   );
   return actor;
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('');
 }
 
 /** Faces on screen across the cast state, which is 278 to a column. */
@@ -1166,15 +1165,14 @@ async function openPerson(credit = 0): Promise<void> {
   }
   const credits = people.newestFirst(got.credits as tmdb.TmdbCredit[]);
   const strip = personView.creditStrip(credits);
-  const face = div('sh-pface');
-  put(face, faceOf(role), div('sh-pface-name', role.tag));
-  fill(personElement, face, strip.root);
+  fill(personElement, personView.faceColumn(role.tag, faceOf(role)), strip.root);
   opened = {
     strip,
     name: role.tag,
     role: role.role ?? '',
     credits,
     entries: credits.map(() => undefined),
+    facts: credits.map(() => undefined),
     index: personView.step(credit, 0, credits.length),
   };
   zone = 'person';
@@ -1198,6 +1196,15 @@ function focusCredit(): void {
 function askCredits(): void {
   const here = opened;
   if (!here) return;
+  const focused = here.credits[here.index];
+  if (focused) {
+    const at = here.index;
+    void art.credit(focused).then((got) => {
+      if (opened !== here || !got) return;
+      here.facts[at] = got;
+      if (at === here.index) paintHero();
+    });
+  }
   const first = Math.max(0, here.index - 1);
   const last = Math.min(here.credits.length - 1, here.index + 1);
   for (let at = first; at <= last; at++) {
