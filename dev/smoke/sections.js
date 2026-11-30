@@ -1172,7 +1172,7 @@ module.exports = function (h) {
           .then(function () {
             return waitFor(
               '(function(){var r=document.querySelectorAll("#dt-menu:not(.hidden) .menu-row");' +
-                'return r.length === 2 && !/checking/.test(r[0].textContent + r[1].textContent);})()',
+                'return r.length === 2 && !/checking/i.test(r[0].textContent + r[1].textContent);})()',
               'exactly two copies, none from Movies - LQ',
               15000,
             );

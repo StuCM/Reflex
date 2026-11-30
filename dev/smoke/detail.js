@@ -175,7 +175,7 @@ module.exports = function (h) {
             .then(function () {
               return waitFor(
                 '(function(){var r=document.querySelectorAll("#dt-menu:not(.hidden) .menu-row");' +
-                  'return r.length === 2 && !/checking/.test(r[0].textContent + r[1].textContent);})()',
+                  'return r.length === 2 && !/checking/i.test(r[0].textContent + r[1].textContent);})()',
                 'both copies checked',
                 15000,
               );
@@ -280,8 +280,8 @@ module.exports = function (h) {
                 '(function(){var r=document.querySelectorAll(' +
                   '"#dt-menu:not(.hidden) .menu-row");' +
                   'if (r.length !== 2) return false;' +
-                  'return !/checking/.test(r[0].textContent) &&' +
-                  ' !/checking/.test(r[1].textContent);})()',
+                  'return !/checking/i.test(r[0].textContent) &&' +
+                  ' !/checking/i.test(r[1].textContent);})()',
                 'both copies checked',
                 15000,
               );
@@ -379,8 +379,8 @@ module.exports = function (h) {
               return waitFor(
                 '(function(){var r=document.querySelectorAll(' +
                   '"#dt-menu:not(.hidden) .menu-row");' +
-                  'return r.length === 2 && /no passable audio/.test(r[0].textContent) &&' +
-                  ' /no passable audio/.test(r[1].textContent);})()',
+                  'return r.length === 2 && /no passable audio/i.test(r[0].textContent) &&' +
+                  ' /no passable audio/i.test(r[1].textContent);})()',
                 'both copies refused for want of audio',
                 15000,
               );
