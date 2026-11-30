@@ -90,6 +90,22 @@ test('catalogue dispatch and the vote floor', () => {
     })
 
     .then(function () {
+      payload = { results: [result(11, { vote_count: 12 })] };
+      return fetched({ kind: 'provider', id: 9, minVotes: 5, newest: true })
+        .then(function (got) {
+          assert.ok(/vote_count\.gte=5\b/.test(got.asked[0]), got.asked[0]);
+          assert.ok(/sort_by=primary_release_date\.desc/.test(got.asked[0]), got.asked[0]);
+          assert.ok(/primary_release_date\.lte=\d{4}-\d\d-\d\d/.test(got.asked[0]), got.asked[0]);
+          assert.strictEqual(got.films.length, 1, 'a 12-vote title survives the floor of 5');
+          return fetched({ kind: 'provider', id: 9, media: 'tv', minVotes: 5, newest: true });
+        })
+        .then(function (got) {
+          assert.ok(/sort_by=first_air_date\.desc/.test(got.asked[0]), got.asked[0]);
+          payload = { results: [result(11), result(22)] };
+        });
+    })
+
+    .then(function () {
       return fetched({ kind: 'genre', id: 878 }).then(function (got) {
         assert.ok(/\/discover\/movie\?/.test(got.asked[0]), got.asked[0]);
         assert.ok(/with_genres=878/.test(got.asked[0]), got.asked[0]);

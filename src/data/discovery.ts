@@ -109,7 +109,7 @@ export function pageKey(category: DiscoveryCategory, seeds: string[], page: numb
   const extra =
     filters || category.minVotes !== undefined ? `:${filters}:${category.minVotes}` : '';
   const who = category.id ?? category.seed ?? seeds.join('-');
-  const day = category.window === 'day' ? 'day:' : '';
+  const day = `${category.window === 'day' ? 'day:' : ''}${category.newest ? 'new:' : ''}`;
   return `${category.media === 'tv' ? 'tv:' : ''}${day}${category.kind}:${who}:${page}${extra}`;
 }
 

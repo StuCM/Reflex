@@ -100,6 +100,15 @@ function pageRows(media: 'movie' | 'tv', genres: [string, number][]): DiscoveryC
     media,
     params: { with_watch_providers: service.id, sort_by: 'popularity.desc' },
   }));
+  const newest: DiscoveryCategory[] = SERVICES.map((service) => ({
+    title: `New on ${service.name}`,
+    sub: 'Newest first',
+    kind: 'provider',
+    id: service.id,
+    media,
+    minVotes: 5,
+    newest: true,
+  }));
   const top: DiscoveryCategory[] = genres.map(([title, id]) => ({
     title: `Top ${title}`,
     sub: 'Highest rated',
@@ -131,6 +140,7 @@ function pageRows(media: 'movie' | 'tv', genres: [string, number][]): DiscoveryC
       media,
     },
     ...services,
+    ...newest,
     ...top,
   ];
 }
@@ -150,8 +160,10 @@ const settings: Settings = {
     { title: 'Trending this week', kind: 'trending' },
     { title: 'Trending shows this week', kind: 'trending', media: 'tv' },
     { title: 'On Netflix', kind: 'provider', id: 8 },
+    { title: 'New on Netflix', kind: 'provider', id: 8, minVotes: 5, newest: true },
     { title: 'Shows on Netflix', kind: 'provider', id: 8, media: 'tv' },
     { title: 'On Prime Video', kind: 'provider', id: 9 },
+    { title: 'New on Prime Video', kind: 'provider', id: 9, minVotes: 5, newest: true },
     { title: 'Shows on Prime Video', kind: 'provider', id: 9, media: 'tv' },
     { title: 'Science fiction', kind: 'genre', id: 878 },
     { title: 'Sci-fi & fantasy shows', kind: 'genre', id: 10765, media: 'tv' },

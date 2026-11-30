@@ -618,7 +618,7 @@ function drive(page, titles, port) {
 
   /* Up to the first row. Up on the first row opens the top menu, so shut it. */
   function topRow() {
-    return press('ArrowUp', 12)
+    return press('ArrowUp', 17)
       .then(menuIsOpen)
       .then(function (open) {
         if (open) return press('ArrowDown');

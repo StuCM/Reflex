@@ -312,6 +312,24 @@ function create(opts) {
       }, 0);
   }
 
+  /* A date-sorted list: its first title is unheld and has 12 votes, so it only
+     survives the low floor of a New on row. */
+  function newest(tv, seed) {
+    const list = tv ? tvResults(seed, 1) : results(seed, 1);
+    list.results[0] = {
+      id: 990101,
+      title: 'Just Released',
+      name: 'Just Released',
+      release_date: '2026-11-29',
+      first_air_date: '2026-11-29',
+      poster_path: '/poster/990101/0.svg',
+      backdrop_path: '/backdrop/990101/0.svg',
+      vote_count: 12,
+      vote_average: 6,
+    };
+    return list;
+  }
+
   /* Every /discover query, so a test can read what the app asked for. */
   const discovered = [];
 
@@ -341,6 +359,14 @@ function create(opts) {
     m = p.match(/^\/tv\/(\d+)\/recommendations$/);
     if (m) {
       json(res, tvResults(Number(m[1]), 1));
+      return true;
+    }
+    if (
+      query.sort_by &&
+      /_(date|air_date)\.desc$/.test(query.sort_by) &&
+      p.startsWith('/discover/')
+    ) {
+      json(res, newest(p === '/discover/tv', seedOf(query.with_watch_providers)));
       return true;
     }
     if (p === '/discover/tv') {
