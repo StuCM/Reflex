@@ -257,7 +257,7 @@
   position: absolute; top: 960px; left: 90px; width: 1740px; height: 330px;
   padding: 6px 0 0 6px; white-space: nowrap; overflow: hidden;
 }
-#show.at-cast #sh-more-label, #show.at-cast #sh-more { display: block; }
+#show.at-cast.has-more #sh-more-label, #show.at-cast.has-more #sh-more { display: block; }
 .sh-more-card {
   position: relative; display: inline-block; vertical-align: top;
   width: 176px; height: 264px; margin-right: 40px; border-radius: 14px; overflow: hidden;

@@ -558,6 +558,7 @@ async function loadMore(): Promise<void> {
 }
 
 function renderMore(): void {
+  viewElement.classList.toggle('has-more', more.length > 0);
   fill(
     moreElement,
     ...more.map((film) => {
@@ -867,6 +868,7 @@ export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
   more = [];
   moreIndex = 0;
   moreAsked = null;
+  viewElement.classList.remove('has-more');
   alsoLines = {};
   if (actorTimer) clearTimeout(actorTimer);
   if (creditTimer) clearTimeout(creditTimer);
