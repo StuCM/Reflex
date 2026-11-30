@@ -48,12 +48,21 @@
    there — it is what says which film the header is describing. Dimmed under
    the tiles, and on opacity so the swap costs no layout. */
 #hero-art, #hero-scrim-x, #hero-scrim-y {
-  -webkit-transition: opacity var(--t-move) var(--ease);
-  transition: opacity var(--t-move) var(--ease);
+  -webkit-transition: opacity var(--t-move) var(--ease), visibility 0s linear 0s;
+  transition: opacity var(--t-move) var(--ease), visibility 0s linear 0s;
 }
 #browse.dense #hero-art,
 #browse.dense #hero-scrim-x,
 #browse.dense #hero-scrim-y { opacity: .5; }
+
+/* While the focus moves the picture and its scrims are gone, and hidden once the fade
+   ends so the GPU stops blending a transparent full-screen layer; they return on rest. */
+#browse.moving #hero-art, #browse.moving #hero-scrim-x, #browse.moving #hero-scrim-y {
+  opacity: 0; visibility: hidden;
+  -webkit-transition: opacity var(--t-quick) var(--ease), visibility 0s linear var(--t-quick);
+  transition: opacity var(--t-quick) var(--ease), visibility 0s linear var(--t-quick);
+}
+#browse.moving .hero-layer { will-change: auto; }
 
 /* ---- masthead ----
 
