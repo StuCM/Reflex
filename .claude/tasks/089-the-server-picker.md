@@ -1,11 +1,11 @@
 ---
 id: 089
 slug: the-server-picker
-status: approved
+status: review
 branch: crew/089-the-server-picker
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - src/screen/detail.ts
@@ -27,6 +27,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: fda0339b6b7b3fb646530d090ae1d4d6471e2af6
+gateAt: 2026-11-30T17:32:14.673Z
 ---
 
 # The film page's Server button opens the board's glass server picker
@@ -74,6 +77,13 @@ detail 22px; tag pill 22px/600; footer legend "OK Select · Back Close".
 
 ## Review rounds
 
+Round 1: PASS. Smoke detail 18/18. Reviewer notes: shadow/glass background and footer position are not asserted; see Worker notes for differences needing Stuart's call.
+
 ## Worker notes
+- src/view/menu.ts: MenuRow gains tag and accent; MenuTab.note may be a Node; 104px winding pitch when host has .picker.
+- src/screen/detail.ts: sourceRows is now name / "version · size" / guard tag; openSource opens the modal with a head and keycap footer.
+- index.html: menu-tag span in the row template. css/v2.css, css/detail.css: picker styles.
+- dev/smoke.js, detail.js, browse.js, sections.js: sourceRows reads the tag; /checking/ made case-insensitive (tag is capitalised, else it matched nothing).
+- Differences needing Stuart's call (not in the spec): the board's "Remote" tag has no guard counterpart, so the tag is the guard label capitalised; sub-line reads "<title> is on N of your servers"; name carries " · preferred".
 
 ## Graph writes proposed
