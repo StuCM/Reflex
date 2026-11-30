@@ -1,7 +1,7 @@
 ---
 id: 099
 slug: tiles-draw-without-a-lookup
-status: draft
+status: approved
 branch: crew/099-tiles-draw-without-a-lookup
 model: opus
 env: laptop

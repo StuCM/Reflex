@@ -1,7 +1,7 @@
 ---
 id: 097
 slug: collections-in-a-grid
-status: draft
+status: approved
 branch: crew/097-collections-in-a-grid
 model: sonnet
 env: laptop
