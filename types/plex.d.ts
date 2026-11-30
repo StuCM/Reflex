@@ -445,6 +445,8 @@ interface TmdbDetails {
   overview?: string;
   runtime?: number;
   number_of_seasons?: number;
+  status?: string;
+  last_air_date?: string;
   vote_average?: number;
   belongs_to_collection?: { id?: number; name?: string } | null;
   'watch/providers'?: {
@@ -473,6 +475,10 @@ interface ArtFacts {
   service?: { id: number; name: string; logo: string | null } | null;
   /** A show's season count, null for a film; absent on an entry cached before it. */
   seasons?: number | null;
+  /** TMDB's "Returning Series", "Ended" and so on; absent on an entry cached before it. */
+  status?: string | null;
+  /** A show's latest air date, YYYY-MM-DD, or null. */
+  lastAirDate?: string | null;
   /** Its YouTube trailers and teasers, best first; absent on an entry cached before it. */
   videos?: TmdbClip[];
   /** The franchise a film belongs to, or null; absent on an entry cached before it. */

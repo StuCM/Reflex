@@ -83,3 +83,39 @@ test('what comes next', () => {
 
   console.log('what comes next: all assertions passed');
 });
+
+test('which titles are hidden', () => {
+  function ep(n, seen) {
+    return Object.assign({ ratingKey: String(n), index: n, title: 'Episode ' + n }, seen || {});
+  }
+  /* The board's own season: three watched, one part-watched, then unstarted. */
+  var season = [
+    ep(1, { viewCount: 1 }),
+    ep(2, { viewCount: 1 }),
+    ep(3, { viewCount: 1 }),
+    ep(4, { viewOffset: 60000 }),
+    ep(5),
+    ep(6),
+    ep(7),
+  ];
+  assert.deepStrictEqual(
+    Shows.hidden(season, false),
+    [false, false, false, false, false, true, true],
+    'the next one shows its title and the ones after it do not',
+  );
+  assert.deepStrictEqual(
+    Shows.hidden(season, true),
+    [false, false, false, false, true, true, true],
+    'a later season hides every unstarted one',
+  );
+  assert.deepStrictEqual(
+    Shows.hidden([ep(1), ep(2, { viewCount: 1 }), ep(3)], false),
+    [false, false, true],
+    'a watched one past the next keeps its title',
+  );
+  assert.deepStrictEqual(
+    Shows.hidden([ep(1, { viewCount: 1 }), ep(2, { viewCount: 1 })], false),
+    [false, false],
+    'a season watched through hides nothing',
+  );
+});

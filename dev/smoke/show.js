@@ -29,10 +29,12 @@ module.exports = function (h) {
      dev/smoke.js picks its own titles. The themed one must also direct play, or
      OK on its first episode opens the copy chooser instead of playing. */
   const themed = pickShow(true),
-    silent = pickShow(false),
-    /* A 4K remux whose own track is TrueHD, with an AC3 beside it. TrueHD can
-       never cross plain ARC, so the AC3 is what would actually be heard. */
-    remuxed = pickShow(false, 'hevc-mixed');
+    silent = pickShow(false);
+
+  const ACCENT = 'rgb(244, 200, 182)';
+  const WHITE = 'rgb(255, 255, 255)';
+  const RING = 'rgba(255, 255, 255, 0.95) 0px 0px 0px 3px, rgba(0, 0, 0, 0.55) 0px 20px 50px 0px';
+  const REST = 'rgba(0, 0, 0, 0.35) 0px 10px 24px 0px';
 
   function pickShow(want, profile) {
     const lib = buildLibrary({ films: h.FILMS });
@@ -157,7 +159,7 @@ module.exports = function (h) {
       return {
         num: text(on, '.sh-ep-num'),
         title: text(on, '.sh-ep-title'),
-        seen: text(on, '.sh-ep-seen'),
+        seen: on.classList.contains('seen') ? 'watched' : '',
       };
     });
   }
@@ -182,13 +184,12 @@ module.exports = function (h) {
           return {
             left: Math.round(r.left),
             width: Math.round(r.width),
-            whole: r.left >= box.left - 1 && r.right <= box.right + 1,
+            whole: r.left >= box.left - 1 && r.right <= Math.min(box.right, 1920) + 1,
             on: c.classList.contains('on'),
             still: still
               ? Math.round(still.offsetWidth) + 'x' + Math.round(still.offsetHeight)
               : null,
             title: (c.querySelector('.sh-ep-title') || {}).textContent || '',
-            blurb: (c.querySelector('.sh-ep-blurb') || {}).textContent || '',
           };
         },
       );
@@ -207,12 +208,6 @@ module.exports = function (h) {
     return page.evaluate(function () {
       return {
         label: !document.getElementById('show').classList.contains('no-cast'),
-        chips: Array.prototype.map.call(
-          document.querySelectorAll('#sh-chips .sh-chip'),
-          function (c) {
-            return c.textContent.trim();
-          },
-        ),
         faces: Array.prototype.map.call(document.querySelectorAll('.sh-actor'), function (a) {
           function text(sel) {
             const found = a.querySelector(sel);
@@ -236,7 +231,7 @@ module.exports = function (h) {
           const found = r.querySelector(selector);
           return found ? found.textContent.trim() : '';
         }
-        return { num: text('.sh-ep-num'), seen: text('.sh-ep-seen') };
+        return { num: text('.sh-ep-num'), seen: r.classList.contains('seen') ? 'watched' : '' };
       });
     });
   }
@@ -335,9 +330,9 @@ module.exports = function (h) {
           .then(function () {
             return waitFor(
               '!document.getElementById("show").classList.contains("hidden") &&' +
-                ' document.querySelectorAll("#sh-seasons .chip").length > 0 &&' +
+                ' document.querySelectorAll(".sh-season").length > 0 &&' +
                 ' document.querySelectorAll(".sh-episode").length > 1',
-              'the show page with series and episodes',
+              'the show page with seasons and episodes',
               20000,
             );
           })
@@ -345,7 +340,7 @@ module.exports = function (h) {
             return page.evaluate(function () {
               return {
                 title: document.getElementById('sh-title').textContent,
-                seasons: document.querySelectorAll('#sh-seasons .chip').length,
+                seasons: document.querySelectorAll('.sh-season').length,
                 episodes: Array.prototype.map.call(
                   document.querySelectorAll('.sh-episode'),
                   function (e) {
@@ -357,7 +352,7 @@ module.exports = function (h) {
           })
           .then(function (st) {
             if (!st.title) throw new Error('the show page has no title');
-            /* Episode rows must carry their number and a runtime, or the list is
+            /* Episode cards must carry their number and a runtime, or the list is
              just a wall of titles. */
             if (!/^\s*1/.test(st.episodes[0])) {
               throw new Error(
@@ -375,7 +370,7 @@ module.exports = function (h) {
             /* The focused episode is checked in place, so OK means something. */
             return waitFor(
               '(function(){var e=document.querySelector(".sh-episode.on");' +
-                'return e && /direct play|transcode|no passable/.test(e.textContent);})()',
+                'return e && /direct play|transcode|no passable/.test(e.getAttribute("data-verdict"));})()',
               'a verdict on the focused episode',
               20000,
             );
@@ -390,7 +385,9 @@ module.exports = function (h) {
          walk, which is why it is affordable here and was not there. */
         return page
           .evaluate(function () {
-            var rows = Array.prototype.slice.call(document.querySelectorAll('.sh-episode'));
+            var rows = Array.prototype.slice.call(
+              document.querySelectorAll('.sh-episode:not(.on)'),
+            );
             function shape() {
               return rows.map(function (r) {
                 var s = r.querySelector('.sh-ep-still');
@@ -413,7 +410,7 @@ module.exports = function (h) {
           .then(function (st) {
             if (st.before.length < 2) throw new Error('too few episode rows to judge');
             st.before.forEach(function (r, i) {
-              if (r.box !== '472x266') {
+              if (r.box !== '380x214') {
                 throw new Error('episode ' + i + ' has a ' + r.box + ' still box');
               }
               if (r.art === 'none') throw new Error('episode ' + i + ' drew no still');
@@ -440,23 +437,19 @@ module.exports = function (h) {
       return step('a series with more than one season can be switched', function () {
         return page
           .evaluate(function () {
-            return document.querySelectorAll('#sh-seasons .chip').length;
+            return document.querySelectorAll('.sh-season').length;
           })
           .then(function (n) {
-            if (n < 2) return; // this show has one series; nothing to switch
-            /* The mock airs series N in 2000 + N. */
-            return waitFor(
-              'document.getElementById("sh-meta").textContent.indexOf("2001") === 0',
-              'the meta line to open with series 1 year',
-              5000,
-            )
+            if (n < 2) return; // this show has one season; nothing to switch
+            return press('ArrowUp') // up off the strip, to the season bar
               .then(function () {
-                return press('ArrowUp'); // up off the strip, to the series chips
-              })
-              .then(function () {
+                /* The mock airs season N in 2000 + N, and the season's hero
+                   leads its line with the year. */
                 return waitFor(
-                  'document.querySelector("#sh-seasons .chip.on") !== null',
-                  'series focus',
+                  'document.querySelector(".sh-season.on") !== null &&' +
+                    ' document.getElementById("sh-meta").textContent.indexOf("2001") === 0',
+                  'season 1 and its year in the hero',
+                  5000,
                 );
               })
               .then(function () {
@@ -464,16 +457,10 @@ module.exports = function (h) {
               })
               .then(function () {
                 return waitFor(
-                  'document.querySelectorAll(".sh-episode").length > 0',
-                  'the next series to load',
+                  'document.getElementById("sh-meta").textContent.indexOf("2002") === 0 &&' +
+                    ' document.querySelectorAll(".sh-episode .sh-ep-num").length > 0',
+                  'season 2 and its episodes',
                   15000,
-                );
-              })
-              .then(function () {
-                return waitFor(
-                  'document.getElementById("sh-meta").textContent.indexOf("2002") === 0',
-                  'the meta line to open with series 2 year',
-                  5000,
                 );
               });
           });
@@ -795,7 +782,7 @@ module.exports = function (h) {
               return page.waitForTimeout(400);
             })
             .then(function () {
-              return press('ArrowUp'); // to the series chips, above the strip
+              return press('ArrowUp'); // to the season bar, above the strip
             })
             .then(function () {
               return press('ArrowDown'); // and back onto the strip
@@ -997,7 +984,7 @@ module.exports = function (h) {
               return page.waitForTimeout(400);
             })
             .then(function () {
-              return press('ArrowUp'); // to the series chips
+              return press('ArrowUp'); // to the season bar
             })
             .then(function () {
               return press('ArrowDown'); // and back onto the strip
@@ -1083,20 +1070,25 @@ module.exports = function (h) {
               const whole = st.cards.filter(function (c) {
                 return c.whole;
               });
-              if (whole.length < 3) {
-                throw new Error(whole.length + ' cards fit the strip whole, wanted at least 3');
+              if (whole.length < 4) {
+                throw new Error(whole.length + ' cards fit the screen whole, wanted at least 4');
               }
               st.cards.forEach(function (c, i) {
-                if (c.width !== 472) throw new Error('card ' + i + ' is ' + c.width + 'px wide');
-                if (c.still !== '472x266') {
-                  throw new Error('card ' + i + ' has a ' + c.still + ' still');
+                const size = c.on ? '440x248' : '380x214';
+                if (c.width !== Number(size.split('x')[0])) {
+                  throw new Error('card ' + i + ' is ' + c.width + 'px wide');
+                }
+                if (c.still !== size) {
+                  throw new Error('card ' + i + ' has a ' + c.still + ' still, not ' + size);
                 }
                 if (!c.title) throw new Error('card ' + i + ' has no title');
-                if (!c.blurb) throw new Error('card ' + i + ' has no blurb');
               });
-              /* 6d's 36px between them, read off the cards rather than assumed. */
-              const stride = st.cards[1].left - st.cards[0].left;
-              if (stride !== 508) throw new Error('the cards step by ' + stride + 'px, not 508');
+              /* 32px after each card, read off the cards rather than assumed. */
+              const stride = st.cards[2].left - st.cards[1].left;
+              const after = st.cards[1].on ? 472 : 412;
+              if (stride !== after) {
+                throw new Error('the cards step by ' + stride + 'px, not ' + after);
+              }
               /* The point of the compressed header: no scrolling to see them. */
               if (st.stripBottom > 1080) {
                 throw new Error('the strip runs to ' + st.stripBottom + 'px, past the screen');
@@ -1140,12 +1132,22 @@ module.exports = function (h) {
                 });
                 throw new Error('three ▶ landed on card ' + at + ', not 3');
               }
-              /* 6d keeps the focused card in the second slot, so by the fourth
-                 the strip has wound two cards' worth. */
-              if (st.offset !== '-1016px') {
-                throw new Error('the strip wound to ' + st.offset + ', not -1016px');
+              /* The board's focused card is the fourth, so the strip has not
+                 wound yet; one more and it winds by a card. */
+              if (st.offset !== '0px') {
+                throw new Error('the strip wound to ' + st.offset + ' on the fourth card');
               }
               if (!st.cards[3].whole) throw new Error('the focused card is not wholly on screen');
+              return press('ArrowRight');
+            })
+            .then(settle)
+            .then(stripShape)
+            .then(function (st) {
+              if (!st.cards[4].on) throw new Error('a fourth ▶ did not reach card 4');
+              if (st.offset !== '-412px') {
+                throw new Error('the strip wound to ' + st.offset + ', not -412px');
+              }
+              if (!st.cards[4].whole) throw new Error('the focused card is not wholly on screen');
             });
         });
       })
@@ -1207,41 +1209,6 @@ module.exports = function (h) {
       })
 
       .then(function () {
-        return step('the header chips name the track that will actually play', function () {
-          return (
-            castRow()
-              .then(function (st) {
-                /* The themed show is h264-eac3: 1080p, and an E-AC3 5.1 track the
-                 panel gets as-is. */
-                if (st.chips.join(' | ') !== '1080p | EAC3 5.1 ENG | Subtitles off') {
-                  throw new Error('the header reads "' + st.chips.join(' | ') + '"');
-                }
-              })
-              /* The control, and the reason the chip exists: a 4K remux whose own
-               track is TrueHD. TrueHD cannot cross plain ARC, so naming it would
-               be a lie — the AC3 beside it is what would be heard. */
-              .then(function () {
-                return openShowPage(remuxed);
-              })
-              .then(function () {
-                return waitFor(
-                  'document.querySelectorAll("#sh-chips .sh-chip").length > 0',
-                  'the header chips for the remux',
-                  20000,
-                );
-              })
-              .then(castRow)
-              .then(function (st) {
-                if (st.chips.join(' | ') !== '4K | AC3 5.1 ENG | Subtitles off') {
-                  throw new Error('the remux header reads "' + st.chips.join(' | ') + '"');
-                }
-              })
-              .then(backToLibrary)
-          );
-        });
-      })
-
-      .then(function () {
         return step(
           'fourteen series sit on one line and the focused one stays in the bar',
           function () {
@@ -1251,23 +1218,25 @@ module.exports = function (h) {
               })
               .then(function () {
                 return waitFor(
-                  'document.querySelectorAll("#sh-seasons .chip").length === 14',
-                  'fourteen series chips',
+                  'document.querySelectorAll(".sh-season").length === 14',
+                  'fourteen seasons in the bar',
                   15000,
                 );
               })
               .then(function () {
                 return page.evaluate(function () {
-                  const chips = document.querySelectorAll('#sh-seasons .chip');
-                  const tops = {};
+                  const chips = document.querySelectorAll('.sh-season');
+                  /* By the middle: the shown one is larger, and the bar centres them. */
+                  const middles = {};
                   Array.prototype.forEach.call(chips, function (c) {
-                    tops[Math.round(c.getBoundingClientRect().top)] = true;
+                    const r = c.getBoundingClientRect();
+                    middles[Math.round((r.top + r.bottom) / 2)] = true;
                   });
-                  return Object.keys(tops).length;
+                  return Object.keys(middles).length;
                 });
               })
               .then(function (lines) {
-                if (lines !== 1) throw new Error('the series chips sit on ' + lines + ' lines');
+                if (lines !== 1) throw new Error('the seasons sit on ' + lines + ' lines');
                 let walk = Promise.resolve();
                 for (let n = 0; n < 13; n++) {
                   walk = walk.then(function () {
@@ -1278,7 +1247,7 @@ module.exports = function (h) {
               })
               .then(function () {
                 return waitFor(
-                  'document.querySelectorAll("#sh-seasons .chip")[13].classList.contains("on")',
+                  'document.querySelectorAll(".sh-season")[13].classList.contains("on")',
                   'the last series focused',
                 );
               })
@@ -1287,11 +1256,13 @@ module.exports = function (h) {
                 return page.evaluate(function () {
                   return new Promise(function (resolve) {
                     setTimeout(function () {
-                      const chip = document
-                        .querySelector('#sh-seasons .chip.on')
+                      const chip = document.querySelector('.sh-season.on').getBoundingClientRect();
+                      const bar = document
+                        .getElementById('sh-seasons-window')
                         .getBoundingClientRect();
-                      const bar = document.getElementById('sh-seasons').getBoundingClientRect();
-                      const strip = document.getElementById('sh-strip').getBoundingClientRect();
+                      const strip = document
+                        .querySelector('.sh-episode .sh-ep-still')
+                        .getBoundingClientRect();
                       resolve({
                         /* offsetWidth rounds, so a chip can overhang by a fraction. */
                         inside: chip.left >= bar.left - 1 && chip.right <= bar.right + 1,
@@ -1303,13 +1274,381 @@ module.exports = function (h) {
                 });
               })
               .then(function (st) {
-                if (!st.inside) throw new Error('the focused series is outside the bar');
-                if (!st.above) throw new Error('the focused series is under the episode strip');
+                if (!st.inside) throw new Error('the focused season is outside the bar');
+                if (!st.above) throw new Error('the focused season is under the episode strip');
                 if (!(st.right > 0)) throw new Error('no chip was measured');
               })
               .then(backToLibrary);
           },
         );
+      })
+
+      /* ---- the Series board: resume, season and many ---- */
+
+      .then(function () {
+        return step('the resume state is the board: hero, season bar and cards', function () {
+          return openShowPage(resumeShow().title)
+            .then(function () {
+              return waitFor(
+                '/ · Resume$/.test(document.getElementById("sh-eyebrow").textContent) &&' +
+                  ' !document.getElementById("sh-pill").classList.contains("hidden") &&' +
+                  ' document.querySelectorAll(".sh-actor").length > 0',
+                'the resume hero with its pill and the cast',
+                20000,
+              );
+            })
+            .then(settle)
+            .then(board)
+            .then(function (b) {
+              const head = b.head;
+              same(head.eyebrow.box.left, 96, 'eyebrow left');
+              same(head.eyebrow.box.top, 150, 'eyebrow top');
+              same(head.eyebrow.size, '24px', 'eyebrow size');
+              same(head.eyebrow.weight, '600', 'eyebrow weight');
+              same(head.eyebrow.spacing, '3px', 'eyebrow letter spacing');
+              same(head.eyebrow.color, ACCENT, 'eyebrow colour');
+              matches(head.eyebrow.text, /^Season 1 · Episode \d+ · Resume$/i, 'eyebrow');
+              same(head.title.text, resumeShow().title, 'title');
+              same(head.title.box.top, 187, 'title top');
+              same(head.title.size, '92px', 'title size');
+              same(head.title.weight, '700', 'title weight');
+              same(head.title.spacing, '-1px', 'title letter spacing');
+              same(head.title.transform, 'uppercase', 'title case');
+              matches(head.title.family, /Space Grotesk/, 'title family');
+              same(head.logo.box.width + 'x' + head.logo.box.height, '44x44', 'service box');
+              same(head.logo.radius, '12px', 'service box radius');
+              same(head.service.size, '26px', 'service name size');
+              same(head.service.weight, '600', 'service name weight');
+              same(head.service.box.left - head.logo.box.right, 12, 'service name gap');
+              same(head.meta.size, '28px', 'meta size');
+              same(head.meta.color, 'rgba(255, 255, 255, 0.78)', 'meta colour');
+              matches(head.meta.text, /^.+ · \d+ min$/, 'meta line');
+              same(head.meta.box.left - head.serviceBox.box.right, 28, 'meta gap');
+              same(head.pill.text, 'New season', 'pill');
+              same(head.pill.border, '1px ' + ACCENT, 'pill border');
+              same(head.pill.size, '22px', 'pill size');
+              same(head.pill.weight, '600', 'pill weight');
+              same(head.pill.padding, '4px 16px', 'pill padding');
+              same(head.pill.box.left - head.meta.box.right, 28, 'pill gap');
+              same(head.summary.size, '28px', 'synopsis size');
+              same(head.summary.line, '39.2px', 'synopsis line height');
+              same(head.summary.box.width, 860, 'synopsis width');
+              same(head.summary.color, 'rgba(255, 255, 255, 0.88)', 'synopsis colour');
+              if (!head.summary.text) throw new Error('the episode has no synopsis');
+
+              same(b.legend.box.right, 1824, 'legend right');
+              same(b.legend.box.top, 190, 'legend top');
+              same(
+                b.legend.items.join(' | '),
+                'OKResume | Add to list | Mark watched | Recap',
+                'legend',
+              );
+
+              same(b.bar.box.top, 520, 'season bar top');
+              same(b.bar.box.left, 96, 'season bar left');
+              same(b.bar.box.width, 1728, 'season bar width');
+              const cur = b.seasons.filter((one) => one.cur);
+              same(cur.length, 1, 'shown seasons');
+              same(cur[0].text, 'Season 1', 'shown season');
+              same(cur[0].size, '40px', 'shown season size');
+              same(cur[0].border, '4px ' + ACCENT, 'shown season underline');
+              same(cur[0].box.top, 520, 'shown season top');
+              same(cur[0].box.height, 61, 'shown season height');
+              same(b.window.box.bottom >= cur[0].box.bottom, true, 'the underline inside the bar');
+              b.seasons.forEach(function (one, at) {
+                matches(one.family, /Space Grotesk/, 'season ' + at + ' family');
+                same(one.weight, '600', 'season ' + at + ' weight');
+                if (one.cur) return;
+                same(one.size, '32px', 'season ' + at + ' size');
+                same(one.color, 'rgba(255, 255, 255, 0.42)', 'season ' + at + ' colour');
+              });
+              if (b.seasons.length < 2) throw new Error('one season, no gap to measure');
+              same(b.seasons[1].box.left - b.seasons[0].box.right, 36, 'season gap');
+              same(b.arrows.filter((one) => one.shown).length, 0, 'arrows off the bar');
+              same(b.count.box.right, 1824, 'counter right');
+              same(b.count.size, '26px', 'counter size');
+              same(b.count.box.top, 535, 'counter top');
+              const focused = b.cards.findIndex((card) => card.on);
+              same(b.count.text, focused + 1 + ' of ' + b.cards.length, 'counter');
+
+              const first = b.cards[0];
+              same(first.still.box.top, 590, 'first card top');
+              same(first.still.box.left, 96, 'first card left');
+              const visible = b.cards.filter((card) => card.still.box.left < 1920);
+              visible.forEach(function (card, at) {
+                const size = card.on ? '440x248' : '380x214';
+                same(card.still.box.width + 'x' + card.still.box.height, size, 'card ' + at);
+                same(card.still.radius, '14px', 'card ' + at + ' radius');
+                same(card.still.shadow, card.on ? RING : REST, 'card ' + at + ' shadow');
+                same(card.num.size, '46px', 'card ' + at + ' number size');
+                same(card.num.weight, '700', 'card ' + at + ' number weight');
+                matches(card.num.family, /Space Grotesk/, 'card ' + at + ' number family');
+                same(card.num.box.left - card.still.box.left, 18, 'card ' + at + ' number left');
+                same(
+                  card.still.box.bottom - card.num.box.bottom,
+                  10,
+                  'card ' + at + ' number bottom',
+                );
+                same(card.title.size, '28px', 'card ' + at + ' title size');
+                same(card.title.weight, '600', 'card ' + at + ' title weight');
+                same(
+                  card.title.color,
+                  card.on ? WHITE : 'rgba(255, 255, 255, 0.72)',
+                  'card ' + at + ' title colour',
+                );
+                same(card.title.box.top - card.still.box.bottom, 14, 'card ' + at + ' title gap');
+                same(card.sub.size, '22px', 'card ' + at + ' sub size');
+                same(card.sub.box.top - card.title.box.bottom, 2, 'card ' + at + ' sub gap');
+                if (at > 0) {
+                  same(card.still.box.left - visible[at - 1].still.box.right, 32, 'card gap ' + at);
+                }
+              });
+              same(focused, 2, 'the resume episode is focused');
+
+              const seen = b.cards.filter((card) => card.seen);
+              if (seen.length !== 2) throw new Error(seen.length + ' watched cards, want 2');
+              seen.forEach(function (card) {
+                same(card.tick.shown, true, 'a tick on a watched card');
+                same(card.tick.box.width + 'x' + card.tick.box.height, '40x40', 'tick size');
+                same(card.tick.box.top - card.still.box.top, 12, 'tick top');
+                same(card.still.box.right - card.tick.box.right, 12, 'tick right');
+              });
+              same(b.cards[3].tick.shown, false, 'a tick on an unwatched card');
+
+              const resumed = b.cards[2];
+              same(resumed.bar.shown, true, 'the progress bar');
+              same(resumed.bar.box.height, 6, 'progress height');
+              same(resumed.bar.bg, 'rgba(255, 255, 255, 0.3)', 'progress track');
+              same(resumed.barFill.bg, WHITE, 'progress fill');
+              if (!(resumed.barFill.box.width > 0)) throw new Error('the progress fill is empty');
+              matches(resumed.sub.text, /^\d+ min left$/, 'resume sub');
+              same(resumed.sub.color, ACCENT, 'resume sub colour');
+
+              /* The next one keeps its title; the ones after it do not. */
+              const next = b.cards[3];
+              same(next.hid, false, 'the next episode hidden');
+              matches(next.sub.text, /^\d+ min$/, 'next sub');
+              same(next.sub.color, 'rgba(255, 255, 255, 0.55)', 'sub colour');
+              const after = b.cards.slice(4);
+              if (!after.length) throw new Error('no episodes past the next to hide');
+              after.forEach(function (card) {
+                same(card.hid, true, 'episode ' + card.num.text + ' hidden');
+                same(card.title.text, 'Episode ' + card.num.text, 'hidden title');
+                same(card.sub.text, 'Hidden until watched', 'hidden sub');
+                same(card.veil.shown, true, 'hidden veil');
+                same(card.veil.bg, 'rgba(11, 9, 18, 0.62)', 'hidden veil colour');
+              });
+
+              castPeek(b);
+            })
+            .then(function () {
+              return shot('series-resume');
+            });
+        });
+      })
+
+      .then(function () {
+        return step('▲ is the season state, and a later season hides its titles', function () {
+          return press('ArrowUp')
+            .then(settle)
+            .then(board)
+            .then(function (b) {
+              same(b.atSeasons, true, 'the page in its season state');
+              same(b.strip.opacity, '0.5', 'episodes behind the bar');
+              same(b.cards.filter((card) => card.on).length, 0, 'focused cards');
+              const arrows = b.arrows.filter((one) => one.shown);
+              same(arrows.length, 2, 'arrows either side');
+              arrows.forEach(function (one) {
+                same(one.box.width + 'x' + one.box.height, '30x30', 'arrow size');
+              });
+              same(arrows[0].box.left, 96, 'first arrow');
+              same(arrows[0].box.top, 536, 'arrow top');
+              same(b.seasons[0].box.left - arrows[0].box.right, 36, 'arrow gap');
+              matches(b.head.eyebrow.text, /^Season 1 · \d+ episodes$/i, 'season eyebrow');
+              matches(b.head.meta.text, /^2001 · (.+ · )?Returning$/, 'season line');
+              same(b.head.pill.text, 'New season', 'season pill');
+              same(b.legend.items[0], 'OKOpen season', 'OK on a season');
+              same(b.count.text, '1 of ' + b.seasons.length, 'season counter');
+              castPeek(b);
+              return press('ArrowRight');
+            })
+            .then(function () {
+              return waitFor(
+                '/^Season 2/i.test(document.getElementById("sh-eyebrow").textContent) &&' +
+                  ' document.querySelectorAll(".sh-episode .sh-ep-num").length > 1',
+                'season 2 and its episodes',
+                15000,
+              );
+            })
+            .then(board)
+            .then(function (b) {
+              same(b.seasons[1].cur, true, 'season 2 shown');
+              same(b.count.text, '2 of ' + b.seasons.length, 'season counter');
+              b.cards.forEach(function (card) {
+                same(card.hid, true, 'episode ' + card.num.text + ' of a later season hidden');
+                same(card.title.text, 'Episode ' + card.num.text, 'hidden title');
+              });
+            })
+            .then(function () {
+              return shot('series-season');
+            })
+            .then(function () {
+              return press('ArrowLeft');
+            })
+            .then(function () {
+              return waitFor(
+                '/^Season 1/i.test(document.getElementById("sh-eyebrow").textContent) &&' +
+                  ' document.querySelectorAll(".sh-episode .sh-ep-num").length > 1',
+                'season 1 again',
+                15000,
+              );
+            })
+            .then(function () {
+              return press('ArrowDown');
+            });
+        });
+      })
+
+      .then(function () {
+        return step('red marks the focused episode watched, and back', function () {
+          const writes = [];
+          function watch(request) {
+            if (/\/:\/(un)?scrobble\?/.test(request.url())) writes.push(request.url());
+          }
+          page.on('request', watch);
+          return settle()
+            .then(board)
+            .then(function (b) {
+              const at = b.cards.findIndex((card) => card.on);
+              same(at, 2, 'back on the resume episode');
+              return press('ArrowRight');
+            })
+            .then(settle)
+            .then(board)
+            .then(function (b) {
+              same(b.cards[3].on, true, 'the next episode focused');
+              same(b.cards[4].hid, true, 'the one after it hidden');
+              same(b.legend.items[2], 'Mark watched', 'red before');
+              return press('F1');
+            })
+            .then(function () {
+              return waitFor(
+                'document.querySelectorAll(".sh-episode")[3].classList.contains("seen")',
+                'the tick on the marked episode',
+              );
+            })
+            .then(board)
+            .then(function (b) {
+              same(writes.filter((url) => url.indexOf('/:/scrobble?') >= 0).length, 1, 'scrobbles');
+              same(b.cards[3].tick.shown, true, 'the tick');
+              same(b.cards[4].hid, false, 'the one after it once this is watched');
+              same(b.legend.items[2], 'Mark unwatched', 'red after');
+              return press('F1');
+            })
+            .then(function () {
+              return waitFor(
+                '!document.querySelectorAll(".sh-episode")[3].classList.contains("seen")',
+                'the tick gone again',
+              );
+            })
+            .then(board)
+            .then(function (b) {
+              same(
+                writes.filter((url) => url.indexOf('/:/unscrobble?') >= 0).length,
+                1,
+                'unscrobbles',
+              );
+              same(b.cards[4].hid, true, 'the one after it hidden again');
+            })
+            .then(
+              function () {
+                page.off('request', watch);
+              },
+              function (error) {
+                page.off('request', watch);
+                throw error;
+              },
+            )
+            .then(backToLibrary);
+        });
+      })
+
+      .then(function () {
+        return step('many seasons are bare numbers, and asked for once they settle', function () {
+          const long = buildLibrary({ films: h.FILMS }).shows.find(
+            (show) => show.seasons.length === 14,
+          );
+          const asked = [];
+          function watch(request) {
+            const hit = /\/library\/metadata\/(\d+)\/children/.exec(request.url());
+            if (hit) asked.push(Number(hit[1]));
+          }
+          return openShowPage(pickLong())
+            .then(function () {
+              return press('ArrowUp');
+            })
+            .then(settle)
+            .then(board)
+            .then(function (b) {
+              same(b.many, true, 'the bar in its many state');
+              same(b.word.text, 'Season', "the bar's word");
+              same(b.word.size, '26px', 'word size');
+              same(b.word.color, 'rgba(255, 255, 255, 0.6)', 'word colour');
+              same(b.word.box.left, 96, 'word left');
+              const arrow = b.arrows.find((one) => one.shown);
+              same(arrow.box.left - b.word.box.right, 36, 'word to arrow');
+              same(b.seasons[0].box.left - arrow.box.right, 36, 'arrow to season');
+              same(
+                b.seasons.map((one) => one.text).join(','),
+                '1,2,3,4,5,6,7,8,9,10,11,12,13,14',
+                'the seasons',
+              );
+              b.seasons.forEach(function (one, at) {
+                if (one.cur) {
+                  same(one.size, '40px', 'shown season size');
+                  same(one.border, '3px ' + ACCENT, 'shown season underline');
+                  same(one.box.height, 60, 'shown season height');
+                  same(b.window.box.bottom >= one.box.bottom, true, 'the underline inside the bar');
+                } else {
+                  same(one.size, '30px', 'season ' + at + ' size');
+                }
+                if (at) same(one.box.left - b.seasons[at - 1].box.right, 36, 'gap ' + at);
+              });
+              same(b.count.text, '1 of 14', 'counter');
+              castPeek(b);
+              page.on('request', watch);
+              return press('ArrowRight', 3);
+            })
+            .then(function () {
+              return page.waitForTimeout(1500);
+            })
+            .then(
+              function () {
+                page.off('request', watch);
+              },
+              function (error) {
+                page.off('request', watch);
+                throw error;
+              },
+            )
+            .then(board)
+            .then(function (b) {
+              same(b.count.text, '4 of 14', 'counter after three');
+              matches(b.head.eyebrow.text, /^Season 4 · \d+ episodes$/i, 'eyebrow after three');
+              /* The control: the settled season was asked for at all. */
+              if (!asked.length) throw new Error('the settled season was never asked for');
+              const which = asked.map((key) => (key % 1000000) - 600000 - long.i * 10);
+              which.forEach(function (season) {
+                same(season, 4, 'a season asked for on the way');
+              });
+              if (asked.length > 2)
+                throw new Error(asked.length + ' asks for one season on two servers');
+            })
+            .then(function () {
+              return shot('series-many');
+            })
+            .then(backToLibrary);
+        });
       })
 
       .then(function () {
@@ -1337,7 +1676,7 @@ module.exports = function (h) {
             ['Credit M', 2016],
             ['Credit N', 2021],
           ];
-          const shown = Math.min(first.cast.length, 6);
+          const shown = Math.min(first.cast.length, 9);
           const last = shown - 1;
           const lastId = Number(first.tmdb) * 10 + last;
           const expected = credits
@@ -1386,10 +1725,6 @@ module.exports = function (h) {
                     root.querySelector('.pp-strip').getBoundingClientRect().bottom
                   : false,
                 faceWidth: cards.length ? cards[0].querySelector('.sh-actor-face').offsetWidth : 0,
-                roleInside: cards.length
-                  ? cards[0].querySelector('.sh-actor-role').getBoundingClientRect().bottom <=
-                    cast.getBoundingClientRect().bottom
-                  : false,
                 stripShown: document.getElementById('sh-strip').offsetParent !== null,
               };
             });
@@ -1469,8 +1804,7 @@ module.exports = function (h) {
               return person();
             })
             .then(function (st) {
-              if (st.faceWidth !== 160) throw new Error('a cast face is ' + st.faceWidth + 'px');
-              if (!st.roleInside) throw new Error('the role line is clipped by the cast row');
+              if (st.faceWidth !== 150) throw new Error('a cast face is ' + st.faceWidth + 'px');
               return openActor(8);
             })
             .then(function (st) {
@@ -1594,6 +1928,134 @@ module.exports = function (h) {
         });
       })
   );
+
+  /* Main's first show sits on its deck with its third episode part-watched, so
+     the mock hands it over with the two before it watched. */
+  function resumeShow() {
+    const lib = buildLibrary({ films: h.FILMS });
+    const hit = lib.shows[lib.servers[0].items['3'][0]._show];
+    if (hit.seasons.length < 2 || hit.seasons.length > 6) {
+      throw new Error(hit.title + ' has ' + hit.seasons.length + ' seasons, the step wants 2 to 6');
+    }
+    return hit;
+  }
+
+  function same(got, want, what) {
+    if (got !== want)
+      throw new Error(what + ' is ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
+  }
+
+  function matches(got, pattern, what) {
+    if (!pattern.test(got)) throw new Error(what + ' reads "' + got + '"');
+  }
+
+  /* The dimmed peek: "Cast" at 920, then 150px faces 40 apart from 966. */
+  function castPeek(b) {
+    same(b.castLabel.text, 'Cast', 'cast label');
+    same(b.castLabel.box.top, 920, 'cast label top');
+    same(b.castLabel.box.left, 96, 'cast label left');
+    same(b.castLabel.size, '30px', 'cast label size');
+    same(b.castLabel.weight, '700', 'cast label weight');
+    same(b.castLabel.opacity, '0.6', 'cast label opacity');
+    same(b.cast.opacity, '0.6', 'cast opacity');
+    if (b.faces.length < 2) throw new Error(b.faces.length + ' faces in the peek');
+    b.faces.forEach(function (face, at) {
+      same(face.box.top, 966, 'face ' + at + ' top');
+      same(face.box.width + 'x' + face.box.height, '150x150', 'face ' + at);
+      if (at) same(face.box.left - b.faces[at - 1].box.right, 40, 'face gap ' + at);
+    });
+    same(b.faces[0].box.left, 96, 'first face');
+  }
+
+  /* Everything the board states, read off the page. */
+  function board() {
+    return page.evaluate(function () {
+      function info(el) {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return {
+          text: el.textContent.trim(),
+          shown: cs.display !== 'none' && r.width > 0,
+          box: {
+            left: Math.round(r.left),
+            top: Math.round(r.top),
+            right: Math.round(r.right),
+            bottom: Math.round(r.bottom),
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+          },
+          size: cs.fontSize,
+          weight: cs.fontWeight,
+          family: cs.fontFamily,
+          color: cs.color,
+          opacity: cs.opacity,
+          spacing: cs.letterSpacing,
+          transform: cs.textTransform,
+          line: cs.lineHeight,
+          shadow: cs.boxShadow,
+          radius: cs.borderTopLeftRadius,
+          border: cs.borderBottomWidth + ' ' + cs.borderBottomColor,
+          padding: cs.padding,
+          bg: cs.backgroundColor,
+        };
+      }
+      function one(sel) {
+        return info(document.querySelector(sel));
+      }
+      function all(sel, host) {
+        return Array.prototype.map.call((host || document).querySelectorAll(sel), info);
+      }
+      const view = document.getElementById('show');
+      return {
+        atSeasons: view.classList.contains('at-seasons'),
+        many: document.getElementById('sh-seasons').classList.contains('many'),
+        head: {
+          eyebrow: one('#sh-eyebrow'),
+          title: one('#sh-title'),
+          serviceBox: one('#sh-service'),
+          logo: one('#sh-logo'),
+          service: one('#sh-svc-name'),
+          meta: one('#sh-meta'),
+          pill: one('#sh-pill'),
+          summary: one('#sh-summary'),
+        },
+        legend: Object.assign(one('#sh-legend'), {
+          items: all('#sh-legend .lg-item').map((item) => item.text),
+        }),
+        bar: one('#sh-seasons'),
+        window: one('#sh-seasons-window'),
+        word: one('.sh-season-word'),
+        arrows: all('.sh-season-arrow'),
+        seasons: Array.prototype.map.call(document.querySelectorAll('.sh-season'), function (el) {
+          return Object.assign(info(el), { cur: el.classList.contains('cur') });
+        }),
+        count: one('#sh-count'),
+        strip: one('#sh-strip'),
+        cards: Array.prototype.map.call(document.querySelectorAll('.sh-episode'), function (el) {
+          function part(name) {
+            return info(el.querySelector('.' + name));
+          }
+          return {
+            on: el.classList.contains('on'),
+            seen: el.classList.contains('seen'),
+            hid: el.classList.contains('hid'),
+            still: part('sh-ep-still'),
+            num: part('sh-ep-num'),
+            tick: part('sh-ep-tick'),
+            bar: part('sh-ep-bar'),
+            barFill: info(el.querySelector('.sh-ep-bar span')),
+            veil: part('sh-ep-veil'),
+            title: part('sh-ep-title'),
+            sub: part('sh-ep-sub'),
+          };
+        }),
+        castLabel: one('#sh-cast-label'),
+        cast: one('#sh-cast'),
+        faces: all('.sh-actor-face'),
+      };
+    });
+  }
 
   function pickLong() {
     const hit = buildLibrary({ films: h.FILMS }).shows.find(function (sh) {

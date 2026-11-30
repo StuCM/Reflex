@@ -1,173 +1,216 @@
-/* The series page: the artwork and its shade, the season chips' row, the
-   episode strip, the cast below it, the recaps strip and the recap itself. */
+/* The series page: the head, the season bar, the episode strip, the cast below
+   it, the recaps strip and the recap itself. */
 
 /* ---- show ----
-   6d: the episodes carry the page. The info block is a header strip so a whole
-   row of landscape stills sits on screen without the page moving, and the cast
-   follows underneath. Same flat-gradient treatment as the detail page: no blur,
-   nothing animated but the focus and the strip's offset. */
+   Series: the head down the left, the legend on the right, the season bar, the
+   episode strip and a dimmed peek at the cast. Chromium 53: no grid and no flex
+   gap, so blocks are placed absolutely and spaced with margins. */
 
-#sh-art {
-  position: absolute; top: 0; right: 0; width: 1180px; height: 620px;
-  /* The picture is the one thing JavaScript sets. */
-  background-image: var(--art, none);
-  background-position: center; background-size: cover;
-  opacity: 0.45;
-}
+#show { overflow: hidden; }
 
-#sh-shade {
-  position: absolute; top: 0; left: 0; width: 1920px; height: 620px;
-  background-image: -webkit-linear-gradient(left, var(--bg) 0%, var(--bg) 44%, rgba(9, 10, 17, 0) 100%);
-  background-image: linear-gradient(to right, var(--bg) 0%, var(--bg) 44%, rgba(9, 10, 17, 0) 100%);
-}
-
-#sh-head { position: absolute; top: 44px; left: var(--sp-page); width: 1400px; }
+#sh-head { position: absolute; top: 150px; left: var(--sp-edge); width: 1200px; }
 
 /* The page scrolls up as one to make room for the recaps strip below — see the
    recaps block further down. Transform only; nothing here changes height. */
 #sh-head, #sh-seasons, #sh-strip, #sh-cast-label, #sh-cast {
-  -webkit-transition: -webkit-transform var(--t-quick) var(--ease);
-  transition: transform var(--t-quick) var(--ease);
+  -webkit-transition: -webkit-transform var(--t-quick) var(--ease), opacity var(--t-quick) var(--ease);
+  transition: transform var(--t-quick) var(--ease), opacity var(--t-quick) var(--ease);
 }
 #sh-head.lifted, #sh-seasons.lifted, #sh-strip.lifted,
 #sh-cast-label.lifted, #sh-cast.lifted {
   -webkit-transform: translateY(-200px); transform: translateY(-200px);
 }
 
-/* The title and its facts share a baseline, which is what turns the old block
-   into a strip. */
+#sh-eyebrow {
+  height: 29px; font-size: 24px; font-weight: 600; line-height: 29px;
+  letter-spacing: 3px; text-transform: uppercase; color: var(--ac);
+  white-space: nowrap; overflow: hidden;
+}
+
 #sh-title {
-  display: inline-block; max-width: 940px; vertical-align: baseline;
-  font-size: 54px; font-weight: 300; line-height: 1.1;
+  height: 92px; margin-top: 8px;
+  font-family: var(--font-title); font-size: 92px; font-weight: 700; line-height: 1;
+  letter-spacing: -1px; text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-#sh-meta {
-  display: inline-block; margin-left: 28px; vertical-align: baseline;
-  font-size: 24px; color: var(--dim);
+
+#sh-info {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  height: 44px; margin-top: 16px; white-space: nowrap;
 }
-#sh-summary {
-  margin-top: 10px; font-size: 21px; line-height: 1.4; color: var(--dim);
-  max-height: 90px; overflow: hidden; width: 1180px;
+#sh-service {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  margin-right: 28px;
+}
+#sh-logo {
+  display: block; width: 44px; height: 44px; border-radius: 12px; overflow: hidden;
+  background: rgba(255, 255, 255, .12);
+}
+#sh-logo-img { display: block; width: 44px; height: 44px; }
+#sh-svc-name { margin-left: 12px; font-size: 26px; font-weight: 600; }
+#sh-meta { margin-right: 28px; font-size: 28px; color: rgba(255, 255, 255, .78); }
+#sh-pill {
+  padding: 4px 16px; border: 1px solid var(--ac); border-radius: 999px;
+  font-size: 22px; font-weight: 600; line-height: 26px; color: var(--ac);
 }
 
-/* What the copy that would play actually is: its quality, the audio track that
-   will really be heard, and the subtitles. */
-#sh-chips { margin-top: 12px; height: 34px; }
-.sh-chip {
-  display: inline-block; margin-right: 12px; padding: 2px 14px;
-  border: 2px solid var(--ac-soft); border-radius: var(--r-pill);
-  font-size: 21px; color: var(--ac);
+#sh-summary {
+  width: 860px; max-height: 79px; margin-top: 14px; overflow: hidden;
+  font-size: 28px; line-height: 1.4; color: rgba(255, 255, 255, .88);
 }
+
+/* ---- the season bar ----
+   "Season N" while they fit, bare numbers once there are many. The row slides
+   inside its window so the shown season is always in the bar. */
 
 #sh-seasons {
-  position: absolute; top: 262px; left: var(--sp-page); width: 1792px; height: 42px;
-  overflow: hidden;
+  position: absolute; top: 520px; left: var(--sp-edge); width: 1728px; height: 61px;
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: space-between; justify-content: space-between;
 }
+#sh-seasons-window { -webkit-flex: 1; flex: 1; height: 61px; margin-right: 36px; overflow: hidden; }
 #sh-seasons-row {
-  white-space: nowrap;
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  height: 61px; white-space: nowrap;
   -webkit-transform: translateX(var(--seasons-x, 0)); transform: translateX(var(--seasons-x, 0));
   -webkit-transition: -webkit-transform var(--t-quick) var(--ease);
   transition: transform var(--t-quick) var(--ease);
 }
-
-/* The strip clips and the row inside it slides, so nothing here lays out twice
-   on a keypress. */
-#sh-strip {
-  position: absolute; top: 322px; left: var(--sp-page); width: 1792px; height: 400px;
-  overflow: hidden;
+.sh-season, .sh-season-word, .sh-season-arrow { -webkit-flex: none; flex: none; margin-right: 36px; }
+.sh-season {
+  padding-bottom: 6px; border-bottom: 3px solid transparent;
+  font-family: var(--font-title); font-size: 32px; font-weight: 600; line-height: normal;
+  color: rgba(255, 255, 255, .42);
 }
+.sh-season.cur { font-size: 40px; color: #fff; border-bottom: 4px solid var(--ac); }
+#sh-seasons.many .sh-season { font-size: 30px; }
+#sh-seasons.many .sh-season.cur { font-size: 40px; border-bottom-width: 3px; }
+.sh-season-word { font-size: 26px; color: rgba(255, 255, 255, .6); }
+.sh-season-arrow { display: none; width: 30px; height: 30px; color: rgba(255, 255, 255, .7); }
+.sh-season-arrow svg { display: block; width: 30px; height: 30px; }
+#show.at-seasons .sh-season-arrow { display: block; }
+
+#sh-count { -webkit-flex: none; flex: none; font-size: 26px; color: rgba(255, 255, 255, .6); }
+#sh-count-at { font-weight: 600; color: #fff; }
+
+/* ---- the episodes ----
+   The strip runs to the screen's edge and clips there; the row inside it
+   slides. Its top padding is room for the focused card's ring and shadow. */
+
+#sh-strip {
+  position: absolute; top: 560px; left: 0; width: 1920px; height: 350px;
+  padding: 30px 0 0 var(--sp-edge); overflow: hidden;
+}
+#show.at-seasons #sh-strip { opacity: .5; }
 #sh-episodes {
-  white-space: nowrap; height: 400px;
+  white-space: nowrap;
   -webkit-transform: translateX(var(--strip-x, 0)); transform: translateX(var(--strip-x, 0));
   -webkit-transition: -webkit-transform var(--t-move) var(--ease);
   transition: transform var(--t-move) var(--ease);
 }
 
-/* 6d's card: 472 across with 36 between it and the next. Unfocused cards keep
-   their brightness here and lose the ring — the opacity drop is 6e's, and the
-   holding block below is the only thing that applies it. */
+/* 380 across with 32 after it, 440 when focused. The size is toggled, never
+   transitioned. */
 .sh-episode {
   position: relative; display: inline-block; vertical-align: top;
-  width: 472px; margin-right: 36px; white-space: normal;
+  width: 380px; margin-right: 32px; white-space: normal;
 }
+.sh-episode.on { width: 440px; }
 
-/* The episode's own still, which is the one place it is worth a picture each.
-   An episode with none keeps the box, so no card is a different height and
-   none is a broken image. */
+/* The episode's own still. An episode with none keeps the box, so no card is
+   a different height and none is a broken image. */
 .sh-ep-still {
-  position: relative; display: block; width: 472px; height: 266px;
+  position: relative; display: block; width: 380px; height: 214px; overflow: hidden;
   background: var(--still, none) var(--surface) no-repeat center;
-  border-radius: 22px;
-  box-shadow: 0 0 0 1px rgba(238, 241, 243, 0.06);
+  border-radius: 14px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
   -webkit-background-size: cover; background-size: cover;
 }
-.sh-episode.on .sh-ep-still { box-shadow: 0 0 0 3px var(--ac), 0 24px 54px rgba(0, 0, 0, 0.6); }
-
-/* Three small plates over the still, in the corners 6d puts them. */
-.sh-ep-num, .sh-ep-mins, .sh-ep-seen {
-  position: absolute; padding: 5px 13px; border-radius: 8px;
-  background: rgba(9, 10, 17, 0.72); font-size: 21px; color: var(--fg);
+.sh-episode.on .sh-ep-still {
+  width: 440px; height: 248px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .95), 0 20px 50px rgba(0, 0, 0, .55);
 }
-.sh-ep-num { left: 16px; top: 16px; }
-.sh-ep-mins { right: 16px; bottom: 16px; }
-.sh-ep-seen { left: 16px; bottom: 16px; }
-/* Nothing to say about an unwatched episode, and an empty plate says it badly. */
-.sh-ep-seen:empty { display: none; }
+.sh-ep-shade {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 45%;
+  background-image: -webkit-linear-gradient(bottom, rgba(0, 0, 0, .65), rgba(0, 0, 0, 0));
+  background-image: linear-gradient(0deg, rgba(0, 0, 0, .65), rgba(0, 0, 0, 0));
+}
+.sh-ep-veil {
+  display: none; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+  background: rgba(11, 9, 18, .62);
+}
+.sh-episode.hid .sh-ep-veil { display: block; }
+.sh-ep-num {
+  position: absolute; left: 18px; bottom: 10px;
+  font-family: var(--font-title); font-size: 46px; font-weight: 700; line-height: 1;
+}
+.sh-ep-tick {
+  display: none; position: absolute; right: 12px; top: 12px; width: 40px; height: 40px;
+  border-radius: 50%; background: rgba(255, 255, 255, .92); color: #1a1030;
+}
+.sh-ep-tick svg { display: block; width: 24px; height: 24px; margin: 8px; }
+.sh-episode.seen .sh-ep-tick { display: block; }
+.sh-ep-bar {
+  display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+  background: rgba(255, 255, 255, .3);
+}
+.sh-ep-bar span { display: block; width: var(--seen, 0); height: 6px; background: #fff; }
+.sh-episode.part .sh-ep-bar { display: block; }
 
 .sh-ep-title {
-  display: block; margin-top: 16px; font-size: 26px; color: rgba(238, 241, 243, 0.72);
+  display: block; margin-top: 14px; font-size: 28px; font-weight: 600;
+  color: rgba(255, 255, 255, .72);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.sh-episode.on .sh-ep-title { color: var(--fg); }
-.sh-ep-blurb {
-  display: block; margin-top: 8px; height: 59px; overflow: hidden;
-  font-size: 21px; line-height: 1.4; color: var(--dim);
+.sh-episode.on .sh-ep-title { color: #fff; }
+.sh-ep-sub {
+  display: block; margin-top: 2px; font-size: 22px; color: rgba(255, 255, 255, .55);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-/* Over the still rather than under the blurb: below it, the badge lands on the
-   focused card only and every other card is a different height. */
-.sh-verdict { position: absolute; right: 16px; top: 16px; }
+.sh-episode.part .sh-ep-sub { color: var(--ac); }
 
 /* ---- cast ----
-   Under the strip, and the third thing ▼ reaches. */
+   A dimmed peek under the strip, and the third thing ▼ reaches. Faces only:
+   the names wait for the cast to be the page. */
 
 #sh-cast-label {
-  position: absolute; top: 730px; left: var(--sp-page);
-  font-size: 24px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim);
+  position: absolute; top: 920px; left: var(--sp-edge);
+  font-family: var(--font-title); font-size: 30px; font-weight: 700; line-height: 39px;
+  opacity: .6;
 }
 #sh-cast {
-  position: absolute; top: 772px; left: var(--sp-page); width: 1792px; height: 240px;
-  white-space: nowrap; overflow: hidden;
+  position: absolute; top: 966px; left: var(--sp-edge); width: 1824px; height: 160px;
+  white-space: nowrap; overflow: hidden; opacity: .6;
 }
 /* No cast to draw is the ordinary case on a thin library, and a label over
    nothing reads as a fault. */
 #show.no-cast #sh-cast-label { display: none; }
 
 .sh-actor {
-  display: inline-block; vertical-align: top; width: 212px; margin-right: 32px;
+  display: inline-block; vertical-align: top; width: 150px; margin-right: 40px;
   text-align: center; white-space: normal;
 }
 .sh-actor-face {
-  display: block; width: 160px; height: 160px; margin: 0 auto 14px;
+  display: block; width: 150px; height: 150px;
   background: var(--face, none) var(--surface) no-repeat center;
-  border-radius: var(--r-pill);
-  font-size: 48px; line-height: 160px; color: var(--dim2);
+  border-radius: 50%;
+  font-family: var(--font-title); font-size: 52px; font-weight: 700; line-height: 150px; color: #fff;
   -webkit-background-size: cover; background-size: cover;
 }
-.sh-actor.on .sh-actor-face { box-shadow: 0 0 0 3px var(--ac); }
-.sh-actor-name, .sh-actor-role {
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.sh-actor-name { font-size: 22px; line-height: 1.3; color: rgba(238, 241, 243, 0.78); }
-.sh-actor.on .sh-actor-name { color: var(--fg); }
-.sh-actor-role { margin-top: 5px; font-size: 20px; line-height: 1.3; color: var(--dim); }
+.sh-actor.on .sh-actor-face { box-shadow: 0 0 0 3px rgba(255, 255, 255, .95); }
+.sh-actor-name, .sh-actor-role { display: none; }
 
 /* ---- an actor, open in place ----
-   The series bar, the episodes and the summary make way, and the cast row grows
+   The head, the season bar and the episodes make way, and the cast row grows
    to hold their face, their posters and who they are: 650 tall from 150. */
 
 #show.person #sh-strip, #show.person #sh-seasons, #show.person #sh-cast-label,
-#show.person #sh-chips, #show.person #sh-summary { display: none; }
-#show.person #sh-cast { top: 150px; height: 650px; }
+#show.person #sh-head, #show.person #sh-legend { display: none; }
+#show.person #sh-cast { top: 150px; height: 650px; opacity: 1; }
 
 .sh-actor {
   -webkit-transition: -webkit-transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
@@ -179,8 +222,6 @@
   -webkit-transform: translateX(var(--face-x, 0)); transform: translateX(var(--face-x, 0));
 }
 #sh-cast .pp { --pp-left: 244px; }
-
-#sh-hint { position: absolute; left: var(--sp-page); bottom: 30px; margin-top: 0; }
 
 /* ---- holding OK on an episode ----
    6e: the page goes behind a scrim, every card but the held one dims, and a box

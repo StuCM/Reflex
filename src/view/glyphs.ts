@@ -122,3 +122,12 @@ export const resumeLine = bold('M8 5l11 7-11 7z');
 export const restartLine = bold('M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5');
 export const serverLine = bold('M4 5h16v6H4z M4 13h16v6H4z M8 8h.01 M8 16h.01');
 export const audioLine = bold('M4 10v4h4l5 4V6L8 10z M16 9a4 4 0 0 1 0 6');
+
+/** The series page's marks, at the board's own stroke weights. */
+function weighted(width: number, path: string): string {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
+
+export const tick = weighted(3.4, 'M5 12.5l4.5 4.5L19 7.5');
+export const chevronLeft = weighted(2.4, 'M15 6l-6 6 6 6');
+export const chevronRight = weighted(2.4, 'M9 6l6 6-6 6');

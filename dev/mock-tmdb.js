@@ -207,7 +207,16 @@ function create(opts) {
     ) {
       body.belongs_to_collection = { id: SAGA, name: 'Saltwater Saga' };
     }
-    if (tv) body.number_of_seasons = 2 + (Number(id) % 3);
+    if (tv) {
+      body.number_of_seasons = 2 + (Number(id) % 3);
+      /* Even shows are still running and aired last month, so they wear "New season";
+         odd ones ended years ago. */
+      const running = Number(id) % 2 === 0;
+      body.status = running ? 'Returning Series' : 'Ended';
+      body.last_air_date = running
+        ? new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)
+        : '2019-05-01';
+    }
     if (!creditless[id]) body.credits = { cast: castFor(id, tv) };
     return body;
   }

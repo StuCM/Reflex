@@ -335,7 +335,7 @@ module.exports = function (h) {
             })
             .then(function () {
               return page.evaluate(function () {
-                const chip = document.querySelector('#sh-seasons .chip.cur');
+                const chip = document.querySelector('.sh-season.cur');
                 const on = document.querySelector('.sh-episode.on');
                 return {
                   title: document.getElementById('sh-title').textContent.trim(),
