@@ -1,11 +1,11 @@
 ---
 id: 087
 slug: the-film-page-to-its-board
-status: approved
+status: done
 branch: crew/087-the-film-page-to-its-board
 model: opus
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - src/screen/detail.ts
@@ -37,6 +37,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: c8f25fbe7c591f78bdfee4374010ecf46abfd45f
+gateAt: 2026-11-30T14:30:26.151Z
 ---
 
 # The film page is the MovieDetail board: hero, Resume and icon buttons, legend, cast and trailers
@@ -121,6 +124,31 @@ After 086 (legend column, tab bar on this page). Base `feat/v2`.
 
 ## Review rounds
 
+- Round 1 (c8f25fb): **PASS**. Reviewer confirmed the title top of 187 against the board's markup (150 + 29 + 8). Advice, not taken here: Stuart to confirm the three behaviours the board does not draw (trailers-focused lift, Trailer as the unheld page's primary, TMDB cards wearing the backdrop); fold the meta line and Mark watched back into shared helpers when `masthead.ts` and `browse.ts` are in a task's `files:`.
+
+- Orchestrator side by side (MovieDetail.dc.html vs the app, 1920×1080, by rect): eyebrow 96,150; title 96,187 92px/700; synopsis 96,353 860 wide; Cast 96,596 30px/700; Resume 96,470 248×76; icon buttons 376/468/560,478 60×60 — all identical. Resume label 158 vs board 147 and the time 4px lower: the board's own play icon is squashed by flex to 8px wide (declared 32); the app keeps the declared 32px. Accepted as board-forced.
+
 ## Worker notes
 
+Per file:
+- `src/screen/detail.ts` — rebuilt on the board: eyebrow, service, meta + Ends pill, synopsis, column legend, Resume/Play + Play from start, Server, Audio; colour keys (yellow toast, red scrobble/unscrobble every copy, blue trailer); cast in two states with a sliding track; trailers and extras from `facts.videos` then Plex extras. Quality, Subtitles, Remove, captions, kicker, tagline, names, crew, ratings and `#dt-art` gone; no `browse` import left.
+- `index.html`, `css/detail.css` — new markup and stylesheet at the measured board values; `css/base.css` loses the `.dt-act*` halves of the shared button rules (player only now).
+- `src/view/glyphs.ts` — the board's four 24-unit icons at stroke 2.2; `trailer` and `source` deleted (no users left).
+- `src/data/art.ts`, `types/plex.d.ts`, `test/art.test.ts`, `dev/mock-tmdb.js` — `facts.videos` (YouTube trailers, official first, then teasers); `isComplete` refetches entries cached without it; `PlexItem.viewCount`.
+- `src/app.ts` — yellow no longer jumps to Kids from the film page; the page takes it.
+- `dev/smoke*.js` — helpers rewritten (`waitForVerdict`, `actionRow`, `detailFace`, `dottedParts`); board steps for both states, colour keys, trailers; areas fixed (browse, deck, discovery, sections, show). The subtitle-from-the-film-page step went with the button.
+
+Where the spec was off or silent:
+- **Title top is 187, not 158.** Measured on the board: eyebrow 150 + 29 + 8. Asserted 187.
+- Board-measured values added: logo 44 at 96,295; name at 152; meta 28 after the service, pill 28 after the meta, both centred on y 317; synopsis at 353; buttons 60×60 at y 478 (centred on Resume), 92 apart; cast name at 796 / 802, role at 838; Resume's icon-to-words 14.
+- The board draws no trailers-focused state. Focusing them lifts the row to where the franchise state puts its row (label 520, cards 566) and fades the buttons and cast. Not a difference from the board — there is nothing to differ from — but say if you want it otherwise.
+- The board draws no unheld page: its primary button is Trailer.
+- A TMDB clip has no still of its own, so its card wears the film's backdrop; the card's title sits on the board's bottom gradient (real titles).
+- The focused cast face is 220 by `scale(1.1579)`, no ring — the spec names only the size.
+- The meta line is written in detail.ts rather than reusing masthead's `boardMeta`, and Mark watched repeats browse's `setWatched`: neither is exported and neither file is in `files:`.
+- `data-verdict` on the primary button is read by the smoke only; it replaced the caption every area waited on.
+
 ## Graph writes proposed
+
+- Pattern: refilling an inner container (`#dt-cast-track`) instead of its parent leaves anything appended to the parent alive across a reopen — the actor panel survived a page reopen until `paintSkeleton` refilled `#dt-cast` with just the track.
+- Pattern: a "focused N px" board value on a disc is met with `transform: scale()`, which `getBoundingClientRect` reports, so it stays a transform-only change on the panel.
