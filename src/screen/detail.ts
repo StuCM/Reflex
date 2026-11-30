@@ -428,8 +428,7 @@ const RADIO_CHECK =
 
 function sourceRows() {
   return sources.map((source, at) => {
-    let name = (source.server && source.server.name) || 'server';
-    if (servers.count() > 1 && servers.isPreferred(source.server)) name += ' · preferred';
+    const name = (source.server && source.server.name) || 'server';
     const said = guard.label(source.verdict);
     return {
       label: name,

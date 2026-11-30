@@ -1182,11 +1182,8 @@ function drive(page, titles, port) {
           const detail = r.querySelector('.menu-row-note').textContent.trim().split(' \u00b7 ');
           if (/ (GB|MB)$/.test(detail[detail.length - 1])) detail.pop();
           const parts = r.querySelector('.menu-label').textContent.trim().split(' \u00b7 ');
-          const preferred = parts[parts.length - 1] === 'preferred';
-          if (preferred) parts.pop();
           return {
             on: r.classList.contains('on'),
-            preferred: preferred,
             server: parts.join(' \u00b7 '),
             version: detail.join(' \u00b7 '),
             verdict: tag.charAt(0).toLowerCase() + tag.slice(1),

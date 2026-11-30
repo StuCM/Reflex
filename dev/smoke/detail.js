@@ -308,7 +308,6 @@ module.exports = function (h) {
                       .join('\n        '),
                 );
               }
-              if (!src[0].preferred) throw new Error('the preferred server should be listed first');
               if (src[0].on !== true) throw new Error('the preferred copy should be selected');
             })
             .then(function () {
