@@ -72,12 +72,22 @@ export function setPage(index: number): void {
   });
 }
 
-/* Feeds the glows' drift: the focused column and row. Written on #bg, never the root, which would restyle the whole document per key. */
+let drift = { column: 0, row: 0 };
+let drifted = '';
+
+/** Notes the focused column and row for the glows' drift; applyDrift moves them. */
 export function setDrift(column: number, row: number): void {
-  if (!document.body.classList.contains('drift')) return;
+  drift = { column, row };
+}
+
+/* On rest only: even on #bg, never the root, a changed custom property repaints the full-screen glows. */
+export function applyDrift(): void {
+  const at = `${drift.column},${drift.row}`;
+  if (!document.body.classList.contains('drift') || at === drifted) return;
+  drifted = at;
   const background = must('bg');
-  background.style.setProperty('--f', String(column));
-  background.style.setProperty('--r', String(row));
+  background.style.setProperty('--f', String(drift.column));
+  background.style.setProperty('--r', String(drift.row));
 }
 
 export function view(): string {

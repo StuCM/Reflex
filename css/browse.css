@@ -81,16 +81,14 @@
 
 #mh-meta { margin-top: 14px; font-size: 28px; color: rgba(255, 255, 255, .78); }
 
-/* render() alternates .fa and .fb, so each new title restarts the same fade. */
+/* .wait hides a new title's text while the focus moves; .fade, added on rest, brings it in once. */
 @-webkit-keyframes mh-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mh-in { from { opacity: 0; } to { opacity: 1; } }
-#masthead.fa > *, #masthead.fb > * {
-  -webkit-animation: mh-in var(--t-hero) var(--ease) var(--hold, 0ms) backwards;
-  animation: mh-in var(--t-hero) var(--ease) var(--hold, 0ms) backwards;
+#masthead.wait > * { opacity: 0; }
+#masthead.fade > * {
+  -webkit-animation: mh-in var(--t-hero) var(--ease);
+  animation: mh-in var(--t-hero) var(--ease);
 }
-#masthead.fb > * { -webkit-animation-name: mh-in-b; animation-name: mh-in-b; }
-@-webkit-keyframes mh-in-b { from { opacity: 0; } to { opacity: 1; } }
-@keyframes mh-in-b { from { opacity: 0; } to { opacity: 1; } }
 
 /* Two lines at 22/1.45, clipped rather than ellipsised: -webkit-line-clamp
    needs a -webkit-box, and a box is a layout mode this file does not want. */
