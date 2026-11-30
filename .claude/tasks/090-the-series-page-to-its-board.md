@@ -1,11 +1,11 @@
 ---
 id: 090
 slug: the-series-page-to-its-board
-status: approved
+status: done
 branch: crew/090-the-series-page-to-its-board
 model: opus
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - src/screen/showpage.ts
@@ -37,6 +37,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: ffb946571b829faed6fbdb509ab90bccc032f2f3
+gateAt: 2026-11-30T18:36:27.599Z
 ---
 
 # The series page is the Series board: hero, season bar, episode cards and legend
@@ -106,7 +109,47 @@ Cast peek: "Cast" 30px/700 at top 920, .6, then 150px circles 40 apart at top 96
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+- Round 1 (ffb9465): **PASS**. Reviewer re-ran the show smoke (29/29) and read the screenshots against
+  Series.dc.html; accepted the season-hero line following the board's many state, 90 days for "New season",
+  six seasons as the few/many cut and nine faces. Advice, not taken: `HIDE_TITLES` and `NEW_SEASON_DAYS` move
+  to config when Settings owns them; note that with no TMDB key the season line says "N seasons" with no pill.
 
 ## Worker notes
+What changed, per file:
+- `src/screen/showpage.ts` — hero follows focus (episode or season), season bar few/many with ‹ › in the
+  season zone, 380/440 cards with tick, progress, veil and hidden titles, legend (OK, yellow toast, red
+  scrobble/unscrobble, blue drawn only), cast peek of up to nine faces, season change settles 300 ms. Verdict
+  badge and chips gone; the verdict now rides on the card as `data-verdict`, which the smoke waits on before OK.
+- `index.html`, `css/show.css` — `#show` rebuilt to the board's values; `#sh-art`, `#sh-shade`, `#sh-chips`
+  and `#sh-hint` gone (the board has none). Recaps strip left as it was for 092.
+- `css/base.css` — `.chip` and `.badge` deleted: nothing uses them now.
+- `src/data/art.ts`, `types/plex.d.ts` — facts gain `status` and `lastAirDate` (in `isComplete`, so old cache
+  entries refetch); `art.series(item)` replaces `castIds` and hands the page the show's whole facts.
+- `src/data/shows.ts` — `hidden(list, laterSeason)`, pure, unit tested in `test/shows.test.ts`.
+- `src/view/glyphs.ts` — tick and the two chevrons at the board's stroke weights.
+- `dev/mock-tmdb.js` — tv details carry status and last air date (even ids returning, aired last month).
+- `dev/mock-plex.js` — a season's children carry the deck's resume point, with the episodes before it watched.
+- `dev/smoke/show.js` — board steps for resume, season and many (rects and computed styles), cast peek in all
+  three, hidden titles, red and back, and the settle count with a non-zero control; old 6d steps moved to the
+  new geometry; the header-chips step removed with the chips. `dev/smoke.js`, `dev/smoke/sections.js` — the
+  season bar's new class and the verdict attribute.
+
+Choices the spec left open (flagging for review rather than blocking):
+- **"New season" threshold**: a returning show whose TMDB `last_air_date` is within 90 days (`NEW_SEASON_DAYS`).
+- **Season hero line**: the spec says "<year> · <cert> · Returning|Ended"; the board's many state reads
+  "2017 · 12 · 14 seasons" with the pill "Ended". Implemented to match the board in all three states: returning
+  → "Returning" in the line, ended (or unknown) → "N seasons" in the line and "Ended" in the pill.
+- **Few vs many**: more than six seasons is many (`MANY_SEASONS`); the board shows 3 and 14.
+- **Hidden titles' synopsis**: a hidden episode's hero shows no synopsis and its hold menu heads "Episode N".
+- **Cast peek**: up to nine faces (the board's count); faces only, names and roles stay in the DOM hidden for 091.
+- Board measured with the dev server at 1920×1080: season item heights 61 (few) / 60 (many), counter top 535,
+  arrow top 536, card sub 2px under its title — these are asserted too.
 
 ## Graph writes proposed
+- Pattern (Reflex smoke): `pkill -f "<pattern>"` from the Bash tool kills the calling shell whenever the
+  pattern also appears in that command line — it silently killed a `crew gate` run here (exit 144). Kill by PID.
+- Pattern (Reflex crew): agent scratchpads are shared across task sessions; an old `gate.log` there can look
+  like this run's output. Name logs per task.
+- Decision (series page): the season hero follows the board — "Returning" in the line, an ended or unknown
+  show counts its seasons in the line and wears "Ended" as the pill; "New season" is a returning show that
+  aired within 90 days.
