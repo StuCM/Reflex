@@ -56,7 +56,7 @@ watching"; "Keep recently added at the bottom and thats it"; trailers and In cin
 now to test how it feels".
 
 ## Existing work
-After 094, and after 088 (shared `art.ts`, `tmdb.ts`, `mock-tmdb.js`, `types/plex.d.ts`). Base `feat/v2`. Replaces stub 082.
+After 094, 102 (the hero) and 088 (shared `art.ts`, `tmdb.ts`, `mock-tmdb.js`, `types/plex.d.ts`). Base `feat/v2`. Replaces stub 082.
 
 ## Background (scouts, 2026-11-30)
 - Home today: `loadView('home')` (browse.ts:899): deck via `fetchDeck`/`landDeck`, then `sectionHubs` folded by
@@ -86,6 +86,7 @@ each by rect and lists them here before building.
 - The hero stays full height on every row — Stuart, 2026-11-30.
 
 ## Approach
+0. Home is `src/pages/home.json` through `loadPage`; New trailers and In cinemas now are `rowFetch` sources; the menu tabs come from `menuPages()` (not `router.IDS`). The Combo hero is 102's `home` look — not built here.
 1. `pages.home` in config: Continue watching (deck films), Your next episodes (deck episodes), Top 10 today
    (ranked), New trailers (`tile: 'wide'`, TMDB upcoming/now playing with a trailer), In cinemas now (TMDB
    now_playing GB), the trending rows Discover had, Recently added (`hubs: recentlyAdded`) last. Nothing else from

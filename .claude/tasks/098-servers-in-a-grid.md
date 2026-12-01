@@ -9,6 +9,7 @@ rounds: 0
 work: v2-page-component
 files:
   - src/screen/browse.ts
+  - src/screen/nav.ts
   - src/screen/grids.ts
   - src/app.ts
   - src/core/ui.ts
@@ -49,7 +50,7 @@ server and then that will take you to options for movies tv shows, whatever top 
 you are in that it gives you the rows".
 
 ## Existing work
-After 094 and 097 (the grid view). Base `feat/v2`.
+After 103 (the navigation stack: grids and their pages are pushed commands, Back pops) and 094 and 097 (the grid view). Base `feat/v2`.
 
 ## Background (scout)
 - Library pages today: `lib${i}` keys (browse.ts:169), `hasAll` + `allRow` (:769), `primeTotals` (:797),
@@ -69,6 +70,9 @@ After 094 and 097 (the grid view). Base `feat/v2`.
 - Any new TMDB or image path the app requests must be answered by `dev/mock-tmdb.js`, or the smoke's console-error step fails in every area.
 - Board comparison: `npm run dev -- --port <n>` in the worktree serves `http://localhost:<n>/designs/v2/<Board>.dc.html`; read rects at 1920×1080, walking shadowRoots. Stop the server before you finish.
 - Many smoke areas find rows, buttons and captions by position or text; every `dev/smoke*.js` is in `files:` so fix such steps rather than blocking.
+
+## Last loader
+With Servers on `loadPage`, no browse loader other than `loadPage`/`rowFetch` remains (search keeps its own module) — check it in review.
 
 ## Definition of done
 - [ ] Servers → server → library → that library's rows, and Back steps out each level (smoke, positive counts).

@@ -41,7 +41,7 @@ Kids is a `PageDef` with `filter: 'kids'` and a Continue watching row cut to kid
 Stuart, 2026-11-30: "kids keep continue watching"; one page component.
 
 ## Existing work
-After 094. Base `feat/v2`.
+After 094 and 095. Base `feat/v2`.
 
 ## Background (scout)
 - `loadKids` (browse.ts:1144): Continue watching from `kidsWatching` (:1126, library-title regex or the
@@ -50,7 +50,7 @@ After 094. Base `feat/v2`.
   `activate` (:635).
 
 ## Approach
-1. `pages.kids` in config; `filter: 'kids'` handled by the page loader (rows wait for the held index as today; the
+1. `src/pages/kids.json` through `loadPage`; `filter: 'kids'` handled by the page loader (rows wait for the held index as today; the
    upcoming row does not).
 2. Continue watching as `{from: 'deck', cut: 'all'}` with the kids filter.
 3. All three entry points open the page.
