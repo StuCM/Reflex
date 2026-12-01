@@ -19,6 +19,7 @@ import * as servers from './data/servers';
 import * as shows from './data/shows';
 import * as browse from './screen/browse';
 import * as detail from './screen/detail';
+import * as search from './screen/search';
 import * as showpage from './screen/showpage';
 import * as player from './screen/player';
 import * as clock from './view/clock';
@@ -475,7 +476,7 @@ function dispatch(code: number): boolean {
   let handled: boolean;
   switch (view()) {
     case 'search':
-      handled = browse.searchKey(code);
+      handled = search.key(code);
       break;
     case 'devices':
       handled = devices.key(code);
