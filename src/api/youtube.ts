@@ -11,6 +11,9 @@ const API = settings.youtubeBase;
    unverifiable, and a handle is something a human can check. */
 const HANDLE = '@ManOfRecaps';
 
+/** The channel as the picker names it, until Settings chooses one. */
+export const CHANNEL_NAME = 'Man of Recaps';
+
 const SEASON = /\b(?:season|series|s)\s*0*(\d{1,2})\b/i;
 
 /* Read at call time, not snapshotted at load: a keyless build is a real state

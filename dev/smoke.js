@@ -1299,28 +1299,57 @@ function drive(page, titles, port) {
       });
   }
 
-  /* Everything the recaps strip is saying: whether it is open, what it holds,
-     and whether the episode list moved out of its way. */
-  function recapStrip() {
+  /* Everything the recap picker is saying: whether it is open, the rects and
+     styles it is drawn with, and the season on focus. */
+  function recapPicker() {
     return page.evaluate(function () {
-      const strip = document.getElementById('sh-recaps');
-      const on = strip.querySelector('.sh-recap.on');
+      function rect(el) {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, width: r.width, height: r.height };
+      }
+      function css(el, names) {
+        const c = getComputedStyle(el);
+        const out = {};
+        names.forEach(function (n) {
+          out[n] = c[n];
+        });
+        return out;
+      }
+      const modal = document.querySelector('.sh-recap-modal');
+      const open = !modal.classList.contains('hidden');
+      const box = modal.querySelector('.sh-recap-box');
+      const rows = Array.prototype.slice.call(modal.querySelectorAll('.sh-recap-row'));
+      const on = modal.querySelector('.sh-recap-row.on');
+      const first = rows[0];
       return {
-        open: strip.classList.contains('open'),
-        lifted: document.getElementById('sh-strip').classList.contains('lifted'),
-        html: strip.innerHTML.trim(),
-        focused: on ? on.textContent.trim() : '',
-        cast: document.getElementById('show').classList.contains('at-cast'),
-        cards: Array.prototype.map.call(strip.querySelectorAll('.sh-recap'), function (c) {
-          const thumb = c.querySelector('.sh-recap-thumb');
-          const len = c.querySelector('.sh-recap-len');
-          const title = c.querySelector('.sh-recap-title');
-          return {
-            title: (title || c).textContent.trim(),
-            art: thumb ? getComputedStyle(thumb).backgroundImage : 'none',
-            length: len ? len.textContent.trim() : '',
-          };
+        open: open,
+        scrim: rect(modal.querySelector('.sh-recap-scrim')),
+        scrimCss: css(modal.querySelector('.sh-recap-scrim'), ['backgroundColor']),
+        box: rect(box),
+        boxCss: css(box, ['paddingTop', 'paddingLeft', 'borderTopLeftRadius']),
+        head: css(modal.querySelector('.sh-recap-head'), ['fontSize']),
+        headText: modal.querySelector('.sh-recap-head').textContent,
+        show: css(modal.querySelector('.sh-recap-show'), ['fontSize', 'color']),
+        showText: modal.querySelector('.sh-recap-show').textContent,
+        rows: rows.map(function (r) {
+          return r.querySelector('.sh-recap-label').textContent;
         }),
+        row: first ? rect(first) : null,
+        rowCss: first ? css(first, ['borderTopLeftRadius']) : null,
+        onCss: on ? css(on, ['backgroundColor']) : null,
+        focused: on ? on.querySelector('.sh-recap-label').textContent : '',
+        icon: first ? rect(first.querySelector('.sh-recap-icon svg')) : null,
+        label: first
+          ? css(first.querySelector('.sh-recap-label'), ['fontSize', 'fontWeight'])
+          : null,
+        channel: first ? css(first.querySelector('.sh-recap-channel'), ['fontSize']) : null,
+        channelRight: first
+          ? first.getBoundingClientRect().right -
+            first.querySelector('.sh-recap-channel').getBoundingClientRect().right
+          : 0,
+        caption: modal.querySelector('.sh-recap-caption').textContent,
+        captionCss: css(modal.querySelector('.sh-recap-caption'), ['fontSize']),
+        keys: modal.querySelector('.sh-recap-keys').textContent,
       };
     });
   }
@@ -1353,9 +1382,9 @@ function drive(page, titles, port) {
       });
   }
 
-  /* Down off the episode strip, through the cast, to the recaps below it. */
+  /* Blue on a series page. */
   function intoRecaps() {
-    return press('ArrowDown', 20).then(recapStrip);
+    return press('F6').then(recapPicker);
   }
 
   function focusedEpisode() {
@@ -1540,7 +1569,7 @@ function drive(page, titles, port) {
     pageChrome,
     expectChrome,
     reopenShowPage,
-    recapStrip,
+    recapPicker,
     episodeDetails,
     holdOk,
     intoRecaps,
