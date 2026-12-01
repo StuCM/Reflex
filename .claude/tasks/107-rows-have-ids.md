@@ -12,6 +12,7 @@ files:
   - src/screen/pages.ts
   - src/screen/browse.ts
   - src/screen/deckpick.ts
+  - src/screen/search.ts
   - src/view/sidebar.ts
   - src/view/rail.ts
   - src/data/cached.ts
@@ -72,6 +73,8 @@ moved there by 100), sidebar entries (sidebar.ts:85, :153), `noteCategories` (br
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+
+- Orchestrator, after scope block: `src/screen/search.ts` added to `files:` (its two `rowModel.list` calls need ids). Accepted: `cached.rows` stays one entry per page or section, keyed by id (`page:<id>`, `section:<viewKey>`) with row ids inside, rather than one entry per row; orphaned title-keyed entries left as harmless. Re-gate, then review.
 
 ## Worker notes
 
