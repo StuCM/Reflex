@@ -215,7 +215,7 @@ module.exports = function (h) {
           )
           .then(function (bg) {
             assertEqual(bg.glows, 3, 'glows');
-            assertEqual(/noise\.png/.test(bg.noise), true, 'noise layer ' + bg.noise);
+            assertEqual(/\/noise(-[\w-]+)?\.png/.test(bg.noise), true, 'noise layer ' + bg.noise);
             assertEqual(bg.shown, 'block', 'background display');
           });
       });
