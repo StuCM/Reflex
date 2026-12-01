@@ -518,10 +518,11 @@ module.exports = function (h) {
             };
           })
           .then(function (st) {
-            if (st.ac !== '#F4C8B6')
+            /* The build lowercases hex colours. */
+            if (st.ac.toUpperCase() !== '#F4C8B6')
               throw new Error('--ac is ' + st.ac + ', not the Together peach');
-            if (st.bg !== '#0B0912')
-              throw new Error('--bg is ' + st.bg + ', not the Mantis ground');
+            if (st.bg.toUpperCase() !== '#0B0912')
+              throw new Error('--bg is ' + st.bg + ', not the v2 ground');
             /* A custom property is handed back as authored, and the build
                minifies `360ms` to `.36s` — the same duration, spelled shorter.
                Assert the duration, not the spelling, or this passes in dev and
