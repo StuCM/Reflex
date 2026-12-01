@@ -78,7 +78,7 @@ let homeSection: BrowseSection | undefined;
 let rows: Row[] = [];
 let rowIndex = 0;
 /** section title -> its row titles, for the sidebar. */
-const cats: Record<string, string[]> = {};
+const cats: Record<string, { id: string; title: string }[]> = {};
 /** Continue watching, before any type filter. */
 let deckItems: PlexItem[] = [];
 let loadedAt = 0;
@@ -100,6 +100,7 @@ const MAX_SEEDS = 8; // titles the recommended row is built from
 let options: BrowseOptions = {};
 
 const WATCHING = saved.WATCHING;
+const WATCHING_ID = saved.WATCHING_ID;
 const isDeckRow = saved.isDeckRow;
 
 /* One section per kind of thing this app can play, whatever the servers call
@@ -142,6 +143,12 @@ export function currentSection() {
 }
 
 const sectionKey = (i: number) => `lib${i}`;
+const sectionRowsKey = (view: string) => `section:${view}`;
+function viewKeys(): string[] {
+  const keys = ['home', 'movies', 'tv'];
+  for (let at = 0; at < sections.length; at++) keys.push(sectionKey(at));
+  return keys;
+}
 /* Only a library opened from the sidebar carries the All row. */
 const hasAll = (name: string) => name.startsWith('lib');
 
@@ -348,7 +355,7 @@ function showWatching(type: string | null) {
   if (at < 0 || !deckCut(type || null).length) return toast('Nothing part-watched there');
   watchingType = type || null;
   rows = rows.filter((row, i) => i === at || !isDeckRow(row));
-  rows[at] = rowModel.list(WATCHING, deckCut());
+  rows[at] = rowModel.list(WATCHING_ID, WATCHING, deckCut());
   rowIndex = at;
   render();
 }
@@ -361,12 +368,12 @@ function dropFromDeck(entry: PlexItem) {
   const gone = identity(entry);
   saved.clear();
   deckItems = deckItems.filter((held) => identity(held) !== gone);
-  sections.concat(homeSection ?? []).forEach((section) => void cached.rows.drop(section.title));
+  viewKeys().forEach((view) => void cached.rows.drop(sectionRowsKey(view)));
   menuPages().forEach((definition) => void cached.rows.drop(rowsKey(definition)));
   rows.forEach((current, at) => {
     if (current.kind !== 'list' || !(isDeckRow(current) || at === deckpick.rowAt())) return;
     const items = current.items.filter((held) => identity(held) !== gone);
-    const row = rowModel.list(current.title, items);
+    const row = rowModel.list(current.id, current.title, items);
     row.focus = clamp(current.focus, 0, Math.max(0, row.total - 1));
     rows[at] = row;
   });
@@ -483,7 +490,7 @@ function activate(choice: { kind: string; index?: number; row?: number; type?: s
 /* Row titles are what the sidebar lists under a section, and their positions
    are what picking one jumps to, so the two must be the same list. */
 function noteCategories(section: BrowseSection) {
-  cats[section.title] = rows.map((row) => row.title);
+  cats[section.title] = rows.map((row) => ({ id: row.id, title: row.title }));
 }
 
 /* ---------- building rows ---------- */
@@ -533,7 +540,7 @@ function restore(name: string, newMode: Mode): boolean {
 }
 
 /* Rows from titled lists, keeping the deck for the Continue watching cut to filter. */
-function listRows(built: { title: string; items: PlexItem[] }[]): Row[] {
+function listRows(built: { id: string; title: string; items: PlexItem[] }[]): Row[] {
   deckItems = built.filter(isDeckRow).reduce((all, row) => all.concat(row.items), [] as PlexItem[]);
   return saved
     .deckRows(deckItems)
@@ -569,6 +576,7 @@ function allRow(
     tag: tag ?? '',
   }));
   return rowModel.merged(
+    'all',
     title || (section.type === 'show' ? 'All shows' : 'All films'),
     parts,
     pageFetcher(),
@@ -642,7 +650,7 @@ function landDeck(deck: PlexItem[]) {
 }
 
 function landNext(deck: PlexItem[]) {
-  if (!rows.some((row) => row.title === saved.NEXT_TITLE)) return;
+  if (!rows.some((row) => row.id === saved.NEXT_ID)) return;
   rowIndex = saved.placeDeck(rows, splitDeck(deck).episodes, rowIndex).focus;
   rail.invalidateEmpty();
   render();
@@ -651,12 +659,12 @@ function landNext(deck: PlexItem[]) {
 /* The cache holds the rows as they are, so a deck that landed ahead of the
    hubs is what the next launch paints. */
 function cacheLists(section: BrowseSection, held: Row[]) {
-  const lists: { title: string; items: PlexItem[] }[] = [];
+  const lists: { id: string; title: string; items: PlexItem[] }[] = [];
   held.forEach((row) => {
     if (row.kind !== 'list' || row === loadingRow || isDeckRow(row)) return;
-    lists.push({ title: row.title, items: row.items });
+    lists.push({ id: row.id, title: row.title, items: row.items });
   });
-  void cached.rows.put(section.title, { rows: saved.deckRows(deckItems).concat(lists) });
+  void cached.rows.put(sectionRowsKey(viewKey), { rows: saved.deckRows(deckItems).concat(lists) });
 }
 
 /* Ask the servers again what is on deck. Called on coming back from the
@@ -705,17 +713,17 @@ function loadView(name: string, allowFetch: boolean, focusRow?: number) {
     render();
     if (saved.isFresh(page) || !allowFetch) return;
   } else if (!stay) {
-    loadingRow = rowModel.list(section.title, []);
+    loadingRow = rowModel.list('loading', section.title, []);
     loadingRow.total = 9;
     rows = [loadingRow];
     render();
   }
-  void (page || stay ? Promise.resolve(undefined) : cached.rows.get(section.title))
+  void (page || stay ? Promise.resolve(undefined) : cached.rows.get(sectionRowsKey(name)))
     .then((hit) => {
       if (!isCurrent()) return;
       if (hit?.rows?.length) {
         loadingRow = null;
-        rows = listRows(hit.rows as { title: string; items: PlexItem[] }[]);
+        rows = listRows(hit.rows as { id: string; title: string; items: PlexItem[] }[]);
         if (withAll) rows.push(allRow(section));
         loadedAt = 0;
         if (withAll) noteCategories(section);
@@ -740,7 +748,7 @@ function loadView(name: string, allowFetch: boolean, focusRow?: number) {
         });
       return Promise.all([deckLists, sectionHubs(section.parts)]).then((results) => {
         if (!isCurrent()) return;
-        const built: { title: string; items: PlexItem[] }[] = [];
+        const built: { id: string; title: string; items: PlexItem[] }[] = [];
 
         const deck = saved.buildDeck(results[0]);
         built.push(...saved.deckRows(deck));
@@ -749,8 +757,8 @@ function loadView(name: string, allowFetch: boolean, focusRow?: number) {
           built.push(hub);
         });
 
-        void cached.rows.put(section.title, { rows: built });
-        const heldTitle = focusedRow() === loadingRow ? undefined : focusedRow()?.title;
+        void cached.rows.put(sectionRowsKey(name), { rows: built });
+        const heldId = focusedRow() === loadingRow ? undefined : focusedRow()?.id;
         const walked = rows[rows.length - 1];
         const last = withAll && (page && walked?.kind === 'merge' ? walked : allRow(section));
         loadingRow = null;
@@ -758,7 +766,7 @@ function loadView(name: string, allowFetch: boolean, focusRow?: number) {
         if (last) rows.push(last);
         loadedAt = Date.now();
         if (withAll) noteCategories(section);
-        const heldAt = rows.findIndex((row) => row.title === heldTitle);
+        const heldAt = rows.findIndex((row) => row.id === heldId);
         rowIndex = heldAt >= 0 ? heldAt : clamp(rowIndex || wantRow, 0, rows.length - 1);
         primeTotals(rows[rows.length - 1], isCurrent);
         render();
@@ -855,7 +863,7 @@ function loadCollection(entry: router.CollectionEntry) {
     });
     return page;
   };
-  rows = [rowModel.merged(entry.title, parts, fetch)];
+  rows = [rowModel.merged('collection', entry.title, parts, fetch)];
   loadedAt = Date.now();
   render();
 }
@@ -931,7 +939,7 @@ function loadKids() {
   const isCurrent = generationGuard();
 
   const watching = kidsWatching(null);
-  if (watching.length) rows.push(rowModel.list(WATCHING, watching));
+  if (watching.length) rows.push(rowModel.list(WATCHING_ID, WATCHING, watching));
   render();
 
   /* The index may take a full build on a cold cache, and may fail. The TMDB
@@ -966,7 +974,7 @@ function loadKids() {
       set = got;
       const full = kidsWatching(got);
       if (full.length > watching.length) {
-        const row = rowModel.list(WATCHING, full);
+        const row = rowModel.list(WATCHING_ID, WATCHING, full);
         if (watching.length) rows[0] = row;
         else rows.unshift(row);
         render();
@@ -1034,7 +1042,14 @@ function addDiscoveryRow(
     category.kind === 'recommended'
       ? undefined
       : (page: number) => discovery.more(category, deckSeeds(), page, keepHeld);
-  rows.push(rowOf(title, category.sub, { items, pages, ranked: category.ranked, more }));
+  rows.push(
+    rowOf(`${category.kind}:${title}`, title, category.sub, {
+      items,
+      pages,
+      ranked: category.ranked,
+      more,
+    }),
+  );
   render();
 }
 

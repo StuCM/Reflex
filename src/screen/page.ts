@@ -17,10 +17,10 @@ export interface PageState extends Page {
 export const pagers = new WeakMap<PagedRow, Pager>();
 
 /** The rail's row for what a source fetched. */
-export function rowOf(title: string, sub: string | undefined, got: Fetched): Row {
-  if (got.ranked) return rowModel.ranked(title, got.items, sub);
-  if (!got.more) return rowModel.list(title, got.items, sub);
-  const row = rowModel.paged(title, got.items, 2, got.pages, sub);
+export function rowOf(id: string, title: string, sub: string | undefined, got: Fetched): Row {
+  if (got.ranked) return rowModel.ranked(id, title, got.items, sub);
+  if (!got.more) return rowModel.list(id, title, got.items, sub);
+  const row = rowModel.paged(id, title, got.items, 2, got.pages, sub);
   pagers.set(row, got.more);
   return row;
 }
@@ -50,7 +50,7 @@ async function fill(
       const definition = definitions[at]!;
       if (!got || !isCurrent()) return;
       const title = got.title ?? definition.title;
-      page.rows.push(rowOf(title, definition.sub, got));
+      page.rows.push(rowOf(definition.id, title, definition.sub, got));
       kept.push({ id: definition.id, title, items: got.items });
       debug(`${title}: ${got.items.length} from ${definition.source.from}`);
       land(page);

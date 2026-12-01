@@ -96,9 +96,11 @@ function run() {
       const header = query + '  ·  ' + found.length + ' ' + noun + '  ·  BACK to library';
       const results: Row[] = [];
       for (let i = 0; i < found.length; i += RESULTS_PER_ROW) {
-        results.push(rowModel.list(i === 0 ? header : '', found.slice(i, i + RESULTS_PER_ROW)));
+        results.push(
+          rowModel.list(`search:${i}`, i === 0 ? header : '', found.slice(i, i + RESULTS_PER_ROW)),
+        );
       }
-      if (!results.length) results.push(rowModel.list(header, []));
+      if (!results.length) results.push(rowModel.list('search:0', header, []));
       host.show(results);
       debug(`search "${query}": ${found.length} ${noun}`);
     })

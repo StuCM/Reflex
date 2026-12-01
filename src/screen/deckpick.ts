@@ -93,6 +93,7 @@ function paintPicking() {
   /* A new row object rather than a renamed one: the rail repaints a label
      only when the row it is handed changes identity. */
   const renamed = rowModel.list(
+    row.id,
     picking ? `Select to remove — ${picks.length} picked` : pickTitle,
     row.items,
   );
