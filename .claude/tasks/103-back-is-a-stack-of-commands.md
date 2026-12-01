@@ -35,8 +35,9 @@ files:
 # Back is a stack of navigation commands
 
 ## Goal
-Every move (a page, a title, a show, the player, an overlay) is a command pushed on one stack; it shows its screen and
-records the state of the screen it left (page, row, tile, zone). Back pops the top command and restores exactly where
+Every move between screens (a page, a grid, a title, a show, the player, the recap) is a command pushed on one
+stack; it shows its screen, records the state of the screen it left (page, row, tile, zone), and has a `leave()` that
+tears down what the screen started. Menus and the player's own Back chain stay inside their screens. Back pops the top command and restores exactly where
 you were. keyUp and keys go only to the top screen.
 
 ## Why now
@@ -48,11 +49,14 @@ a message-key guess (:525-528), a fake-BACK loop to reach Kids (:463), keyUp sen
 After 094. Base `feat/v2`. Before 097 and 098 (grids push onto it).
 
 ## Approach
-1. `src/screen/nav.ts`: `push(command)`, `back()`, `top()`; a command `{view, show(), save(), restore(state)}`.
+1. `src/screen/nav.ts`: `push(command)`, `back()`, `top()`; a command `{view, show(), save(), restore(state), leave()}`; a return refreshes stale data (the deck after a
+   play, today's `playedSince` in app.ts:41-47) and `leave()` does what each back closure did on the way out
+   (`showpage.silence()` on every route out of a show, app.ts:104-107; stopping the recap iframe).
    Unit tested: push/back restores the saved state; back at the root does nothing.
 2. `app.ts` dispatches keys to `top()`; `openDetail`, `openShow`, the player, the recap overlay and Kids push
    commands; the back closures, `toBrowse`, the message-key guess and the fake-BACK loop go.
-3. Smoke: Home → film → actor → title → Back ×3 lands on the same Home tile; Kids via yellow and back.
+3. Smoke: Home → film → actor → title → Back ×3 lands on the same Home tile; Kids via yellow and back; Back out of
+   the player refreshes Continue watching; Back out of a show with its theme playing leaves it silent.
 
 ## Constraints that bite here
 - Chromium 53: no grid, no flex `gap` (use margins), no `backdrop-filter`; animate only transform and opacity; never write custom properties on `:root` per key.

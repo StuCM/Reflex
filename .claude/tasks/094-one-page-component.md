@@ -46,12 +46,12 @@ files:
   - dev/smoke/show.js
 ---
 
-# One page component: pages are JSON, rows have ids, one rowFetch, and Movies and TV are the first two
+# One page component: pages are JSON, one rowFetch, and Movies and TV are the first two
 
 ## Goal
 A browse page is a JSON file — title, look, hero, rows — read through one module, and one loader turns it into a
-page object. Every row has a stable id, and every row's content comes through one function, `rowFetch(source)`.
-Movies and TV move onto it, and on a cold start they draw their saved rows first with nothing popping in.
+page object. Every row's content comes through one function, `rowFetch(source)`. Movies and TV move onto it.
+Row ids (107) and the cold-start paint (108) are their own tasks.
 
 ## Why now
 Stuart, 2026-11-30: "We should have one page built and then we just send different config to build the different
@@ -88,18 +88,16 @@ After 100 and 101. Base `feat/v2`. Supersedes the earlier 094 draft.
 ## Approach
 1. Enable `resolveJsonModule`; write `movies.json` and `tv.json` from today's `settings.pageRows`; `pagedefs.ts`
    validates each def at load (unit tested: a bad def is reported, not crashed on).
-2. `src/data/rowsources.ts`: `rowFetch(source, ctx)` — the one entry point; it dispatches on `source.from`
-   (tmdb, deck, hubs, collection, all, search) to private calls. No other row-loading path.
+2. `src/data/rowsources.ts`: `rowFetch(source, ctx)` — the one entry point; it dispatches on `source.from` to
+   private calls. Only the sources Movies and TV use are built here (tmdb, deck, hubs); 095–098 each add theirs when
+   they first use it, and 098 removes the last other loader.
 3. `src/screen/page.ts`: `loadPage(def) → PageState {def, rows, rowIndex, loadedAt, generation}`; lands rows in
    definition order without moving the focus; snapshots and `cached.rows` keyed by page id + row id.
-4. Rows carry `data-row="<id>"`; deck rows, `refreshed`, focus restore and the sidebar use the id.
 5. `look` from the def replaces the `board` flag everywhere, including `app.ts:456`.
-6. Cold start: Movies/TV write their rows to `cached.rows` and paint them first; every row and the hero keep their
-   size while placeholders, so nothing pops (smoke: no layout shift of row labels between first paint and settled).
-7. Smoke: Movies and TV unchanged; new steps select rows by `data-row`, not position.
+7. Smoke: Movies and TV unchanged.
 
 ## Out of scope
-- Home, Kids, Collections, Servers (095–098). The hero component (102). User overrides (later).
+- Home, Kids, Collections, Servers (095–098). Row ids (107). Cold start (108). The hero (102). User overrides (later).
 
 ## Constraints that bite here
 - Chromium 53: no grid, no flex `gap` (use margins), no `backdrop-filter`; animate only transform and opacity; never write custom properties on `:root` per key.
@@ -109,9 +107,7 @@ After 100 and 101. Base `feat/v2`. Supersedes the earlier 094 draft.
 - Commits: conventional, no Co-Authored-By or attribution footer (the hook rejects them). Format only the files you changed.
 
 ## Definition of done
-- [ ] Movies and TV come from `src/pages/*.json` through `loadPage`; one `rowFetch`; no `board` flag remains (code + unit).
-- [ ] Rows have stable ids used for cache, refresh, focus and the DOM (`data-row`) (smoke).
-- [ ] Cold start paints saved rows with no label/title shift (smoke, page-side).
+- [ ] Movies and TV come from `src/pages/*.json` through `loadPage` and `rowFetch`; no `board` flag remains (code + unit).
 - [ ] Every existing Movies/TV smoke step passes.
 - [ ] the gate passes (`crew gate .claude/tasks/094-one-page-component.md`)
 - [ ] no file outside `files:` is touched

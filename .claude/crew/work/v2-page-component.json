@@ -66,6 +66,8 @@
     "100",
     "101",
     "094",
+    "107",
+    "108",
     "102",
     "095",
     "096",
@@ -75,5 +77,34 @@
     "104",
     "105",
     "106"
-  ]
+  ],
+  "challenge": {
+    "verdict": "QUESTION",
+    "points": [
+      {
+        "q": "102: drop the 6-Image LRU (Chromium 53 holds bytes not decoded bitmaps; the browser cache already covers returns) and preload only neighbours whose art is already held?",
+        "evidence": "masthead.ts:46-47,56,76,79-82; art.ts:171-174",
+        "if": "102 step 2 and DoD change",
+        "answer": null
+      },
+      {
+        "q": "Split 094 (pagedefs+rowFetch / row ids / cold start); sources added when first used",
+        "evidence": "094 scope; browse.ts:1048,1144,1260",
+        "if": "094, 107, 108",
+        "answer": "Orchestrator: split \u2014 094, 107 (row ids), 108 (cold start); rowFetch grows per task, 098 retires the last loader."
+      },
+      {
+        "q": "103: screens only, with leave() and refresh on return",
+        "evidence": "app.ts:41-47,95-97,104-107",
+        "if": "103 command shape",
+        "answer": "Orchestrator: applied."
+      },
+      {
+        "q": "files gaps: deckpick.ts, sidebar.ts (row ids); hud.ts, rail.ts (102)",
+        "evidence": "browse.ts ~427,494,498; sidebar.ts:85,153",
+        "if": "add files",
+        "answer": "Orchestrator: added to 107 and 102."
+      }
+    ]
+  }
 }

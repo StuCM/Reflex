@@ -15,6 +15,8 @@ files:
   - src/screen/page.ts
   - src/screen/browse.ts
   - src/data/art.ts
+  - src/view/hud.ts
+  - src/view/rail.ts
   - index.html
   - css/hero.css
   - css/browse.css
