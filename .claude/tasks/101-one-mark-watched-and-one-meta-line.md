@@ -12,6 +12,7 @@ files:
   - src/rules/hero.ts
   - src/rules/library.ts
   - src/screen/browse.ts
+  - src/screen/deckpick.ts
   - src/screen/detail.ts
   - src/screen/showpage.ts
   - src/view/masthead.ts
@@ -45,7 +46,7 @@ updates), and the hero's "year · cert · runtime · ★ rating" line is built b
 runtime format.
 
 ## Why now
-`docs/architecture-review.md` on feat/v2 (2026-11-30), agreed with Stuart 2026-12-01. Problems 4 and 5: mark watched exists three times (browse.ts:1453, detail.ts:567,
+`docs/architecture-review.md` on feat/v2 (2026-11-30), agreed with Stuart 2026-12-01. Problems 4 and 5: mark watched exists three times (now `src/screen/deckpick.ts` after 100, was browse.ts:1453; detail.ts:567,
 showpage.ts:858), only browse's drops the item from the deck; the meta line is built three ways and runtime reads
 "1h 05m" (masthead.ts:101) vs "1h 5m" (detail.ts:785).
 
