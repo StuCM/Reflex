@@ -71,6 +71,9 @@ After 103 (the navigation stack: grids and their pages are pushed commands, Back
 - Board comparison: `npm run dev -- --port <n>` in the worktree serves `http://localhost:<n>/designs/v2/<Board>.dc.html`; read rects at 1920×1080, walking shadowRoots. Stop the server before you finish.
 - Many smoke areas find rows, buttons and captions by position or text; every `dev/smoke*.js` is in `files:` so fix such steps rather than blocking.
 
+## Last loader
+With Servers on `loadPage`, no browse loader other than `loadPage`/`rowFetch` remains (search keeps its own module) — check it in review.
+
 ## Definition of done
 - [ ] Servers → server → library → that library's rows, and Back steps out each level (smoke, positive counts).
 - [ ] the gate passes (`crew gate .claude/tasks/098-servers-in-a-grid.md`)
