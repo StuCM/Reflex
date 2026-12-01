@@ -4,22 +4,16 @@
    own totals and walks them in title order only as far as you scroll. */
 import {
   collectionItems as plexCollectionItems,
-  hideFromDeck as plexHideFromDeck,
   sectionHubs,
   items as plexItems,
-  scrobble as plexScrobble,
-  unscrobble as plexUnscrobble,
-  search as plexSearch,
   tmdbId as plexTmdbId,
 } from '../api/plex/library';
 import { autoplayLabel, cycleAutoplay } from './player';
 import { cycleTheme, themeLabel } from './showpage';
 import { identity } from '../rules/identity';
 
-interface DeckJob {
-  entry: PlexItem;
-  copies: PlexItem[];
-}
+import * as deckpick from './deckpick';
+import * as search from './search';
 import * as cached from '../data/cached';
 import * as devices from '../data/devices';
 import { report as panelReport } from '../core/panel';
@@ -29,7 +23,6 @@ import settings from '../core/config';
 import * as saved from './pages';
 import * as router from './router';
 import * as masthead from '../view/masthead';
-import * as glyphs from '../view/glyphs';
 import { createHold } from '../view/hold';
 import * as menu from '../view/menu';
 import * as merge from '../data/merge';
@@ -58,10 +51,6 @@ function must(id: string): HTMLElement {
 }
 
 const browseView = must('browse');
-const searchInput = must('search-input') as HTMLInputElement;
-const hintLine = must('browse-hint');
-const confirmHost = must('confirm');
-const holdHost = must('hold-menu');
 
 interface BrowseSection {
   title: string;
@@ -98,10 +87,6 @@ let wantRow = 0;
 let mode: Mode = 'library';
 /** The one showing, while mode is 'collection'. */
 let collectionTitle = '';
-/** Rows parked while showing search results. */
-let savedRows: Row[] | null = null;
-/** Non-null while the results page is showing. */
-let searchQuery: string | null = null;
 /** Bumps on any row change, kills stale paints. */
 let generation = 0;
 let pageTimer: ReturnType<typeof setTimeout> | null = null;
@@ -111,18 +96,8 @@ const RESOLVE_HOLD = 420; // the stillness the backdrop also waits for
 const MAX_SEEDS = 8; // titles the recommended row is built from
 let options: BrowseOptions = {};
 
-let picking = false; // green has the deck row in select mode
-/** The entries picked, while it has. */
-let picks: PlexItem[] = [];
-let pickAt = -1; // the row that is happening on
-let pickTitle = ''; // and what it was called
-
-const RESULTS_PER_ROW = 10;
 const WATCHING = saved.WATCHING;
 const isDeckRow = saved.isDeckRow;
-/* KEY carries red, which search already uses; green is free on this
-   screen and is the only other key the Magic Remote's siblings all have. */
-const GREEN = 404;
 
 /* One section per kind of thing this app can play, whatever the servers call
    their libraries. Music and photos are neither, so they are left out. */
@@ -134,20 +109,17 @@ const SECTION_ORDER: ('movie' | 'show')[] = ['movie', 'show'];
 
 export function init(chosen: BrowseOptions) {
   options = chosen;
-  /* Enter from the on-screen keyboard arrives on the input, not the document.
-     It must not go on to reach the browse key handler: runSearch switches
-     back to the browse view synchronously, so by the time the event bubbled
-     up it would read as OK on whatever was focused before the search. */
-  searchInput.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.keyCode !== KEY.OK) return;
-      event.preventDefault();
-      event.stopPropagation();
-      runSearch();
+  search.init({
+    rows: () => rows,
+    show: (shown) => {
+      rows = shown;
+      rowIndex = 0;
+      render();
     },
-    false,
-  );
+    render,
+    guard: generationGuard,
+  });
+  deckpick.init({ rows: () => rows, focusedItem, render, drop: dropFromDeck, onDeck: isOnDeck });
 }
 
 /* ---------- state the rest of the app asks about ---------- */
@@ -184,8 +156,8 @@ function generationGuard() {
 }
 
 export function render() {
-  browseView.classList.toggle('results', !!searchQuery);
-  const board = !searchQuery && (viewKey === 'movies' || viewKey === 'tv');
+  browseView.classList.toggle('results', search.active());
+  const board = !search.active() && (viewKey === 'movies' || viewKey === 'tv');
   /* Below the first row the hero becomes a band, except on Movies and TV. */
   browseView.classList.toggle('dense', !board && rowIndex !== 0);
   rail.render(rows, rowIndex, board);
@@ -195,7 +167,7 @@ export function render() {
   masthead.showFacts(focusedItem());
   const focused = focusedItem();
   if (focused) scheduleResolve(focused);
-  markPicks();
+  deckpick.mark();
   scheduleWalk();
 }
 
@@ -333,7 +305,7 @@ function menuKey(code: number): boolean {
   const tile = menubar.focused();
   if (code === KEY.OK && tile === 'search') {
     menubar.close();
-    openSearch();
+    search.open();
   } else if (code === KEY.OK && (tile === 'settings' || tile === 'servers')) {
     menubar.close();
     openSidebar();
@@ -347,7 +319,8 @@ function menuKey(code: number): boolean {
 /* Select mode renames the row, so while it is on the row is known by where it
    is rather than by what it says. */
 function watchingRowIndex(): number {
-  if (picking) return pickAt;
+  const picked = deckpick.rowAt();
+  if (picked >= 0) return picked;
   const focused = rows[rowIndex];
   if (focused && isDeckRow(focused)) return rowIndex;
   return rows.findIndex(isDeckRow);
@@ -370,119 +343,6 @@ function showWatching(type: string | null) {
   render();
 }
 
-/* ---------- clearing Continue watching ----------
-
-   The row grows and never shrinks, and Plex's own way out is marking things
-   watched — which for a series two seasons in means losing the fact that you
-   have seen two. So an item is hidden where the server can, and only where it
-   cannot is the user asked to mark it watched instead. Nothing goes without a
-   confirmation, and nothing leaves the row before the server has agreed. */
-
-function pickIndex(item: PlexItem): number {
-  const wanted = identity(item);
-  for (let i = 0; i < picks.length; i++) if (identity(picks[i]) === wanted) return i;
-  return -1;
-}
-
-/* Amber on tiles the rail has already drawn. The row model knows nothing
-   about a mode that lasts seconds, and Rail owns no state to teach. */
-function markPicks() {
-  const tiles = document.querySelectorAll('#rows .tile');
-  tiles.forEach((element) => {
-    const tile = element as RailTileElement;
-    tile.classList.toggle('picked', !!(picking && tile._item && pickIndex(tile._item) >= 0));
-  });
-}
-
-function paintPicking() {
-  const row = rows[pickAt];
-  if (!row || row.kind !== 'list') return;
-  /* A new row object rather than a renamed one: the rail repaints a label
-     only when the row it is handed changes identity. */
-  const renamed = rowModel.list(
-    picking ? `Select to remove — ${picks.length} picked` : pickTitle,
-    row.items,
-  );
-  renamed.focus = row.focus;
-  rows[pickAt] = renamed;
-  hintLine.textContent =
-    '◀ ▶ move  ·  OK picks one  ·  green removes what is picked  ·  ' +
-    'BACK leaves it all as it was';
-  hintLine.classList.toggle('hidden', !picking);
-  render();
-}
-
-function startPicking() {
-  const at = watchingRowIndex();
-  if (at < 0 || at !== rowIndex) {
-    toast('Green clears things out of Continue watching');
-    return;
-  }
-  if (!rows[at]?.total) {
-    toast('Nothing part-watched to remove');
-    return;
-  }
-  picking = true;
-  pickAt = at;
-  pickTitle = rows[at]?.title ?? WATCHING;
-  picks = [];
-  paintPicking();
-}
-
-function stopPicking() {
-  if (!picking) return;
-  picking = false;
-  picks = [];
-  paintPicking();
-}
-
-function togglePick() {
-  const item = focusedItem();
-  let at;
-  if (!item) return;
-  at = pickIndex(item);
-  if (at >= 0) picks.splice(at, 1);
-  else picks.push(item);
-  paintPicking();
-}
-
-/* The confirmation, in the shared menu shell — a title saying what will
-   happen and to how many, the action, and Cancel. Cancel is what it lands on:
-   the action is one key away and never the default. */
-function askThen(count: number, action: string, run: () => void) {
-  const hide = action === 'hide';
-  menu.open({
-    host: confirmHost,
-    tabs: [
-      {
-        label: hide ? `Remove ${count} from Continue watching` : `Mark ${count} watched`,
-        note: hide
-          ? 'They stay part-watched.'
-          : 'This server cannot hide them. Marking a show watched marks ' + 'every episode.',
-        rows: () => {
-          return [
-            { label: hide ? 'Remove them' : 'Mark them watched', value: 'go' },
-            { label: 'Cancel', on: true, value: null },
-          ];
-        },
-      },
-    ],
-    onChoose: (value: unknown) => {
-      if (value === 'go') run();
-    },
-    onClose: render,
-  });
-}
-
-/* Marking an episode watched only advances the deck to the next episode, so
-   the series stays in the row. Its show is what removes it — and marks every
-   episode of it, which is why this path is confirmed in exactly those
-   words. */
-function watchedKey(copy: PlexItem): string {
-  if (copy.type === 'episode' && copy.grandparentRatingKey) return copy.grandparentRatingKey;
-  return copy.ratingKey;
-}
-
 /* Out of the row and out of the cache, so a reload does not bring it back.
    ponytail: the whole section's cached rows go rather than the one row —
    Continue watching is per account and so sits in every section's entry, and
@@ -493,105 +353,11 @@ function dropFromDeck(entry: PlexItem) {
   deckItems = deckItems.filter((held) => identity(held) !== gone);
   sections.concat(homeSection ?? []).forEach((section) => void cached.rows.drop(section.title));
   rows.forEach((current, at) => {
-    if (current.kind !== 'list' || !(isDeckRow(current) || (picking && at === pickAt))) return;
+    if (current.kind !== 'list' || !(isDeckRow(current) || at === deckpick.rowAt())) return;
     const items = current.items.filter((held) => identity(held) !== gone);
     const row = rowModel.list(current.title, items);
     row.focus = clamp(current.focus, 0, Math.max(0, row.total - 1));
     rows[at] = row;
-  });
-}
-
-/* A job is an entry and the copies of it still to be dealt with — a film on
-   both servers is still in the row if only one of them is told, and a copy
-   that has already been hidden must not then be marked watched as well. */
-function jobFor(entry: PlexItem): DeckJob {
-  const folded = (entry as merge.Folded)._folded ?? [];
-  const copies = merge.sources(entry);
-  folded.forEach((item) => copies.push(...merge.sources(item)));
-  return { entry: entry, copies };
-}
-
-/* The entry leaves the row only once every copy of it has gone; whatever a
-   server would not hide comes back as `copies` for the caller to ask about. */
-interface ClearResult {
-  ok?: boolean;
-  needsWatched?: boolean;
-  copies?: PlexItem[];
-}
-
-function clearFromDeck(job: DeckJob, action: string): Promise<ClearResult> {
-  return Promise.all(
-    job.copies.map((copy) => {
-      const server = servers.of(copy);
-      if (!server) return Promise.resolve(false);
-      if (action !== 'watched') return plexHideFromDeck(server, copy.ratingKey);
-      return plexScrobble(server, watchedKey(copy)).then(() => true);
-    }),
-  ).then(
-    (done): ClearResult => {
-      const refused = job.copies.filter((_copy, at) => !done[at]);
-      if (refused.length) return { needsWatched: true, copies: refused };
-      dropFromDeck(job.entry);
-      return { ok: true };
-    },
-    (error: Error): ClearResult => {
-      debug(`clear: ${error.message}`);
-      return { ok: false };
-    },
-  );
-}
-
-/* Clear a list of jobs, asking again about only the copies the server would
-   not hide. A server that refuses both leaves its item in the row and says
-   so. */
-function clearAll(jobs: DeckJob[], action: string, after?: () => void) {
-  Promise.all(
-    jobs.map((job) => {
-      return clearFromDeck(job, action);
-    }),
-  ).then((results) => {
-    const again: DeckJob[] = [];
-    let failed = 0;
-    results.forEach((result, at) => {
-      const job = jobs[at];
-      if (result.ok || !job) return;
-      if (result.needsWatched) again.push({ entry: job.entry, copies: result.copies ?? [] });
-      else failed++;
-    });
-    if (picking) {
-      picks = again.map((job) => job.entry);
-      paintPicking();
-    } else render();
-    if (failed) {
-      toast(`${failed}${failed === 1 ? ' was' : ' were'} refused — still in the row`);
-    }
-    if (again.length) {
-      askThen(again.length, 'watched', () => {
-        clearAll(again, 'watched', after);
-      });
-      return;
-    }
-    stopPicking();
-    if (after) after();
-  });
-}
-
-/* Green a second time: confirm everything picked. */
-function confirmPicks() {
-  const chosen = picks.map(jobFor);
-  if (!chosen.length) {
-    toast('Nothing picked — OK picks the tile you are on');
-    return;
-  }
-  askThen(chosen.length, 'hide', () => {
-    clearAll(chosen, 'hide');
-  });
-}
-
-/* The same action for one title, from its own page. */
-export function clearOne(entry: PlexItem, after?: () => void) {
-  askThen(1, 'hide', () => {
-    clearAll([jobFor(entry)], 'hide', after);
   });
 }
 
@@ -606,9 +372,18 @@ export function isOnDeck(item: PlexItem | null | undefined): boolean {
   return false;
 }
 
+function startPicking() {
+  const at = watchingRowIndex();
+  if (at < 0 || at !== rowIndex) {
+    toast('Green clears things out of Continue watching');
+    return;
+  }
+  deckpick.start(at);
+}
+
 function activate(choice: { kind: string; index?: number; row?: number; type?: string | null }) {
   if (choice.kind === 'search') {
-    openSearch();
+    search.open();
     return;
   }
   if (choice.kind === 'watching') {
@@ -714,9 +489,7 @@ function reset(newMode: Mode) {
   watchingType = null;
   /* The rows the mode was over are gone, so it goes with them rather than
      counting picks nobody can see. */
-  picking = false;
-  picks = [];
-  hintLine.classList.add('hidden');
+  deckpick.reset();
   render();
 }
 
@@ -729,7 +502,7 @@ function snapshotKey(): string {
 
 /* The page on screen, put by for when it is come back to. A page that has not finished loading has loadedAt 0 and is not kept. */
 function keepPage() {
-  if (searchQuery !== null || !rows.length || loadingRow) return;
+  if (search.active() || !rows.length || loadingRow) return;
   if (mode !== 'library' && !loadedAt) return;
   saved.keep(snapshotKey(), { rows, rowIndex, deckItems, loadedAt, held: keepHeld });
 }
@@ -839,11 +612,12 @@ function primeTotals(row: Row | undefined, isCurrent: () => boolean) {
    parked the rows, and those are the ones that get the new deck. */
 function landDeck(deck: PlexItem[]) {
   const tmdbPage = viewKey === 'movies' || viewKey === 'tv';
-  if (picking || mode !== 'library') return;
+  if (deckpick.rowAt() >= 0 || mode !== 'library') return;
   if (tmdbPage) return viewKey === 'tv' ? landNext(deck) : undefined;
   deckItems = deck;
-  const parked = searchQuery !== null && savedRows !== null;
-  const target = (parked ? savedRows : rows) ?? rows;
+  const held = search.parkedRows();
+  const parked = held !== null;
+  const target = held ?? rows;
   const placed = saved.placeDeck(target, deckCut(), parked || loadingRow ? -1 : rowIndex);
   if (!placed.changed) return;
   if (!parked && !loadingRow) rowIndex = placed.focus;
@@ -901,7 +675,7 @@ function loadView(name: string, allowFetch: boolean, focusRow?: number) {
   keepPage();
   const here = mode === 'library' && viewKey === name;
   /* Asking again for the page on screen leaves it there until the answer lands. */
-  const stay = here && rows.length > 0 && !loadingRow && !picking && searchQuery === null;
+  const stay = here && rows.length > 0 && !loadingRow && deckpick.rowAt() < 0 && !search.active();
   const page = here ? undefined : saved.recall(name);
   viewKey = name;
   const withAll = hasAll(name);
@@ -1297,106 +1071,13 @@ function leaveMode() {
   return true;
 }
 
-/* ---------- search ---------- */
-
-function openSearch() {
-  showView('search');
-  searchInput.value = '';
-  /* webOS raises its own on-screen keyboard when an input takes focus —
-     no need to build a letter grid. */
-  setTimeout(() => {
-    searchInput.focus();
-  }, 50);
-}
-
-function closeSearch() {
-  searchInput.blur();
-  showView('browse');
-  render();
-}
-
-/* Results land on their own page, not back on the library rows — laid out as
-   a grid of RESULTS_PER_ROW using the same row machinery. Both servers are
-   asked, and a film on both appears once. */
-function runSearch() {
-  const query = searchInput.value.trim();
-  if (!query) {
-    closeSearch();
-    return;
-  }
-  searchInput.blur();
-  showView('browse');
-  toast('Searching…');
-  const isCurrent = generationGuard();
-  Promise.all(
-    servers.all().map((server) => {
-      return plexSearch(server, query);
-    }),
-  )
-    .then((perServer) => {
-      if (!isCurrent()) return;
-      const found = merge.lists(perServer);
-      if (!savedRows) savedRows = rows;
-      searchQuery = query;
-      const noun = countNoun(found);
-      /* The results page has no chips to head it any more, so the first row's
-       own title carries what was asked, what came back, and the way out. */
-      const header = query + '  ·  ' + found.length + ' ' + noun + '  ·  BACK to library';
-      rows = [];
-      for (let i = 0; i < found.length; i += RESULTS_PER_ROW) {
-        rows.push(rowModel.list(i === 0 ? header : '', found.slice(i, i + RESULTS_PER_ROW)));
-      }
-      if (!rows.length) rows = [rowModel.list(header, [])];
-      rowIndex = 0;
-      render();
-      debug(`search "${query}": ${found.length} ${noun}`);
-    })
-    .catch((error: Error) => {
-      message('Search failed', error.message);
-    });
-}
-
-/* "3 films", "1 show", or "7 results" when it is both. Saying "films" over a
-   list that is half shows is the kind of small lie that makes a screen feel
-   untrustworthy. */
-function countNoun(found: PlexItem[]): string {
-  const shows = found.filter((item) => item.type === 'show').length;
-  const films = found.length - shows;
-  if (shows && films) return 'results';
-  if (shows) return `show${shows === 1 ? '' : 's'}`;
-  return `film${films === 1 ? '' : 's'}`;
-}
-
-/* Back out of a results list to the rows we parked. */
-function clearResults() {
-  if (!savedRows) return false;
-  rows = savedRows;
-  savedRows = null;
-  searchQuery = null;
-  rowIndex = 0;
-  render();
-  return true;
-}
-
 /* ---------- keys ---------- */
-
-/* The search view: the system keyboard owns every key, OK included — pressing
-   OK picks a letter. Only Back is ours; Enter is handled on the input.
-   Backspace passes `isBack` but is the keyboard's delete key here. */
-export function searchKey(code: number): boolean {
-  if (code === KEY.BACKSPACE) return false;
-  if (isBack(code)) {
-    closeSearch();
-    return true;
-  }
-  return false;
-}
 
 /* A tap opens the film; holding OK on a film offers to change its watched
    state. Anything else held is a tap. */
 const okHold = createHold(openFocused, () => {
   const chosen = focusedItem();
-  if (chosen && chosen.type === 'movie') openFilmMenu(chosen);
+  if (chosen && chosen.type === 'movie') deckpick.openFilmMenu(chosen);
   else {
     okHold.cancel(); // the release will go to the page this opens
     openFocused();
@@ -1406,77 +1087,6 @@ const okHold = createHold(openFocused, () => {
 function openFocused() {
   const chosen = focusedItem();
   if (chosen && options.onOpen) options.onOpen(chosen);
-}
-
-function openFilmMenu(film: PlexItem) {
-  const tile = browseView.querySelector('.tile.on') as HTMLElement | null;
-  if (!tile) return;
-  browseView.classList.add('holding');
-  menu.open({
-    host: holdHost,
-    head: { kicker: film.year ? String(film.year) : 'Film', title: film.title ?? '' },
-    tabs: [
-      {
-        label: '',
-        rows: () => {
-          const list = [
-            { icon: glyphs.watched, label: 'Mark watched', value: 'watched' },
-            { icon: glyphs.watched, label: 'Mark unwatched', value: 'unwatched' },
-          ];
-          if (isOnDeck(film)) {
-            list.push({
-              icon: glyphs.remove,
-              label: 'Remove from Continue watching',
-              value: 'hide',
-            });
-          }
-          return list;
-        },
-      },
-    ],
-    onChoose: (value: unknown) => {
-      if (value === 'hide') clearOne(film);
-      else if (value) setWatched(film, value === 'watched');
-    },
-    onClose: () => {
-      browseView.classList.remove('holding');
-      render();
-    },
-  });
-  const box = tile.getBoundingClientRect();
-  const at = menu.holdMenuAt(box.left, box.top, holdHost.offsetHeight);
-  holdHost.style.setProperty('--menu-left', `${at.left}px`);
-  holdHost.style.setProperty('--menu-top', `${at.top}px`);
-}
-
-/* Every copy, because each server keeps its own watch state. */
-function setWatched(film: PlexItem, watched: boolean) {
-  const writes: Promise<unknown>[] = [];
-  jobFor(film).copies.forEach((copy) => {
-    const server = servers.of(copy);
-    if (!server) return;
-    writes.push(
-      watched ? plexScrobble(server, copy.ratingKey) : plexUnscrobble(server, copy.ratingKey),
-    );
-  });
-  if (!writes.length) {
-    toast('No server to mark it on');
-    return;
-  }
-  void Promise.all(writes).then(
-    () => {
-      const seen = film as { viewCount?: number; viewOffset?: number };
-      seen.viewCount = watched ? 1 : 0;
-      seen.viewOffset = 0;
-      if (watched && isOnDeck(film)) dropFromDeck(film);
-      render();
-      toast(watched ? 'Marked watched' : 'Marked unwatched');
-    },
-    (error: Error) => {
-      debug(`watched: ${error.message}`);
-      toast('Could not change it');
-    },
-  );
 }
 
 /** OK acts on release, so a hold can open the film menu instead. */
@@ -1491,6 +1101,7 @@ export function key(code: number): boolean {
   if (sidebar.isOpen()) return sidebar.key(code);
   if (menubar.isOpen()) return menuKey(code);
 
+  if (deckpick.key(code)) return true;
   let row = focusedRow();
   const K = KEY;
 
@@ -1508,39 +1119,29 @@ export function key(code: number): boolean {
       }
       break;
     case K.UP:
-      if (picking) break;
       if (rowIndex > 0) {
         rowIndex--;
         render();
       } else menubar.open(pageId(), rows[0]?.title ?? '');
       break;
     case K.DOWN:
-      if (!picking && rowIndex < rows.length - 1) {
+      if (rowIndex < rows.length - 1) {
         rowIndex++;
         render();
       }
       break;
     case K.OK:
-      if (picking) {
-        togglePick();
-        break;
-      }
       okHold.down();
       break;
     case K.RED: // red, on remotes that have it
-      openSearch();
+      search.open();
       break;
-    case GREEN: // enter the mode, then confirm it
-      if (picking) confirmPicks();
-      else startPicking();
+    case deckpick.GREEN:
+      startPicking();
       break;
     default:
       if (!isBack(code)) return false;
-      if (picking) {
-        stopPicking();
-        break;
-      }
-      if (!clearResults() && !leaveMode()) options.onExit?.();
+      if (!search.back() && !leaveMode()) options.onExit?.();
       break;
   }
   return true;
