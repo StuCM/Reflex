@@ -51,17 +51,18 @@ function sameItem(one: PlexItem, two: PlexItem): boolean {
    that keeps the focus on the same item. */
 export function refreshed(
   shown: Row[],
-  fresh: { title: string; items: PlexItem[]; sub?: string },
+  fresh: { id: string; title: string; items: PlexItem[]; sub?: string },
 ): Row {
-  const old = shown.find((row) => row.kind === 'list' && row.title === fresh.title);
-  if (!old || old.kind !== 'list') return rowModel.list(fresh.title, fresh.items, fresh.sub);
+  const old = shown.find((row) => row.kind === 'list' && row.id === fresh.id);
+  if (!old || old.kind !== 'list')
+    return rowModel.list(fresh.id, fresh.title, fresh.items, fresh.sub);
   if (
     old.items.length === fresh.items.length &&
     old.items.every((item, at) => sameItem(item, fresh.items[at]!))
   ) {
     return old;
   }
-  const row = rowModel.list(fresh.title, fresh.items, fresh.sub);
+  const row = rowModel.list(fresh.id, fresh.title, fresh.items, fresh.sub);
   const was = old.items[old.focus];
   const moved = was ? fresh.items.findIndex((item) => sameItem(was, item)) : -1;
   row.focus = moved >= 0 ? moved : Math.min(old.focus, Math.max(0, row.total - 1));
@@ -71,7 +72,9 @@ export function refreshed(
 /* Both servers offer a "Recently Added"; they are one row, deduplicated.
    Order within it is first-seen, which keeps each server's own ordering
    intact rather than inventing a ranking across them. */
-export function mergeHubs(perPart: PlexHub[][]): { title: string; items: PlexItem[] }[] {
+export function mergeHubs(
+  perPart: PlexHub[][],
+): { id: string; title: string; items: PlexItem[] }[] {
   const byTitle: Record<string, PlexItem[][]> = {};
   const order: string[] = [];
   perPart.forEach((hubs) => {
@@ -84,7 +87,7 @@ export function mergeHubs(perPart: PlexHub[][]): { title: string; items: PlexIte
     });
   });
   return order
-    .map((title) => ({ title, items: merge.lists(byTitle[title] ?? []) }))
+    .map((title) => ({ id: `hub:${title}`, title, items: merge.lists(byTitle[title] ?? []) }))
     .filter((hub) => hub.items.length > 0);
 }
 
@@ -124,19 +127,25 @@ export function fetchDeck(reachable: PlexServer[], fresh: boolean): Promise<Plex
 
 export const WATCHING = 'Continue watching';
 export const NEXT_TITLE = 'Your next episodes';
+export const WATCHING_ID = 'watching';
+export const NEXT_ID = 'next';
 const NEXT_SUB = 'Shows you are watching';
 
 /** Whether a row is one of the two the deck is drawn as. */
-export function isDeckRow(row: { title: string }): boolean {
-  return row.title === WATCHING || row.title === NEXT_TITLE;
+export function isDeckRow(row: { id: string }): boolean {
+  return row.id === WATCHING_ID || row.id === NEXT_ID;
 }
 
 /** The deck as the rows Home draws, an empty half left out. */
-export function deckRows(deck: PlexItem[]): { title: string; items: PlexItem[]; sub?: string }[] {
+export function deckRows(
+  deck: PlexItem[],
+): { id: string; title: string; items: PlexItem[]; sub?: string }[] {
   const { films, episodes } = splitDeck(deck);
-  const out: { title: string; items: PlexItem[]; sub?: string }[] = [];
-  if (films.length) out.push({ title: WATCHING, items: films });
-  if (episodes.length) out.push({ title: NEXT_TITLE, items: episodes, sub: NEXT_SUB });
+  const out: { id: string; title: string; items: PlexItem[]; sub?: string }[] = [];
+  if (films.length) out.push({ id: WATCHING_ID, title: WATCHING, items: films });
+  if (episodes.length) {
+    out.push({ id: NEXT_ID, title: NEXT_TITLE, items: episodes, sub: NEXT_SUB });
+  }
   return out;
 }
 
@@ -148,9 +157,9 @@ export function placeDeck(
 ): { changed: boolean; focus: number } {
   const halves = deckRows(deck);
   let changed = false;
-  [WATCHING, NEXT_TITLE].forEach((title) => {
-    const half = halves.find((one) => one.title === title);
-    const at = held.findIndex((row) => row.title === title);
+  [WATCHING_ID, NEXT_ID].forEach((id) => {
+    const half = halves.find((one) => one.id === id);
+    const at = held.findIndex((row) => row.id === id);
     if (at >= 0 && !half) {
       held.splice(at, 1);
       if (focus > at) focus--;
@@ -161,8 +170,8 @@ export function placeDeck(
       held[at] = row;
       changed = true;
     } else if (half) {
-      const place = title === WATCHING ? 0 : held.findIndex((row) => row.title === WATCHING) + 1;
-      held.splice(place, 0, rowModel.list(title, half.items, half.sub));
+      const place = id === WATCHING_ID ? 0 : held.findIndex((row) => row.id === WATCHING_ID) + 1;
+      held.splice(place, 0, rowModel.list(id, half.title, half.items, half.sub));
       if (place <= focus && held.length > 1) focus++;
       changed = true;
     }

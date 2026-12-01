@@ -12,7 +12,7 @@ test('row model', () => {
 
   /* ---- list rows hold their items outright ---- */
 
-  var list = Rows.list('Continue watching', [{ title: 'A' }, { title: 'B' }]);
+  var list = Rows.list('watching', 'Continue watching', [{ title: 'A' }, { title: 'B' }]);
   assert.strictEqual(list.total, 2);
   assert.strictEqual(list.focus, 0);
   assert.strictEqual(Rows.itemAt(list, 1).title, 'B');
@@ -23,7 +23,7 @@ test('row model', () => {
 
   var twelve = [];
   for (var place = 0; place < 12; place++) twelve.push({ title: 'R' + place });
-  var top = Rows.ranked('Top 10 today', twelve, 'Most watched in your region');
+  var top = Rows.ranked('top', 'Top 10 today', twelve, 'Most watched in your region');
   assert.strictEqual(top.kind, 'list');
   assert.strictEqual(top.ranked, true);
   assert.strictEqual(top.total, 10);
@@ -43,7 +43,7 @@ test('row model', () => {
     return out;
   }
 
-  var paged = Rows.paged('Trending', films(0, 12), 2, 3);
+  var paged = Rows.paged('trending', 'Trending', films(0, 12), 2, 3);
   assert.strictEqual(paged.kind, 'paged');
   assert.strictEqual(paged.total, 12);
   assert.strictEqual(Rows.itemAt(paged, 11).title, 'T11');
@@ -55,7 +55,7 @@ test('row model', () => {
   assert.strictEqual(Rows.wantsMore(paged), false, 'one request in flight per row');
   paged.asking = false;
   assert.strictEqual(Rows.wantsMore(list), false, 'a list row never asks');
-  var farFrom = Rows.paged('Far', films(0, 100), 2, 3);
+  var farFrom = Rows.paged('far', 'Far', films(0, 100), 2, 3);
   assert.strictEqual(Rows.wantsMore(farFrom), false, 'focus far from the end');
   farFrom.focus = 80;
   assert.strictEqual(Rows.wantsMore(farFrom), true, 'and near it');
@@ -90,7 +90,7 @@ test('row model', () => {
     };
   }
 
-  var row = Rows.merged('All films', [{ server: MAIN, key: '1' }], function (part, offset) {
+  var row = Rows.merged('all', 'All films', [{ server: MAIN, key: '1' }], function (part, offset) {
     fetched.push(offset);
     var out = [],
       i;
@@ -146,4 +146,25 @@ test('row model', () => {
       console.error((e && e.stack) || e);
       process.exit(1);
     });
+});
+
+test('rows with the same title are told apart by id', async () => {
+  const { refreshed } = await import('../src/screen/pages');
+  const one = Rows.list('a', 'Trending', [{ title: 'A', ratingKey: '1' }]);
+  const two = Rows.list('b', 'Trending', [{ title: 'B', ratingKey: '2' }]);
+  const shown: Row[] = [one, two];
+  const same = refreshed(shown, {
+    id: 'b',
+    title: 'Trending',
+    items: [{ title: 'B', ratingKey: '2' }],
+  });
+  assert.strictEqual(same, two);
+  const changed = refreshed(shown, {
+    id: 'a',
+    title: 'Trending',
+    items: [{ title: 'C', ratingKey: '3' }],
+  });
+  assert.notStrictEqual(changed, one);
+  assert.strictEqual(changed.id, 'a');
+  assert.strictEqual((changed as ListRow).items[0]!.ratingKey, '3');
 });

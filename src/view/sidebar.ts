@@ -30,7 +30,7 @@ interface SidebarRow {
 
 interface Section {
   title: string;
-  categories?: string[];
+  categories?: { id: string; title: string }[];
   current?: boolean;
 }
 
@@ -160,8 +160,8 @@ function build(): SidebarRow[] {
     categories.forEach((category, row) => {
       /* Continue watching has its own entry above, and every section builds
          one — listing them all is the duplication this is rid of. */
-      if (category === 'Continue watching') return;
-      out.push({ label: category, kind: 'row', index: position, row, sub: true });
+      if (category.id === 'watching') return;
+      out.push({ label: category.title, kind: 'row', index: position, row, sub: true });
     });
   });
   return out.concat(modes());

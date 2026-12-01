@@ -146,14 +146,14 @@ module.exports = function (h) {
           };
           req.onsuccess = function () {
             const tx = req.result.transaction('kv', 'readwrite');
-            tx.objectStore('kv').put(args.value, 'rows:' + args.section);
+            tx.objectStore('kv').put(args.value, 'rows:section:' + args.section);
             tx.oncomplete = function () {
               resolve(true);
             };
           };
         });
       },
-      { section: section, value: value },
+      { section: { Home: 'home', Movies: 'lib0', 'TV Shows': 'lib1' }[section], value: value },
     );
   }
 
@@ -213,7 +213,7 @@ module.exports = function (h) {
               const stale = row.items.slice(1).concat(row.items.slice(0, 1));
               if (titleOf(stale[0]) === expected) throw new Error('could not make a stale deck');
               return writeRows('Home', {
-                rows: [{ title: 'Continue watching', items: stale }],
+                rows: [{ id: 'watching', title: 'Continue watching', items: stale }],
               });
             })
             .then(function () {
@@ -341,7 +341,7 @@ module.exports = function (h) {
       .then(function () {
         return step('a deck half landing above the focus does not move it', async function () {
           const hit = await cachedRows('Home');
-          const films = hit.rows.find((r) => r.title === 'Continue watching');
+          const films = hit.rows.find((r) => r.id === 'watching');
           const hub = hit.rows.find((r) => r.title === 'Recently Added');
           assertEqual(!!(films && hub), true, 'a cached deck and a hub to keep');
           await writeRows('Home', { rows: [films, hub] });

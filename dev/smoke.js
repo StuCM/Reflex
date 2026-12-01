@@ -901,6 +901,12 @@ function drive(page, titles, port) {
   /* Whatever the browse screen has cached for a section's rows. Continue
      watching sits in every one of them, so a removal has to clear the lot or a
      reload paints the thing straight back. */
+  /* The cache key a section's rows are held under, from the name the steps use. */
+  function rowsKeyOf(section) {
+    const views = { Home: 'home', Movies: 'lib0', 'TV Shows': 'lib1' };
+    return 'rows:section:' + views[section];
+  }
+
   function cachedRows(section) {
     return page.evaluate(function (key) {
       return new Promise(function (resolve) {
@@ -918,7 +924,7 @@ function drive(page, titles, port) {
           };
         };
       });
-    }, 'rows:' + section);
+    }, rowsKeyOf(section));
   }
 
   /* A page held for under two minutes is shown again without asking, so a

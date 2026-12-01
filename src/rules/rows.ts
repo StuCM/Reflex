@@ -4,9 +4,10 @@
 import * as merge from '../data/merge';
 
 /** Items held outright. */
-export function list(title: string, items: PlexItem[], sub?: string): ListRow {
+export function list(id: string, title: string, items: PlexItem[], sub?: string): ListRow {
   const row: ListRow = {
     kind: 'list',
+    id,
     title,
     items,
     total: items.length,
@@ -17,14 +18,15 @@ export function list(title: string, items: PlexItem[], sub?: string): ListRow {
 }
 
 /** A Top 10: the first ten of `items`, marked ranked. */
-export function ranked(title: string, items: PlexItem[], sub?: string): ListRow {
-  const row = list(title, items.slice(0, 10), sub);
+export function ranked(id: string, title: string, items: PlexItem[], sub?: string): ListRow {
+  const row = list(id, title, items.slice(0, 10), sub);
   row.ranked = true;
   return row;
 }
 
 /* A TMDB list asked for a page at a time; `next` is the page to ask for. */
 export function paged(
+  id: string,
   title: string,
   items: PlexItem[],
   next: number,
@@ -33,6 +35,7 @@ export function paged(
 ): PagedRow {
   const row: PagedRow = {
     kind: 'paged',
+    id,
     title,
     items,
     total: items.length,
@@ -46,9 +49,10 @@ export function paged(
 }
 
 /* parts: one per server section. fetch(part, offset) resolves { items, total }. */
-export function merged(title: string, parts: MergePart[], fetch: MergeFetch): MergeRow {
+export function merged(id: string, title: string, parts: MergePart[], fetch: MergeFetch): MergeRow {
   return {
     kind: 'merge',
+    id,
     title: title || 'All films',
     focus: 0,
     total: 0,

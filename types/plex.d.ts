@@ -212,6 +212,8 @@ interface MergeState {
 
 interface ListRow {
   kind: 'list';
+  /** Stable across renames and duplicate titles. */
+  id: string;
   title: string;
   /** The line under the title. */
   sub?: string;
@@ -224,6 +226,7 @@ interface ListRow {
 
 interface MergeRow {
   kind: 'merge';
+  id: string;
   title: string;
   focus: number;
   total: number;
@@ -233,6 +236,7 @@ interface MergeRow {
 
 interface PagedRow {
   kind: 'paged';
+  id: string;
   title: string;
   sub?: string;
   items: PlexItem[];

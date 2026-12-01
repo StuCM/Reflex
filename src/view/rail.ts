@@ -260,6 +260,7 @@ function adopt(rowElement: RailRowElement, row: Row, at: number): void {
   rowElement._row = at;
   rowElement._rowRef = row;
   rowElement._label.textContent = row.title;
+  rowElement.setAttribute('data-row', row.id);
   if (row.kind !== 'merge' && row.sub) rowElement._label.setAttribute('data-sub', row.sub);
   else rowElement._label.removeAttribute('data-sub');
   rowElement._tiles.forEach((tile) => {
