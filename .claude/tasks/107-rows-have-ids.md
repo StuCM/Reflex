@@ -1,11 +1,11 @@
 ---
 id: 107
 slug: rows-have-ids
-status: approved
+status: done
 branch: crew/107-rows-have-ids
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-page-component
 files:
   - src/screen/page.ts
@@ -33,6 +33,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: e3d4affabb4a3dafe5ad01761055a9f37843668f
+gateAt: 2026-12-01T12:44:31.150Z
 ---
 
 # Rows have stable ids, and everything that found a row by its title uses the id
@@ -77,5 +80,24 @@ moved there by 100), sidebar entries (sidebar.ts:85, :153), `noteCategories` (br
 - Orchestrator, after scope block: `src/screen/search.ts` added to `files:` (its two `rowModel.list` calls need ids). Accepted: `cached.rows` stays one entry per page or section, keyed by id (`page:<id>`, `section:<viewKey>`) with row ids inside, rather than one entry per row; orphaned title-keyed entries left as harmless. Re-gate, then review.
 
 ## Worker notes
+Unblocked; the BLOCKED note below is resolved. Round 1: crew-reviewer PASS (gate 201/201 on e3d4aff).
+Smoke fixes: `cachedRows` and deck `writeRows` take Home/Movies/TV Shows and key to `rows:section:home|lib0|lib1`; stale and cached deck rows carry `id: 'watching'`. Minor: a doc comment in dev/smoke.js now sits above `rowsKeyOf`, not `cachedRows`.
+BLOCKED: spec bug. `rowModel.list` now takes an id first, so the two search-result rows in `src/screen/search.ts`
+(lines ~99-101) must pass one (`search:<n>`). That file is not in `files:`, the gate's scope check fails on it, and
+I was refused permission to amend `files:`. Needs `src/screen/search.ts` added to `files:` (the only change there is
+the two `rowModel.list` calls), then re-run `crew gate` and review.
+
+Done on branch crew/107-rows-have-ids (commit 441d385), typecheck and test/rows.test.ts pass; full gate not reached.
+- types/plex.d.ts, src/rules/rows.ts: `id` on every row; list/ranked/paged/merged take it first.
+- src/view/rail.ts: `data-row` set in `adopt` on every reuse.
+- src/screen/pages.ts: WATCHING_ID/NEXT_ID; `isDeckRow`, `placeDeck`, `refreshed` match by id; hubs get `hub:<title>`.
+- src/screen/page.ts: `rowOf` takes the definition id.
+- src/screen/browse.ts: focus restore, landNext, sidebar categories ({id,title}), loading/all/collection/kids/discovery rows carry ids.
+- src/view/sidebar.ts: skips the deck entry by id.
+- src/screen/deckpick.ts: select-mode row keeps its id.
+- test/rows.test.ts: ids in calls; new test that two rows titled alike are refreshed independently.
+- Not done: `cached.rows` is still one entry per page/section (now `section:<view key>` instead of the section title,
+  `page:<id>` already), not per row as `<page id>:<row id>`: that needs the cache reshaped. Old title-keyed entries are
+  orphaned, not dropped. No smoke steps changed (none run yet).
 
 ## Graph writes proposed
