@@ -9,7 +9,7 @@ the top of `eslint.config.mjs`.
 
 This file is that table as prose. It is the register the follow-up tasks get
 written from; the config is the enforced copy, and the two are the same
-**eleven**.
+**nine**.
 
 ## What the layering actually permits
 
@@ -20,8 +20,8 @@ than the project wants:
   free, and the drawing code is the part that knows which tile is on screen.
   Three crossings stopped being debt.
 - **`view/` may not reach `api/`.** Opening a request from the drawing layer is
-  how calls nobody asked for get made. Still debt — though see below, because
-  neither of the two actually opens one.
+  how calls nobody asked for get made. The two that were there, `tmdbId`, were
+  a pure function in the wrong layer and have moved to `rules/library.ts`.
 - **`core/` may reach `api/`.** The debug beacon needs a request. One crossing
   stopped being debt. `import/no-cycle` still guards the pair.
 
@@ -62,18 +62,6 @@ so this is one crossing repeated, and one move fixes all five.
 - `src/api/plex/discovery.ts` — `servers.all`, `servers.set`, `servers.forget`
 - `src/api/plex/images.ts` — `servers.of`
 - `src/api/plex/library.ts` — `servers.stamp`
-
-### `view/` → `api/` (2) — move `tmdbId`, do not forgive it
-
-- `src/view/masthead.ts` — `library.tmdbId`
-- `src/view/rail.ts` — `library.tmdbId`
-
-`tmdbId` (`src/api/plex/library.ts:248`) finds a `tmdb://` guid or regexes the
-legacy `themoviedb://` form out of a string. It opens nothing. So `view/` is not
-reaching the network here despite the rule saying so — it is importing a pure
-function that is in the wrong layer. **Moving `tmdbId` to `rules/` removes both
-entries rather than forgiving them**, which makes this the cheapest item on the
-list and a better first task than it looks.
 
 ### `view/` → `screen/` (2)
 

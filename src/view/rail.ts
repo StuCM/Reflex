@@ -1,6 +1,6 @@
 /* Draws rows from a fixed pool: 4 row elements, 12 tiles each, whatever the
    library size. Owns no state — everything it needs is on the row model. */
-import { tmdbId } from '../api/plex/library';
+import { tmdbId } from '../rules/library';
 import { clamp } from '../core/ui';
 import * as art from '../data/art';
 import { railSub, railTitle } from '../rules/labels';

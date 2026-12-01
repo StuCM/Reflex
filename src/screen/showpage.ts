@@ -3,11 +3,7 @@
    is checked as you rest on it. Held, OK opens a menu against the card, which
    is why OK here acts on release. */
 import { photoUrl, posterUrl, themeUrl } from '../api/plex/images';
-import {
-  scrobble as plexScrobble,
-  tmdbId,
-  unscrobble as plexUnscrobble,
-} from '../api/plex/library';
+import { tmdbId } from '../api/plex/library';
 import { createHold } from '../view/hold';
 import * as tmdb from '../api/tmdb';
 import * as youtube from '../api/youtube';
@@ -16,11 +12,12 @@ import * as art from '../data/art';
 import * as cached from '../data/cached';
 import * as discovery from '../data/discovery';
 import * as guard from '../data/guard';
-import * as merge from '../data/merge';
 import * as meta from '../data/meta';
 import * as people from '../data/people';
 import * as servers from '../data/servers';
 import * as shows from '../data/shows';
+import * as watchedData from '../data/watched';
+import { runtimeText } from '../rules/hero';
 import { identity } from '../rules/identity';
 import { div, span, fill, put, must, svg } from '../view/dom';
 import * as glyphs from '../view/glyphs';
@@ -231,11 +228,6 @@ function creditLine(credit: TmdbFilm): string {
   return [credit.year, kind(credit)].filter(Boolean).join(' · ');
 }
 
-function hoursMinutes(total: number | null | undefined): string {
-  if (!total) return '';
-  return total < 60 ? `${total}m` : `${Math.floor(total / 60)}h ${total % 60}m`;
-}
-
 /* The cast board's hero is the focused actor, the actor board's the focused
    credit; neither has a service to name. */
 function peopleHero(): Hero | null {
@@ -269,7 +261,7 @@ function peopleHero(): Hero | null {
     title: credit.title,
     words: [
       [opened.name, credit.character, credit.year].filter(Boolean).join(' · '),
-      [credit.year, got?.certificate, hoursMinutes(got?.runtime)].filter(Boolean).join(' · '),
+      [credit.year, got?.certificate, runtimeText(got?.runtime)].filter(Boolean).join(' · '),
       credit.overview || got?.overview || '',
     ],
     pill: held ? 'On your server' : '',
@@ -1069,37 +1061,10 @@ function chose(value: string, episode: PlexItem): void {
   else openCopies();
 }
 
-/* Every copy, because each server keeps its own watch state — the same reason
-   the deck scrobbles each copy it clears rather than only the shown one. */
 async function setWatched(list: PlexItem[], watched: boolean): Promise<void> {
-  const write = watched ? plexScrobble : plexUnscrobble;
-  const writes: Promise<unknown>[] = [];
-  list.forEach((episode) => {
-    merge.sources(episode).forEach((copy) => {
-      const server = servers.of(copy);
-      if (server) writes.push(write(server, copy.ratingKey));
-    });
-  });
-  if (!writes.length) {
-    toast('No server to mark it on');
-    return;
-  }
   const mine = generation;
-  try {
-    await Promise.all(writes);
-  } catch (error) {
-    debug(`scrobble: ${(error as Error).message}`);
-    toast(watched ? 'Could not mark it watched' : 'Could not mark it unwatched');
-    return;
-  }
-  if (mine !== generation) return;
-  list.forEach((episode) => {
-    episode.viewCount = watched ? 1 : 0;
-    episode.viewOffset = 0;
-  });
+  if (!(await watchedData.setWatched(list, watched)) || mine !== generation) return;
   renderEpisodes();
-  if (!watched) toast('Marked unwatched');
-  else toast(list.length === 1 ? 'Marked watched' : `Marked ${list.length} episodes watched`);
 }
 
 function seasonsKey(code: number): void {

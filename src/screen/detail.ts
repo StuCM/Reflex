@@ -5,11 +5,7 @@
    library item can hold several Media[]. The audio track sits on top of
    whichever is chosen, and every combination goes back through data/guard
    before it sticks. */
-import {
-  allVersions as plexAllVersions,
-  scrobble as plexScrobble,
-  unscrobble as plexUnscrobble,
-} from '../api/plex/library';
+import { allVersions as plexAllVersions } from '../api/plex/library';
 import { photoUrl as plexPhotoUrl } from '../api/plex/images';
 import { tmdbId } from '../api/plex/library';
 import { probeFeatures } from '../core/panel';
@@ -22,8 +18,10 @@ import * as merge from '../data/merge';
 import * as meta from '../data/meta';
 import * as people from '../data/people';
 import * as servers from '../data/servers';
+import * as watched from '../data/watched';
 import { audioMenuLabel, audioTracks } from '../rules/audio';
 import { endsAt, hoursAndMinutes } from '../rules/clock';
+import { heroMeta } from '../rules/hero';
 import { episodeLabel } from '../rules/labels';
 import { versionLabel } from '../rules/quality';
 import * as glyphs from '../view/glyphs';
@@ -562,30 +560,12 @@ function isWatched(): boolean {
   return !!(item && item.viewCount);
 }
 
-/* Every copy, because each server keeps its own watch state. */
 async function toggleWatched() {
   if (!item || unheld) return;
-  const watched = !isWatched();
-  const writes: Promise<unknown>[] = [];
-  copies.forEach((copy) => {
-    if (!copy.server) return;
-    const write = watched ? plexScrobble : plexUnscrobble;
-    writes.push(write(copy.server, copy.item.ratingKey));
-  });
-  if (!writes.length) return toast('No server to mark it on');
   const mine = generation;
-  try {
-    await Promise.all(writes);
-  } catch (error) {
-    debug(`watched: ${(error as Error).message}`);
-    return toast('Could not change it');
-  }
-  if (mine !== generation || !item) return;
-  item.viewCount = watched ? 1 : 0;
-  item.viewOffset = 0;
+  if (!(await watched.setWatched([item], !isWatched())) || mine !== generation) return;
   index = 0;
   render();
-  toast(watched ? 'Marked watched' : 'Marked unwatched');
 }
 
 function legendEntries(): LegendEntry[] {
@@ -777,15 +757,7 @@ function runtimeMinutes(facts: ArtFacts | null): number {
 /* "2023 · 15 · 1h 52m · ★ 7.8", anything we do not have left out. */
 function metaLine(facts: ArtFacts | null): string {
   if (!item) return '';
-  const mins = runtimeMinutes(facts);
-  const parts: (string | number | undefined)[] = [
-    episodeChip(),
-    item.year,
-    item.contentRating,
-    mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : mins ? `${mins}m` : '',
-    facts && facts.rating ? `★ ${facts.rating}` : '',
-  ];
-  return parts.filter(Boolean).join(' · ');
+  return [episodeChip(), ...heroMeta(item, facts)].filter(Boolean).join(' · ');
 }
 
 /* When it would finish if started now: from the resume point, else the whole run. */

@@ -40,11 +40,6 @@ const DEBT = [
   { file: 'src/api/plex/library.ts', target: 'data', pulls: 'servers.stamp' },
   { file: 'src/data/devices.ts', target: 'view', pulls: 'dom.fill, dom.put' },
   { file: 'src/rules/rows.ts', target: 'data', pulls: 'merge.items, merge.stream' },
-  /* Both of these are `library.tmdbId`, which parses a guid string and opens
-     nothing. It is in api/ by misplacement; moving it to rules/ removes both
-     entries rather than forgiving them. */
-  { file: 'src/view/masthead.ts', target: 'api', pulls: 'library.tmdbId' },
-  { file: 'src/view/rail.ts', target: 'api', pulls: 'library.tmdbId' },
   { file: 'src/view/sidebar.ts', target: 'screen', pulls: 'player.autoplayLabel' },
   { file: 'src/view/sidebar.ts', target: 'screen', pulls: 'showpage.themeLabel' },
 ];

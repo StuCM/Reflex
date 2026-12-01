@@ -1,6 +1,7 @@
 /* The backdrop, the title, one line under it, and the facts. */
-import { tmdbId } from '../api/plex/library';
+import { tmdbId } from '../rules/library';
 import * as art from '../data/art';
+import { heroMeta } from '../rules/hero';
 import { railSub, railTitle } from '../rules/labels';
 import { applyDrift } from '../core/ui';
 import { heroHold, heroOn } from './hud';
@@ -97,26 +98,11 @@ function onBoard(): boolean {
   return rowsElement.classList.contains('board');
 }
 
-function runtimeText(minutes: number): string {
-  const rest = minutes % 60;
-  return `${Math.floor(minutes / 60)}h ${rest < 10 ? '0' : ''}${rest}m`;
-}
-
 /* Board hero: year, certificate, run time or seasons, rating — whatever is known. */
 function boardMeta(item: PlexItem, facts: ArtFacts | null): string {
   const copy = (item as DiscoveryEntry)._resolved ?? item;
-  const parts: (string | number | undefined)[] = [
-    item.type === 'episode' ? railSub(item) : item.year,
-    copy.contentRating,
-  ];
-  if (item.type === 'show' || item.type === 'episode') {
-    const seasons = copy.childCount || facts?.seasons;
-    if (seasons) parts.push(`${seasons} ${seasons === 1 ? 'season' : 'seasons'}`);
-  } else if (facts?.runtime) {
-    parts.push(runtimeText(facts.runtime));
-  }
-  if (facts?.rating) parts.push(`★ ${facts.rating}`);
-  return parts.filter((part) => part).join('  ·  ');
+  const lead = item.type === 'episode' ? railSub(item) : item.year;
+  return heroMeta(copy, facts, lead).join('  ·  ');
 }
 
 /* What the line under the synopsis says about whether we hold a Discovery title. */

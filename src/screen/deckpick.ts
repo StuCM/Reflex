@@ -1,12 +1,8 @@
 /* Select mode on Continue watching, and the confirmed removal behind it. */
-import {
-  hideFromDeck as plexHideFromDeck,
-  scrobble as plexScrobble,
-  unscrobble as plexUnscrobble,
-} from '../api/plex/library';
+import { hideFromDeck as plexHideFromDeck, scrobble as plexScrobble } from '../api/plex/library';
 import { KEY, debug, isBack, toast } from '../core/ui';
-import * as merge from '../data/merge';
 import * as servers from '../data/servers';
+import * as watched from '../data/watched';
 import { identity } from '../rules/identity';
 import * as rowModel from '../rules/rows';
 import { must } from '../view/dom';
@@ -47,6 +43,12 @@ const render = () => host.render();
 
 export function init(given: Host) {
   host = given;
+  watched.onChange((items, isWatched) => {
+    if (!isWatched) return;
+    const gone = items.filter((item) => host.onDeck(item));
+    gone.forEach((item) => host.drop(item));
+    if (gone.length) host.render();
+  });
 }
 
 /** The row select mode is on, or -1. */
@@ -175,10 +177,7 @@ function watchedKey(copy: PlexItem): string {
    both servers is still in the row if only one of them is told, and a copy
    that has already been hidden must not then be marked watched as well. */
 export function jobFor(entry: PlexItem): DeckJob {
-  const folded = (entry as merge.Folded)._folded ?? [];
-  const copies = merge.sources(entry);
-  folded.forEach((item) => copies.push(...merge.sources(item)));
-  return { entry: entry, copies };
+  return { entry, copies: watched.copiesOf(entry) };
 }
 
 /* The entry leaves the row only once every copy of it has gone; whatever a
@@ -294,7 +293,7 @@ export function openFilmMenu(film: PlexItem) {
     ],
     onChoose: (value: unknown) => {
       if (value === 'hide') clearOne(film);
-      else if (value) setWatched(film, value === 'watched');
+      else if (value) void watched.setWatched([film], value === 'watched').then(() => render());
     },
     onClose: () => {
       browseView.classList.remove('holding');
@@ -305,36 +304,6 @@ export function openFilmMenu(film: PlexItem) {
   const at = menu.holdMenuAt(box.left, box.top, holdHost.offsetHeight);
   holdHost.style.setProperty('--menu-left', `${at.left}px`);
   holdHost.style.setProperty('--menu-top', `${at.top}px`);
-}
-
-/* Every copy, because each server keeps its own watch state. */
-function setWatched(film: PlexItem, watched: boolean) {
-  const writes: Promise<unknown>[] = [];
-  jobFor(film).copies.forEach((copy) => {
-    const server = servers.of(copy);
-    if (!server) return;
-    writes.push(
-      watched ? plexScrobble(server, copy.ratingKey) : plexUnscrobble(server, copy.ratingKey),
-    );
-  });
-  if (!writes.length) {
-    toast('No server to mark it on');
-    return;
-  }
-  void Promise.all(writes).then(
-    () => {
-      const seen = film as { viewCount?: number; viewOffset?: number };
-      seen.viewCount = watched ? 1 : 0;
-      seen.viewOffset = 0;
-      if (watched && host.onDeck(film)) host.drop(film);
-      render();
-      toast(watched ? 'Marked watched' : 'Marked unwatched');
-    },
-    (error: Error) => {
-      debug(`watched: ${error.message}`);
-      toast('Could not change it');
-    },
-  );
 }
 
 /** Keys while select mode is on; false for the ones that go on to browse. */
