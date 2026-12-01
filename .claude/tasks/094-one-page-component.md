@@ -94,7 +94,7 @@ After 100 and 101. Base `feat/v2`. Supersedes the earlier 094 draft.
 3. `src/screen/page.ts`: `loadPage(def) → PageState {def, rows, rowIndex, loadedAt, generation}`; lands rows in
    definition order without moving the focus; snapshots and `cached.rows` keyed by page id + row id.
 5. `look` from the def replaces the `board` flag everywhere, including `app.ts:456`.
-7. Smoke: Movies and TV unchanged.
+7. Smoke: Movies and TV unchanged. Also tighten the runtime checks left weak by 101: `dev/smoke/browse.js:817` and `dev/smoke/show.js:2042` accept "1h 5m"; require `\d+h \d\dm` on a mock title an hour or longer, with a negative `\dh \dm` check.
 
 ## Out of scope
 - Home, Kids, Collections, Servers (095–098). Row ids (107). Cold start (108). The hero (102). User overrides (later).
