@@ -903,7 +903,7 @@ function drive(page, titles, port) {
      reload paints the thing straight back. */
   /* The cache key a section's rows are held under, from the name the steps use. */
   function rowsKeyOf(section) {
-    const views = { Home: 'home', Movies: 'movies', 'TV Shows': 'tv' };
+    const views = { Home: 'home', Movies: 'lib0', 'TV Shows': 'lib1' };
     return 'rows:section:' + views[section];
   }
 

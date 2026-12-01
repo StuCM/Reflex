@@ -153,7 +153,7 @@ module.exports = function (h) {
           };
         });
       },
-      { section: { Home: 'home', Movies: 'movies', 'TV Shows': 'tv' }[section], value: value },
+      { section: { Home: 'home', Movies: 'lib0', 'TV Shows': 'lib1' }[section], value: value },
     );
   }
 
