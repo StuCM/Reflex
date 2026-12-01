@@ -1,7 +1,7 @@
 ---
 id: 097
 slug: collections-in-a-grid
-status: approved
+status: draft
 branch: crew/097-collections-in-a-grid
 model: sonnet
 env: laptop
@@ -9,6 +9,7 @@ rounds: 0
 work: v2-page-component
 files:
   - src/screen/browse.ts
+  - src/screen/nav.ts
   - src/screen/grids.ts
   - src/app.ts
   - src/core/ui.ts
@@ -47,7 +48,7 @@ Stuart, 2026-11-30: "Collections stay as they are until we work on the new colle
 collections in a grid view you click on and then another grid view of the movies instead of the rows".
 
 ## Existing work
-After 094. Base `feat/v2`.
+After 103 (the navigation stack: grids and their pages are pushed commands, Back pops) and 094. Base `feat/v2`.
 
 ## Background (scout)
 - Today the tab opens only `collectionEntries()[0]` (browse.ts:315-321) as one `merge` row (`loadCollection`

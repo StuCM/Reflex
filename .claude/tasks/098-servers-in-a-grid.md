@@ -1,7 +1,7 @@
 ---
 id: 098
 slug: servers-in-a-grid
-status: approved
+status: draft
 branch: crew/098-servers-in-a-grid
 model: sonnet
 env: laptop
@@ -9,6 +9,7 @@ rounds: 0
 work: v2-page-component
 files:
   - src/screen/browse.ts
+  - src/screen/nav.ts
   - src/screen/grids.ts
   - src/app.ts
   - src/core/ui.ts
@@ -49,7 +50,7 @@ server and then that will take you to options for movies tv shows, whatever top 
 you are in that it gives you the rows".
 
 ## Existing work
-After 094 and 097 (the grid view). Base `feat/v2`.
+After 103 (the navigation stack: grids and their pages are pushed commands, Back pops) and 094 and 097 (the grid view). Base `feat/v2`.
 
 ## Background (scout)
 - Library pages today: `lib${i}` keys (browse.ts:169), `hasAll` + `allRow` (:769), `primeTotals` (:797),
