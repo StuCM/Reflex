@@ -1,11 +1,11 @@
 ---
 id: 100
 slug: browse-splits-search-and-deck-select
-status: approved
+status: review
 branch: crew/100-browse-splits-search-and-deck-select
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-page-component
 files:
   - src/screen/browse.ts
@@ -27,6 +27,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: 1c4ec271d42c4f8ea40495eae48789d625adda40
+gateAt: 2026-12-01T10:32:37.397Z
 ---
 
 # browse.ts splits out search and Continue watching select mode, with no change in behaviour
@@ -75,6 +78,15 @@ Base `feat/v2`. First of the restructure.
 
 ## Review rounds
 
+Round 1: PASS. No findings.
+
 ## Worker notes
+
+- src/screen/search.ts (new): search state, input handler, results page; browse supplies rows/show/render/guard.
+- src/screen/deckpick.ts (new): select mode, confirm and clear, plus the film hold menu and setWatched (moved to reach 1150 lines).
+- src/screen/browse.ts: 1547 -> 1148 lines; calls both modules.
+- src/app.ts: search.key replaces browse.searchKey.
+- eslint.config.mjs untouched: LAYERS is per directory. No smoke file changed; 200/200 passed.
+- oxlint no-shadow forced exports named parkedRows and rowAt.
 
 ## Graph writes proposed
