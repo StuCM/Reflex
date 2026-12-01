@@ -1,0 +1,46 @@
+diff --git a/dev/smoke/deck.js b/dev/smoke/deck.js
+index 413cdcb..9228736 100644
+--- a/dev/smoke/deck.js
++++ b/dev/smoke/deck.js
+@@ -343,7 +343,11 @@ module.exports = function (h) {
+           const hit = await cachedRows('Home');
+           const films = hit.rows.find((r) => r.title === 'Continue watching');
+           const hub = hit.rows.find((r) => r.title === 'Recently Added');
+-          assertEqual(!!(films && hub), true, 'a cached deck and a hub to keep');
++          assertEqual(
++            !!(films && hub),
++            true,
++            'a cached deck and a hub to keep: ' + JSON.stringify(hit && hit.rows && hit.rows.map((r) => r.title)),
++          );
+           await writeRows('Home', { rows: [films, hub] });
+           const slow = async (route) => {
+             await page.waitForTimeout(2500);
+@@ -603,7 +607,27 @@ module.exports = function (h) {
+           return cachedDeckFirst('Home')
+             .then(function (first) {
+               if (first !== watched) {
+-                throw new Error('cache opens Continue watching on "' + first + '"');
++                return page.evaluate(function () {
++                  return new Promise(function (resolve) {
++                    const req = indexedDB.open('reflex');
++                    req.onsuccess = function () {
++                      const out = {};
++                      const cur = req.result.transaction('kv').objectStore('kv').openCursor();
++                      cur.onsuccess = function () {
++                        const c = cur.result;
++                        if (!c) {
++                          out.page = (document.querySelector('#menubar .mb-tile.on') || {}).textContent;
++                          return resolve(out);
++                        }
++                        if (String(c.key).indexOf('rows:') === 0)
++                          out[c.key] = c.value && c.value.rows ? c.value.rows.map(function (r) { return r.title + ':' + (r.items[0] ? (r.items[0].grandparentTitle || r.items[0].title) : ''); }).slice(0, 3) : c.value;
++                        c.continue();
++                      };
++                    };
++                  });
++                }).then(function (d) {
++                  throw new Error('DBG watched=' + watched + ' first=' + first + ' ' + JSON.stringify(d));
++                });
+               }
+               /* Servers that never answer, so the only place the deck can come
+                  from is what was stored. A held request logs no error when the
