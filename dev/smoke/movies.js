@@ -23,7 +23,7 @@ module.exports = function (h) {
   }
 
   async function landed(last, from) {
-    const done = new RegExp(last + ': \\d+ from TMDB');
+    const done = new RegExp(last + ': \\d+ from tmdb');
     for (let i = 0; i < 200; i++) {
       if (trace.slice(from).some((line) => done.test(line))) return;
       await page.waitForTimeout(100);

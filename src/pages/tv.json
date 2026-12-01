@@ -1,0 +1,263 @@
+{
+  "id": "tv",
+  "title": "TV",
+  "look": "board",
+  "rows": [
+    {
+      "id": "trending",
+      "title": "Trending this week",
+      "sub": "Updated daily",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_watch_providers": "8|9|350|337",
+          "sort_by": "popularity.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "top10",
+      "title": "Top 10 today",
+      "sub": "Most watched in your region",
+      "source": {
+        "from": "tmdb",
+        "kind": "trending",
+        "media": "tv",
+        "window": "day",
+        "limit": 10,
+        "ranked": true
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "next",
+      "title": "Your next episodes",
+      "sub": "Shows you are watching",
+      "source": {
+        "from": "deck",
+        "cut": "episodes"
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "because",
+      "title": "Because you watched",
+      "sub": "From your history",
+      "source": {
+        "from": "tmdb",
+        "kind": "because",
+        "media": "tv"
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "popular-netflix",
+      "title": "Popular on Netflix",
+      "sub": "On your services",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_watch_providers": 8,
+          "sort_by": "popularity.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "popular-prime",
+      "title": "Popular on Prime Video",
+      "sub": "On your services",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_watch_providers": 9,
+          "sort_by": "popularity.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "popular-apple",
+      "title": "Popular on Apple TV+",
+      "sub": "On your services",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_watch_providers": 350,
+          "sort_by": "popularity.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "popular-disney",
+      "title": "Popular on Disney+",
+      "sub": "On your services",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_watch_providers": 337,
+          "sort_by": "popularity.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "new-netflix",
+      "title": "New on Netflix",
+      "sub": "Newest first",
+      "source": {
+        "from": "tmdb",
+        "kind": "provider",
+        "id": 8,
+        "media": "tv",
+        "minVotes": 5,
+        "newest": true
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "new-prime",
+      "title": "New on Prime Video",
+      "sub": "Newest first",
+      "source": {
+        "from": "tmdb",
+        "kind": "provider",
+        "id": 9,
+        "media": "tv",
+        "minVotes": 5,
+        "newest": true
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "new-apple",
+      "title": "New on Apple TV+",
+      "sub": "Newest first",
+      "source": {
+        "from": "tmdb",
+        "kind": "provider",
+        "id": 350,
+        "media": "tv",
+        "minVotes": 5,
+        "newest": true
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "new-disney",
+      "title": "New on Disney+",
+      "sub": "Newest first",
+      "source": {
+        "from": "tmdb",
+        "kind": "provider",
+        "id": 337,
+        "media": "tv",
+        "minVotes": 5,
+        "newest": true
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "top-crime",
+      "title": "Top crime",
+      "sub": "Highest rated",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_genres": 80,
+          "sort_by": "vote_average.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "top-sci-fi-and-fantasy",
+      "title": "Top sci-fi & fantasy",
+      "sub": "Highest rated",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_genres": 10765,
+          "sort_by": "vote_average.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "top-comedies",
+      "title": "Top comedies",
+      "sub": "Highest rated",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_genres": 35,
+          "sort_by": "vote_average.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "top-dramas",
+      "title": "Top dramas",
+      "sub": "Highest rated",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_genres": 18,
+          "sort_by": "vote_average.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "top-documentaries",
+      "title": "Top documentaries",
+      "sub": "Highest rated",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_genres": 99,
+          "sort_by": "vote_average.desc"
+        }
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "top-animation",
+      "title": "Top animation",
+      "sub": "Highest rated",
+      "source": {
+        "from": "tmdb",
+        "kind": "discover",
+        "media": "tv",
+        "params": {
+          "with_genres": 16,
+          "sort_by": "vote_average.desc"
+        }
+      },
+      "tile": "poster"
+    }
+  ]
+}
