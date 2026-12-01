@@ -2039,7 +2039,8 @@ module.exports = function (h) {
                   (name + ' · Part of ' + titles[0] + ' · 2021').toLowerCase(),
                   'hero eyebrow',
                 );
-                matches(b.head.meta.text, /^2021 · 15 · \d+h \d+m$/, 'hero line');
+                matches(b.head.meta.text, /^2021 · 15 · \d+h \d\dm$/, 'hero line');
+                same(/\dh \dm/.test(b.head.meta.text), false, 'minutes padded to two digits');
                 same(b.head.serviceBox.shown, true, 'service on the credit hero');
                 same(b.head.service.text, 'Apple TV+', 'the credit service');
                 same(detailAsks.length, 1, 'detail requests on opening an actor');

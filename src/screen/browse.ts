@@ -20,6 +20,9 @@ import { report as panelReport } from '../core/panel';
 import * as discovery from '../data/discovery';
 import * as kids from '../data/kids';
 import settings from '../core/config';
+import { menuPages, pageDefinition, type Look, type PageDefinition } from '../core/pagedefs';
+import { splitDeck } from '../data/rowsources';
+import { rowsKey, loadPage, pagers, rowOf, type PageState } from './page';
 import * as saved from './pages';
 import * as router from './router';
 import * as masthead from '../view/masthead';
@@ -155,15 +158,21 @@ function generationGuard() {
   return () => mine === generation;
 }
 
+/** How the page on screen is drawn: a defined page's own look, else the rail. */
+export function look(): Look {
+  const definition = !search.active() && mode === 'library' ? pageDefinition(viewKey) : undefined;
+  return definition ? definition.look : 'rail';
+}
+
 export function render() {
   browseView.classList.toggle('results', search.active());
-  const board = !search.active() && (viewKey === 'movies' || viewKey === 'tv');
-  /* Below the first row the hero becomes a band, except on Movies and TV. */
-  browseView.classList.toggle('dense', !board && rowIndex !== 0);
-  rail.render(rows, rowIndex, board);
+  const shown = look();
+  /* Below the first row the hero becomes a band, except on a board. */
+  browseView.classList.toggle('dense', shown !== 'board' && rowIndex !== 0);
+  rail.render(rows, rowIndex, shown);
   menubar.tabs(router.IDS, pageId());
   setDrift(focusedRow()?.focus ?? 0, rowIndex);
-  masthead.render(focusedRow() ?? null, focusedItem(), rows.length > 0 && !loadingRow);
+  masthead.render(focusedRow() ?? null, focusedItem(), rows.length > 0 && !loadingRow, shown);
   masthead.showFacts(focusedItem());
   const focused = focusedItem();
   if (focused) scheduleResolve(focused);
@@ -280,8 +289,9 @@ function showMode(wanted: Mode, snapshot: string, load: () => void, settled: boo
 }
 
 router.register('home', (settled) => showPage('home', settled));
-router.register('movies', (settled) => showPage('movies', settled));
-router.register('tv', (settled) => showPage('tv', settled));
+menuPages().forEach((definition) => {
+  router.register(definition.id as router.PageId, (settled) => showPage(definition.id, settled));
+});
 router.register('kids', (settled) => showMode('kids', 'kids', loadKids, settled));
 router.register('discover', (settled) => showMode('discover', 'discover', loadDiscover, settled));
 router.register('collections', (settled) => {
@@ -352,6 +362,7 @@ function dropFromDeck(entry: PlexItem) {
   saved.clear();
   deckItems = deckItems.filter((held) => identity(held) !== gone);
   sections.concat(homeSection ?? []).forEach((section) => void cached.rows.drop(section.title));
+  menuPages().forEach((definition) => void cached.rows.drop(rowsKey(definition)));
   rows.forEach((current, at) => {
     if (current.kind !== 'list' || !(isDeckRow(current) || at === deckpick.rowAt())) return;
     const items = current.items.filter((held) => identity(held) !== gone);
@@ -611,9 +622,8 @@ function primeTotals(row: Row | undefined, isCurrent: () => boolean) {
    mode owns the row while it lasts, so it is left alone; a results page has
    parked the rows, and those are the ones that get the new deck. */
 function landDeck(deck: PlexItem[]) {
-  const tmdbPage = viewKey === 'movies' || viewKey === 'tv';
   if (deckpick.rowAt() >= 0 || mode !== 'library') return;
-  if (tmdbPage) return viewKey === 'tv' ? landNext(deck) : undefined;
+  if (pageDefinition(viewKey)) return landNext(deck);
   deckItems = deck;
   const held = search.parkedRows();
   const parked = held !== null;
@@ -633,7 +643,7 @@ function landDeck(deck: PlexItem[]) {
 
 function landNext(deck: PlexItem[]) {
   if (!rows.some((row) => row.title === saved.NEXT_TITLE)) return;
-  rowIndex = saved.placeDeck(rows, saved.splitDeck(deck).episodes, rowIndex).focus;
+  rowIndex = saved.placeDeck(rows, splitDeck(deck).episodes, rowIndex).focus;
   rail.invalidateEmpty();
   render();
 }
@@ -671,7 +681,8 @@ export function refreshDeck(forgetHistory?: boolean) {
    picking one out of the sidebar has to do when it belongs to another
    section. */
 function loadView(name: string, allowFetch: boolean, focusRow?: number) {
-  if (name === 'movies' || name === 'tv') return loadPageRows(name, allowFetch);
+  const definition = pageDefinition(name);
+  if (definition) return openPage(definition, allowFetch);
   keepPage();
   const here = mode === 'library' && viewKey === name;
   /* Asking again for the page on screen leaves it there until the answer lands. */
@@ -764,21 +775,24 @@ function loadView(name: string, allowFetch: boolean, focusRow?: number) {
     });
 }
 
-/* Movies and TV: TMDB rows, no hub, nothing written to the library's cached rows. */
-function loadPageRows(name: 'movies' | 'tv', allowFetch: boolean): void {
+/* A defined page: its rows from loadPage, nothing written to a section's cached rows. */
+function openPage(definition: PageDefinition, allowFetch: boolean): void {
   keepPage();
-  const section = viewSection(name);
+  const section = viewSection(definition.id);
   if (!section) return;
-  const again = mode === 'library' && viewKey === name;
-  viewKey = name;
-  if ((!again && restore(name, 'library')) || !allowFetch) return;
+  const again = mode === 'library' && viewKey === definition.id;
+  viewKey = definition.id;
+  if ((!again && restore(definition.id, 'library')) || !allowFetch) return;
   reset('library');
-  const isCurrent = generationGuard();
-  void saved.loadPageRows(name, serversOf(section), isCurrent, addDiscoveryRow).then((deck) => {
-    if (!isCurrent()) return;
-    deckItems = deck;
-    loadedAt = Date.now();
-  });
+  loadPage(definition, serversOf(section), () => generation, landPage);
+}
+
+function landPage(page: PageState): void {
+  if (page.generation !== generation) return;
+  rows = page.rows;
+  deckItems = page.deckItems;
+  loadedAt = page.loadedAt;
+  render();
 }
 
 /* ---------- walking the merge ---------- */
@@ -850,9 +864,6 @@ function loadCollection(entry: router.CollectionEntry) {
    TMDB pads with titles under the vote floor cannot ask for ever. */
 const MAX_EMPTY_PAGES = 3;
 
-/* Which category a paged row came from; the row model holds no config. */
-const categoryOf = new WeakMap<PagedRow, DiscoveryCategory>();
-
 /* Set while Kids is up, so a row's later pages are filtered as its first was. */
 let keepHeld: ((entry: DiscoveryEntry) => boolean) | undefined;
 
@@ -860,8 +871,8 @@ let keepHeld: ((entry: DiscoveryEntry) => boolean) | undefined;
    and only for the row that is focused when the walk starts. */
 async function walkPaged(row: PagedRow): Promise<void> {
   if (!rowModel.wantsMore(row)) return;
-  const category = categoryOf.get(row);
-  if (!category) return;
+  const more = pagers.get(row);
+  if (!more) return;
   const isCurrent = generationGuard();
   const was = row.total;
   row.asking = true;
@@ -874,7 +885,7 @@ async function walkPaged(row: PagedRow): Promise<void> {
     ) {
       const before = row.total;
       // eslint-disable-next-line no-await-in-loop -- one page at a time, by design
-      const got = await discovery.more(category, deckSeeds(), row.next, keepHeld);
+      const got = await more(row.next);
       if (!isCurrent()) return;
       row.pages = got.pages;
       rowModel.extend(row, got.entries);
@@ -1019,15 +1030,11 @@ function addDiscoveryRow(
   category: DiscoveryCategory,
   pages: number,
 ) {
-  if (category.kind === 'recommended') {
-    rows.push(rowModel.list(title, items, category.sub));
-  } else if (category.ranked) {
-    rows.push(rowModel.ranked(title, items, category.sub));
-  } else {
-    const row = rowModel.paged(title, items, 2, pages, category.sub);
-    categoryOf.set(row, category);
-    rows.push(row);
-  }
+  const more =
+    category.kind === 'recommended'
+      ? undefined
+      : (page: number) => discovery.more(category, deckSeeds(), page, keepHeld);
+  rows.push(rowOf(title, category.sub, { items, pages, ranked: category.ranked, more }));
   render();
 }
 

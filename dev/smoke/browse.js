@@ -814,7 +814,9 @@ module.exports = function (h) {
                 throw new Error('no ' + what + ': ' + st.meta);
             };
             has(/^\d{4}$/, 'year');
-            has(/^(\d+h )?\d+m$/, 'run time');
+            /* Every mock film runs an hour or more, so the minutes are always two digits. */
+            has(/^\d+h \d\dm$/, 'run time');
+            if (/\dh \dm/.test(st.meta)) throw new Error('unpadded minutes: ' + st.meta);
             has(/^★ 7\.5$/, "TMDB's score");
             /* We have no IMDb and no Plex percentages on this page. */
             if (/IMDb|%/.test(st.page)) throw new Error('a score we never fetched: ' + st.meta);

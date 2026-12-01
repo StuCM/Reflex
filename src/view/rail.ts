@@ -2,6 +2,7 @@
    library size. Owns no state — everything it needs is on the row model. */
 import { tmdbId } from '../rules/library';
 import { clamp } from '../core/ui';
+import type { Look } from '../core/pagedefs';
 import * as art from '../data/art';
 import { railSub, railTitle } from '../rules/labels';
 import { itemAt } from '../rules/rows';
@@ -274,7 +275,7 @@ function drawRow(
   rowIndex: number,
   onScreen: boolean,
   rowH: number,
-  board: boolean,
+  look: Look,
 ): void {
   /* Position alone does not identify a row: search results replace the rows in
      place and keep rowIndex 0, so a pool element holding row 0 went on showing
@@ -288,7 +289,7 @@ function drawRow(
   translate(rowElement, 0, at * rowH);
   const ranked = row.kind === 'list' && !!row.ranked;
   rowElement.classList.toggle('ranked', ranked);
-  const pitch = ranked ? RANKED : board ? BOARD : HOME;
+  const pitch = ranked ? RANKED : look === 'board' ? BOARD : HOME;
   rowElement.classList.toggle('on', at === rowIndex);
 
   if (reused) adopt(rowElement, row, at);
@@ -318,7 +319,7 @@ function drawRow(
     translate(tile, index * pitch.stride, 0);
     const focused = at === rowIndex && index === row.focus;
     tile.classList.toggle('on', focused);
-    tile.classList.toggle('after', board && at === rowIndex && index > row.focus);
+    tile.classList.toggle('after', look === 'board' && at === rowIndex && index > row.focus);
     if (focused) moveRing(rowElement._strip, index * pitch.stride);
 
     /* A tile whose poster was skipped has to be redrawn when its row comes into
@@ -373,11 +374,11 @@ function drawRow(
   }
 }
 
-/** `board` is Movies and TV: the hero stays tall and the rows are laid out as the Movies board's. */
-export function render(rows: Row[], rowIndex: number, board = false): void {
-  container.classList.toggle('board', board);
-  const rowH = board ? BOARD_ROW_H : ROW_H;
-  const drop = board ? BOARD_DROP : rowIndex === 0 ? BIG_DROP : 0;
+/** On a board the hero stays tall and the rows are laid out as the Movies board's. */
+export function render(rows: Row[], rowIndex: number, look: Look = 'rail'): void {
+  container.classList.toggle('board', look === 'board');
+  const rowH = look === 'board' ? BOARD_ROW_H : ROW_H;
+  const drop = look === 'board' ? BOARD_DROP : rowIndex === 0 ? BIG_DROP : 0;
   /* Rows of context kept above the focused one — every row that fits bar the
      focused one itself. A portrait row leaves room for exactly one, so this is
      zero and the focused row sits at the top. */
@@ -396,7 +397,7 @@ export function render(rows: Row[], rowIndex: number, board = false): void {
       rowElement._onScreen = false;
       return;
     }
-    drawRow(rowElement, rows, at, rowIndex, at < firstVisible + ROWS_VISIBLE, rowH, board);
+    drawRow(rowElement, rows, at, rowIndex, at < firstVisible + ROWS_VISIBLE, rowH, look);
   });
 
   /* One timer for the whole rail, restarted by every render: a sweep resets it

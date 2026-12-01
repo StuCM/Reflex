@@ -454,7 +454,7 @@ function onKey(event: KeyboardEvent) {
     skipOnRepeat(event);
   }
 
-  if (code === KEY.YELLOW && view() === 'browse' && must('rows').classList.contains('board')) {
+  if (code === KEY.YELLOW && view() === 'browse' && browse.look() === 'board') {
     toast('Lists are coming');
     event.preventDefault();
     return;

@@ -187,27 +187,37 @@ function publish(
 /* The same cap art.ts puts on image fetches. */
 const IN_FLIGHT = 4;
 
-/* One row per category in core/config, each a TMDB request cached for the day.
-   Up to IN_FLIGHT are asked at once, but a row is published only after the ones
-   before it, so the page never reorders. isCurrent() guards against a section
-   switch mid-flight; seeds are the TMDB ids of what has been watched, which the
-   caller already holds. */
-export async function load(context: LoadContext): Promise<void> {
-  const categories = context.categories ?? settings.categories ?? [];
-  const seeds = context.seeds ?? [];
+/** Fetches `count` things up to IN_FLIGHT at once, and publishes each only after the ones before it, so a page never reorders. `fetch` must not reject. */
+export async function inOrder<T>(
+  count: number,
+  fetch: (at: number) => Promise<T>,
+  land: (got: T, at: number) => void,
+  isCurrent: () => boolean,
+): Promise<void> {
   const published: Promise<void>[] = [];
   let next = 0;
   async function worker(): Promise<void> {
     const at = next++;
-    const category = categories[at];
-    if (!category || !context.isCurrent()) return;
-    const found = fetchRow(category, seeds);
-    published[at] = Promise.all([found, published[at - 1]]).then(([row]) =>
-      publish(context, category, row),
-    );
+    if (at >= count || !isCurrent()) return;
+    const found = fetch(at);
+    published[at] = Promise.all([found, published[at - 1]]).then(([got]) => land(got, at));
     await found;
     return worker();
   }
   await Promise.all(Array.from({ length: IN_FLIGHT }, () => worker()));
   await Promise.all(published);
+}
+
+/* One row per category in core/config, each a TMDB request cached for the day.
+   isCurrent() guards against a section switch mid-flight; seeds are the TMDB ids
+   of what has been watched, which the caller already holds. */
+export async function load(context: LoadContext): Promise<void> {
+  const categories = context.categories ?? settings.categories ?? [];
+  const seeds = context.seeds ?? [];
+  await inOrder(
+    categories.length,
+    (at) => fetchRow(categories[at]!, seeds),
+    (row, at) => publish(context, categories[at]!, row),
+    context.isCurrent,
+  );
 }

@@ -4,6 +4,7 @@ import * as art from '../data/art';
 import { heroMeta } from '../rules/hero';
 import { railSub, railTitle } from '../rules/labels';
 import { applyDrift } from '../core/ui';
+import type { Look } from '../core/pagedefs';
 import { heroHold, heroOn } from './hud';
 
 function must(id: string): HTMLElement {
@@ -20,7 +21,6 @@ const availElement = must('mh-avail');
 const serviceElement = must('mh-service');
 const logoElement = must('mh-logo-img') as HTMLImageElement;
 const serviceName = must('mh-svc-name');
-const rowsElement = must('rows');
 const castElement = must('mh-cast');
 
 const layers = [must('hero-art-a'), must('hero-art-b')];
@@ -94,8 +94,11 @@ export function showFacts(item: PlexItem | null): void {
   }, heroHold());
 }
 
+/** The look of the page last rendered; facts paint after it, on a timer. */
+let shownLook: Look = 'rail';
+
 function onBoard(): boolean {
-  return rowsElement.classList.contains('board');
+  return shownLook === 'board';
 }
 
 /* Board hero: year, certificate, run time or seasons, rating — whatever is known. */
@@ -155,7 +158,9 @@ export function render(
   row: { title?: string; ranked?: true; focus?: number } | null,
   item: PlexItem | null,
   hasRows: boolean,
+  look: Look,
 ): void {
+  shownLook = look;
   rowElement.textContent =
     row?.ranked && item ? `#${(row.focus ?? 0) + 1} in the top 10 today` : (row?.title ?? '');
   masthead.classList.toggle('board', onBoard());
