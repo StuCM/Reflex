@@ -1,11 +1,11 @@
 ---
 id: 092
 slug: the-recap-picker
-status: approved
+status: review
 branch: crew/092-the-recap-picker
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-pages
 files:
   - src/screen/showpage.ts
@@ -30,6 +30,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: b5648ff55f922e89b83fae28b50288a60d900d29
+gateAt: 2026-12-01T09:09:44.997Z
 ---
 
 # Blue on a show opens the board's recap picker
@@ -82,6 +85,12 @@ Settings."; legend OK Open · Back Close.
 
 ## Review rounds
 
+Round 1: PASS (reviewer compared board inline styles to CSS, not side by side in a browser). Minor: BLUE=406 now declared in three files; Back during the search after OK does not cancel it.
+
 ## Worker notes
+- src/screen/showpage.ts: strip, recaps zone and `lifted` removed; picker modal built in JS, Blue opens on the focused season, OK searches (cached) and plays that season via onRecap, else toasts "No recap found for season N".
+- src/api/youtube.ts: `CHANNEL_NAME`. src/app.ts: offer text says "BACK to the show". index.html: #sh-recaps removed. css/show.css: lifted and strip rules replaced by picker rules.
+- dev/smoke.js, dev/smoke/recaps.js: `recapPicker` helper and the area rewritten, board values asserted by rect and computed style.
+- Caption wording is the board's verbatim ("Opens YouTube...") though OK plays in-app, per the Differs entry.
 
 ## Graph writes proposed
