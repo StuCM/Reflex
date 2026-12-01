@@ -898,6 +898,42 @@ module.exports = function (h) {
       })
 
       .then(function () {
+        return step(
+          'marking watched on the film page drops it from Continue watching',
+          async function () {
+            await reloadDeck();
+            const film = await focusDeck(function (e) {
+              return e.type === 'movie' && onMain(e);
+            });
+            await press('Enter');
+            await waitFor(
+              '!document.getElementById("detail").classList.contains("hidden")',
+              'the film page',
+            );
+            const meta = await page.evaluate(function () {
+              return document.getElementById('dt-meta').textContent;
+            });
+            if (!/\d+h \d\dm|\d+m/.test(meta) || /\dh \dm/.test(meta)) {
+              throw new Error('the film page runtime reads "' + meta + '"');
+            }
+            await press('F1');
+            await waitFor(
+              '(function(){var t=document.getElementById("toast");' +
+                'return !t.classList.contains("hidden") && t.textContent === "Marked watched";})()',
+              'the toast Marked watched',
+              15000,
+            );
+            await backToLibrary();
+            const row = await deckRow();
+            const left = row.entries.filter(function (e) {
+              return e.title === film.title;
+            });
+            if (left.length) throw new Error(film.title + ' is still in Continue watching');
+          },
+        );
+      })
+
+      .then(function () {
         return step('a picked entry is hidden, and stays gone after a reload', function () {
           let film;
           const before = deckWrites.length;
