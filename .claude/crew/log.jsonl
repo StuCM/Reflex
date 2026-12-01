@@ -174,3 +174,17 @@
 {"at":"2026-11-30T20:40:38.711Z","event":"close","id":"091","slug":"series-cast-and-their-titles","status":"done","env":"laptop","model":"sonnet","rounds":2,"session":null,"declared":27,"commits":"5"}
 {"at":"2026-12-01T08:57:08.436Z","event":"dispatch","id":"092","slug":"the-recap-picker","status":"building","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":22,"commits":null}
 {"at":"2026-12-01T09:31:33.812Z","event":"close","id":"092","slug":"the-recap-picker","status":"review","env":"laptop","model":"sonnet","rounds":1,"session":null,"declared":22,"commits":"3"}
+{"at":"2026-12-01T10:16:14.302Z","event":"spec","id":"100","slug":"browse-splits-search-and-deck-select","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":19,"commits":null}
+{"at":"2026-12-01T10:16:14.305Z","event":"spec","id":"101","slug":"one-mark-watched-and-one-meta-line","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":27,"commits":null}
+{"at":"2026-12-01T10:16:14.305Z","event":"spec","id":"094","slug":"one-page-component","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":36,"commits":null}
+{"at":"2026-12-01T10:16:14.306Z","event":"spec","id":"107","slug":"rows-have-ids","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":24,"commits":null}
+{"at":"2026-12-01T10:16:14.306Z","event":"spec","id":"108","slug":"movies-and-tv-start-without-a-pop","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":22,"commits":null}
+{"at":"2026-12-01T10:16:14.307Z","event":"spec","id":"102","slug":"one-hero","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":28,"commits":null}
+{"at":"2026-12-01T10:16:14.307Z","event":"spec","id":"095","slug":"home-is-home-and-discover","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":33,"commits":null}
+{"at":"2026-12-01T10:16:14.308Z","event":"spec","id":"096","slug":"kids-is-a-page","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":22,"commits":null}
+{"at":"2026-12-01T10:16:14.308Z","event":"spec","id":"103","slug":"back-is-a-stack-of-commands","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":22,"commits":null}
+{"at":"2026-12-01T10:16:14.309Z","event":"spec","id":"097","slug":"collections-in-a-grid","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":27,"commits":null}
+{"at":"2026-12-01T10:16:14.309Z","event":"spec","id":"098","slug":"servers-in-a-grid","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":27,"commits":null}
+{"at":"2026-12-01T10:16:14.309Z","event":"spec","id":"104","slug":"a-key-costs-nothing","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":16,"commits":null}
+{"at":"2026-12-01T10:16:14.310Z","event":"spec","id":"105","slug":"the-film-page-uses-the-hero","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":19,"commits":null}
+{"at":"2026-12-01T10:16:14.310Z","event":"spec","id":"106","slug":"the-series-page-uses-the-hero","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":19,"commits":null}

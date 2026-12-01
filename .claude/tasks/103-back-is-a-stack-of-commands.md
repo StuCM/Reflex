@@ -1,7 +1,7 @@
 ---
 id: 103
 slug: back-is-a-stack-of-commands
-status: draft
+status: approved
 branch: crew/103-back-is-a-stack-of-commands
 model: opus
 env: laptop

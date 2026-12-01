@@ -1,7 +1,7 @@
 ---
 id: 094
 slug: one-page-component
-status: draft
+status: approved
 branch: crew/094-one-page-component
 model: opus
 env: laptop

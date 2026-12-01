@@ -1,7 +1,7 @@
 ---
 id: 095
 slug: home-is-home-and-discover
-status: draft
+status: approved
 branch: crew/095-home-is-home-and-discover
 model: opus
 env: laptop

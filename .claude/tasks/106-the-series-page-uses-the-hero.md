@@ -1,7 +1,7 @@
 ---
 id: 106
 slug: the-series-page-uses-the-hero
-status: draft
+status: approved
 branch: crew/106-the-series-page-uses-the-hero
 model: sonnet
 env: laptop

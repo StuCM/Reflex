@@ -1,7 +1,7 @@
 ---
 id: 107
 slug: rows-have-ids
-status: draft
+status: approved
 branch: crew/107-rows-have-ids
 model: sonnet
 env: laptop

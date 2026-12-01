@@ -1,7 +1,7 @@
 ---
 id: 104
 slug: a-key-costs-nothing
-status: draft
+status: approved
 branch: crew/104-a-key-costs-nothing
 model: sonnet
 env: laptop

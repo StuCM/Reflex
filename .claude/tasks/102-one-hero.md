@@ -1,7 +1,7 @@
 ---
 id: 102
 slug: one-hero
-status: draft
+status: approved
 branch: crew/102-one-hero
 model: opus
 env: laptop

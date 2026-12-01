@@ -1,7 +1,7 @@
 ---
 id: 105
 slug: the-film-page-uses-the-hero
-status: draft
+status: approved
 branch: crew/105-the-film-page-uses-the-hero
 model: sonnet
 env: laptop

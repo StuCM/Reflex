@@ -1,7 +1,7 @@
 ---
 id: 100
 slug: browse-splits-search-and-deck-select
-status: draft
+status: approved
 branch: crew/100-browse-splits-search-and-deck-select
 model: sonnet
 env: laptop

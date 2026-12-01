@@ -18,13 +18,22 @@ Task files are the source of truth; this is the glance view.
 | 086 | The film and series pages wear v2: the tab bar, glows and clock, and the board legend | `review` | laptop | crew/086-the-film-and-series-pages-wear-v2 *(gone)* |
 | 088 | The film page shows "Part of <franchise>" with what you have seen and what the servers lack | `review` | laptop | crew/088-part-of-a-franchise *(gone)* |
 | 089 | The film page's Server button opens the board's glass server picker | `review` | laptop | crew/089-the-server-picker *(gone)* |
-| 092 | Blue on a show opens the board's recap picker | `building` | laptop | crew/092-the-recap-picker |
+| 092 | Blue on a show opens the board's recap picker | `review` | laptop | crew/092-the-recap-picker *(gone)* |
 | 054 | The yellow key goes straight to Kids | `approved` | laptop | crew/054-yellow-goes-to-kids *(gone)* |
-| 094 | One page component: a page is config, and Movies and TV are the first two | `approved` | laptop | crew/094-one-page-component *(gone)* |
+| 094 | One page component: pages are JSON, one rowFetch, and Movies and TV are the first two | `approved` | laptop | crew/094-one-page-component *(gone)* |
 | 095 | Home is Home and Discover in one page, built from config | `approved` | laptop | crew/095-home-is-home-and-discover *(gone)* |
 | 096 | Kids is a page from config | `approved` | laptop | crew/096-kids-is-a-page *(gone)* |
 | 097 | Collections open as a grid of collections, then a grid of their titles | `approved` | laptop | crew/097-collections-in-a-grid *(gone)* |
 | 098 | Servers opens a grid of servers, then each server's libraries, then that library's rows | `approved` | laptop | crew/098-servers-in-a-grid *(gone)* |
+| 100 | browse.ts splits out search and Continue watching select mode, with no change in behaviour | `approved` | laptop | crew/100-browse-splits-search-and-deck-select *(gone)* |
+| 101 | One mark-watched for every screen, and one pure function for the hero meta line | `approved` | laptop | crew/101-one-mark-watched-and-one-meta-line *(gone)* |
+| 102 | One hero component with a picture cache, on Home first | `approved` | laptop | crew/102-one-hero *(gone)* |
+| 103 | Back is a stack of navigation commands | `approved` | laptop | crew/103-back-is-a-stack-of-commands *(gone)* |
+| 104 | Every menu page passes a per-key cost check | `approved` | laptop | crew/104-a-key-costs-nothing *(gone)* |
+| 105 | The film page draws its head with the shared hero | `approved` | laptop | crew/105-the-film-page-uses-the-hero *(gone)* |
+| 106 | The series page draws its head with the shared hero | `approved` | laptop | crew/106-the-series-page-uses-the-hero *(gone)* |
+| 107 | Rows have stable ids, and everything that found a row by its title uses the id | `approved` | laptop | crew/107-rows-have-ids *(gone)* |
+| 108 | Movies and TV draw their saved rows first on a cold start, with nothing popping in | `approved` | laptop | crew/108-movies-and-tv-start-without-a-pop *(gone)* |
 | 001 | Make a fresh clone verify green | `done` | laptop | crew/001-verify-fixture *(gone)* |
 | 002 | Make the collision check see unmerged branches | `done` | laptop | crew/002-branch-collision *(gone)* |
 | 003 | Land the audio-switch fix stranded on claude/player-features | `done` | laptop | crew/003-land-audio-switch *(gone)* |
@@ -121,10 +130,19 @@ Task files are the source of truth; this is the glance view.
 - **086 The film and series pages wear v2: the tab bar, glows and clock, and the board legend** — `review` on `crew/086-the-film-and-series-pages-wear-v2`, round 1/2
 - **088 The film page shows "Part of <franchise>" with what you have seen and what the servers lack** — `review` on `crew/088-part-of-a-franchise`, round 1/2
 - **089 The film page's Server button opens the board's glass server picker** — `review` on `crew/089-the-server-picker`, round 1/2
-- **092 Blue on a show opens the board's recap picker** — `building` on `crew/092-the-recap-picker`
+- **092 Blue on a show opens the board's recap picker** — `review` on `crew/092-the-recap-picker`, round 1/2
 - **054 The yellow key goes straight to Kids** — `approved` on `crew/054-yellow-goes-to-kids`, round 1/2
-- **094 One page component: a page is config, and Movies and TV are the first two** — `approved` on `crew/094-one-page-component`
+- **094 One page component: pages are JSON, one rowFetch, and Movies and TV are the first two** — `approved` on `crew/094-one-page-component`
 - **095 Home is Home and Discover in one page, built from config** — `approved` on `crew/095-home-is-home-and-discover`
 - **096 Kids is a page from config** — `approved` on `crew/096-kids-is-a-page`
 - **097 Collections open as a grid of collections, then a grid of their titles** — `approved` on `crew/097-collections-in-a-grid`
 - **098 Servers opens a grid of servers, then each server's libraries, then that library's rows** — `approved` on `crew/098-servers-in-a-grid`
+- **100 browse.ts splits out search and Continue watching select mode, with no change in behaviour** — `approved` on `crew/100-browse-splits-search-and-deck-select`
+- **101 One mark-watched for every screen, and one pure function for the hero meta line** — `approved` on `crew/101-one-mark-watched-and-one-meta-line`
+- **102 One hero component with a picture cache, on Home first** — `approved` on `crew/102-one-hero`
+- **103 Back is a stack of navigation commands** — `approved` on `crew/103-back-is-a-stack-of-commands`
+- **104 Every menu page passes a per-key cost check** — `approved` on `crew/104-a-key-costs-nothing`
+- **105 The film page draws its head with the shared hero** — `approved` on `crew/105-the-film-page-uses-the-hero`
+- **106 The series page draws its head with the shared hero** — `approved` on `crew/106-the-series-page-uses-the-hero`
+- **107 Rows have stable ids, and everything that found a row by its title uses the id** — `approved` on `crew/107-rows-have-ids`
+- **108 Movies and TV draw their saved rows first on a cold start, with nothing popping in** — `approved` on `crew/108-movies-and-tv-start-without-a-pop`

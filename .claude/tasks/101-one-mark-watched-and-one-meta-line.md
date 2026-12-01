@@ -1,7 +1,7 @@
 ---
 id: 101
 slug: one-mark-watched-and-one-meta-line
-status: draft
+status: approved
 branch: crew/101-one-mark-watched-and-one-meta-line
 model: sonnet
 env: laptop
