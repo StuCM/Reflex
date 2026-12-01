@@ -913,7 +913,7 @@ module.exports = function (h) {
             const meta = await page.evaluate(function () {
               return document.getElementById('dt-meta').textContent;
             });
-            if (!/\d+h \d\dm|\d+m/.test(meta) || /\dh \dm/.test(meta)) {
+            if (!/\d+h \d\dm/.test(meta) || /\dh \dm/.test(meta)) {
               throw new Error('the film page runtime reads "' + meta + '"');
             }
             await press('F1');

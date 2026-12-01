@@ -17,4 +17,6 @@ test('hero meta line', () => {
   assert.deepStrictEqual(heroMeta(show, null), ['2020', '1 season']);
   assert.deepStrictEqual(heroMeta(show, { seasons: 3 }, 'S1 E2'), ['S1 E2', '1 season']);
   assert.deepStrictEqual(heroMeta({ type: 'movie' } as PlexItem, null), []);
+  const episode = { type: 'episode', contentRating: '15', duration: 2700000 } as PlexItem;
+  assert.deepStrictEqual(heroMeta(episode, null, 'S1 E2'), ['S1 E2', '15', '45m']);
 });
