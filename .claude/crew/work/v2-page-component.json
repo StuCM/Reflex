@@ -55,7 +55,8 @@
       "Could we use a command pattern for keeping track of back?",
       "Hero - This should contain a cache so that images are drawn quicker",
       "The cold start causes a delay and a pop of the titles which is not ideal",
-      "Yes, JSON per page"
+      "Yes, JSON per page",
+      "Yes, preload known ones"
     ],
     "exploring": [
       "make this configurable for a user so they can move stuff round add rows etc. Not for now"
@@ -85,7 +86,7 @@
         "q": "102: drop the 6-Image LRU (Chromium 53 holds bytes not decoded bitmaps; the browser cache already covers returns) and preload only neighbours whose art is already held?",
         "evidence": "masthead.ts:46-47,56,76,79-82; art.ts:171-174",
         "if": "102 step 2 and DoD change",
-        "answer": null
+        "answer": "Stuart: \"Yes, preload known ones\" \u2014 no cache class; preload held neighbours after rest."
       },
       {
         "q": "Split 094 (pagedefs+rowFetch / row ids / cold start); sources added when first used",

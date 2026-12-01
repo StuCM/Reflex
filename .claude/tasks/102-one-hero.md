@@ -42,8 +42,8 @@ files:
 
 ## Goal
 One hero component draws eyebrow, title, service, meta, chips and synopsis in a `look` (home, board; film and series
-follow in 105/106). It keeps a small cache of decoded pictures and preloads the neighbours of the rested title, so
-pictures appear at once on return and usually on the next step. Home and Movies/TV use it.
+follow in 105/106). After the focus rests it preloads the pictures of the neighbouring tiles whose TMDB art is already
+held, so the next step usually finds its picture loaded. Home and Movies/TV use it.
 
 ## Why now
 Stuart, 2026-12-01: "one hero component especially if this helps performance"; "Hero - This should contain a cache
@@ -61,8 +61,10 @@ After 094 (look comes from the page def) and 101 (`heroMeta`). Base `feat/v2`.
 ## Approach
 1. `src/view/hero.ts`: `hero.show(item, look)`, the DOM built once, CSS by component in `css/hero.css`
    (`.hero--home`, `.hero--board`) replacing `#masthead.board`/`#browse.dense` branches.
-2. Picture cache: an LRU of 6 decoded `Image`s keyed by URL; on rest load the rested picture into the hidden layer
-   from the cache if present, then preload the previous and next tiles' pictures (after rest, never per key).
+2. No cache class: Chromium 53 cannot hold a decoded picture (`onload` means fetched; `decode()` is Chrome 64) and
+   the browser's memory cache already makes a return free (`masthead.ts:56` early return, :79-82 preload). Instead,
+   after rest, preload the previous and next tiles' hero pictures **only when `art` already holds them** — never a
+   TMDB lookup for a neighbour (that is the per-rest cost 099 removed).
 3. Home's Combo hero values and Movies/TV board values stay exactly as merged (079, Combo scout values).
 
 ## Constraints that bite here
@@ -74,7 +76,7 @@ After 094 (look comes from the page def) and 101 (`heroMeta`). Base `feat/v2`.
 
 ## Definition of done
 - [ ] Home and Movies/TV draw through `view/hero.ts`; board and Combo values unchanged (existing smoke).
-- [ ] Returning to a title paints its picture with no new image request; the next tile's picture is requested after rest, not per key (smoke, network collector with control).
+- [ ] After a rest, a held neighbour's picture is already in the network log when the focus moves to it, and an unheld neighbour causes no TMDB request (smoke, network collector; this step fails on feat/v2 today).
 - [ ] the gate passes (`crew gate .claude/tasks/102-one-hero.md`)
 - [ ] no file outside `files:` is touched
 - [ ] commits follow the convention (the hook enforces it)
