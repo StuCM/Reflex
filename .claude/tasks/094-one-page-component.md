@@ -1,11 +1,11 @@
 ---
 id: 094
 slug: one-page-component
-status: approved
+status: done
 branch: crew/094-one-page-component
 model: opus
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-page-component
 files:
   - src/pages/movies.json
@@ -44,6 +44,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: d7424aa06d7c9b2ca0e9e411c87fe1cbdf9a9386
+gateAt: 2026-12-01T12:00:09.589Z
 ---
 
 # One page component: pages are JSON, one rowFetch, and Movies and TV are the first two
@@ -115,6 +118,22 @@ After 100 and 101. Base `feat/v2`. Supersedes the earlier 094 draft.
 
 ## Review rounds
 
+- Round 1 (d7424aa): **PASS**. Reviewer accepted the judgement calls in Worker notes (no hubs source, `definition` naming, mode-aware `look()`, `from tmdb` debug line, the unread `page:<id>` cache write for 108). Advice not taken: `indexOf` vs `includes` in pagedefs.ts, cosmetic.
+
 ## Worker notes
 
+- `src/pages/movies.json`, `tv.json` — today's `settings.pageRows`, row for row; TV's "Your next episodes" is a `deck` row after Top 10, where it used to land.
+- `src/core/pagedefs.ts` — types, `validate`, `pageDefinition(id)`, `menuPages()`. Named `pageDefinition`/`PageDefinition`/`definition` rather than `def`: `unicorn/name-replacements` in `lint:names` rejects `def` and `ctx`.
+- `src/data/rowsources.ts` — `rowFetch(source, context)`, sources `tmdb` (incl. because) and `deck`. `splitDeck` moved here from `screen/pages.ts` (data could not import screen). **No `hubs` source**: Movies and TV do not use one, and the spec says build only what they use; 095 (Home) adds it.
+- `src/screen/page.ts` — `loadPage` → `PageState` (extends the snapshot `Page` with `definition` and `generation`), `rowOf`, `pagers`, `rowsKey`. `cached.rows` written as `page:<id>` with `{id, title, items}` per row; nothing reads it yet (108).
+- `src/data/discovery.ts` — the ordered in-flight pool extracted as `inOrder`, used by `load` and `loadPage`.
+- `src/screen/browse.ts` — `openPage` replaces `loadPageRows`; `look()` replaces the `board` flag; `categoryOf` gone, every paged row walks through `pagers`; movies/tv router entries come from `menuPages()`; `dropFromDeck` also drops the page caches.
+- `src/screen/pages.ts` — `loadPageRows`, `seedFrom`, `NEXT_EPISODES` removed. `src/core/config.ts` — `pageRows`, `SERVICE_IDS` removed.
+- `src/view/rail.ts`, `masthead.ts`, `src/app.ts` — take or ask for the `Look`; the masthead no longer reads `#rows.board` from the DOM. `look()` also checks `mode === 'library'`: the old flag was mode-blind, so Kids opened from Movies drew as a board.
+- `dev/smoke/browse.js`, `show.js` — run time must be `\d+h \d\dm`, plus a negative `\dh \dm`.
+- Tests: `test/pagedefs.test.ts` (defs load, bad row/page reported), `test/page.test.ts` (definition order under out-of-order arrival, stale page lands nothing, with a control).
+
 ## Graph writes proposed
+
+- Pattern: `unicorn/name-replacements` in `npm run lint:names` rejects `def`, `ctx` (and `PageDef`), so a spec's `def`/`ctx` names become `definition`/`context` in code.
+- Pattern: the movies smoke waits on the debug line `<row title>: N from <source>` (src/screen/page.ts); renaming that line breaks `landed()` in dev/smoke/movies.js.
