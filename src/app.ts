@@ -171,7 +171,7 @@ function recapFailed(why: string) {
   recapOffer = video;
   message(
     `This panel ${why}`,
-    `${video.title}  ·  OK opens it in the YouTube app  ·  BACK to the recaps`,
+    `${video.title}  ·  OK opens it in the YouTube app  ·  BACK to the show`,
   );
 }
 

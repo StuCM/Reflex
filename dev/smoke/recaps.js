@@ -1,5 +1,5 @@
 'use strict';
-/* the recaps strip under a series page */
+/* the recap picker Blue opens on a series page */
 module.exports = function (h) {
   const {
     timelines,
@@ -13,28 +13,37 @@ module.exports = function (h) {
     backToLibrary,
     openShowPage,
     reopenShowPage,
-    recapStrip,
+    recapPicker,
     intoRecaps,
     page,
     titles,
   } = h;
 
+  function eq(got, want, what) {
+    if (got !== want)
+      throw new Error(what + ': got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
+  }
+
+  function overlayUp() {
+    return waitFor(
+      '!document.getElementById("recap").classList.contains("hidden")',
+      'the recap overlay',
+      10000,
+    );
+  }
+
   return h
     .ready()
 
     .then(function () {
-      return step('no recaps strip at all without a YouTube key', function () {
-        /* Youtube.enabled() is the whole gate, and the key is read once at load,
-           so switching the gate off is how a keyless build is seen from here.
-           The harness always sets a key; a shipped app usually will not. */
-        var key;
+      return step('no recap picker at all without a YouTube key', function () {
+        /* Youtube.enabled() reads the key at call time, so clearing it is what
+           a shipped build without one looks like. */
+        let key;
         return openShowPage(titles.recapShow)
           .then(function () {
-            /* The real condition, not a stubbed function: Youtube.enabled()
-               reads the key at call time, so clearing it is what a shipped
-               build without one actually looks like. */
             return page.evaluate(function () {
-              var had = Config.youtubeKey;
+              const had = Config.youtubeKey;
               Config.youtubeKey = '';
               return had;
             });
@@ -43,16 +52,9 @@ module.exports = function (h) {
             key = had;
             if (!key) throw new Error('the harness set no YouTube key to clear');
           })
-          .then(function () {
-            return reopenShowPage(titles.recapShow);
-          })
           .then(intoRecaps)
           .then(function (st) {
-            if (st.html) throw new Error('a recaps strip with no key: ' + st.html);
-            /* 6d put the cast below the episodes, so down off the strip lands
-               there rather than nowhere — and never on a strip that has no key
-               to fill it. */
-            if (!st.cast) throw new Error('down off the episode strip reached no cast');
+            if (st.open) throw new Error('a picker with no key');
             if (ytCalls.length) throw new Error('asked YouTube anyway: ' + ytCalls.join(', '));
           })
           .then(function () {
@@ -64,133 +66,103 @@ module.exports = function (h) {
     })
 
     .then(function () {
-      return step(
-        'down from the last episode reaches Find recaps, having asked nothing',
-        function () {
-          return reopenShowPage(titles.recapShow)
-            .then(intoRecaps)
-            .then(function (st) {
-              if (!st.open) throw new Error('the recaps strip did not open');
-              if (!st.lifted) throw new Error('the episode list did not move out of the way');
-              if (st.focused !== 'Find recaps') {
-                throw new Error('the action reads "' + st.focused + '"');
-              }
-              /* The whole point: a search costs 100 units of the day's 10,000,
-                 so browsing to the strip must cost nothing at all. */
-              if (ytCalls.length) {
-                throw new Error('YouTube was asked before OK: ' + ytCalls.join(', '));
-              }
-            })
-            .then(function () {
-              return shot('recaps-action');
-            });
-        },
-      );
-    })
-
-    .then(function () {
-      return step('OK searches once and draws the season recaps in order', function () {
-        return page.keyboard
-          .press('Enter')
-          .then(function () {
-            return waitFor(
-              'document.querySelectorAll("#sh-recaps .sh-recap-thumb").length > 0',
-              'the recaps rail',
-              15000,
-            );
-          })
-          .then(recapStrip)
+      return step('Blue opens the picker to the board, having asked nothing', function () {
+        return reopenShowPage(titles.recapShow)
+          .then(intoRecaps)
           .then(function (st) {
-            const names = st.cards.map(function (c) {
-              return c.title;
-            });
-            if (names.length !== 4) throw new Error('4 recaps expected, got: ' + names.join(' | '));
-            /* Season order, with the one that names no season last. */
-            if (
-              !/Season 1/.test(names[0]) ||
-              !/Season 2/.test(names[1]) ||
-              !/ S3 /.test(names[2] + ' ') ||
-              !names[3].startsWith('Everything')
-            ) {
-              throw new Error('out of season order: ' + names.join(' | '));
-            }
-            /* The channel's other content came back with them and must not be
-               on screen — that is what pickForShow is for. */
-            if (names.join(' | ').indexOf('Zzyzx') >= 0) {
-              throw new Error('a different show is in the rail: ' + names.join(' | '));
-            }
-            st.cards.forEach(function (c, i) {
-              if (c.art === 'none') throw new Error('recap ' + i + ' drew no thumbnail');
-              if (!/^\d+:\d\d$/.test(c.length)) {
-                throw new Error('recap ' + i + ' has no length: "' + c.length + '"');
-              }
-            });
-            if (ytSearches.length !== 1) {
-              throw new Error(ytSearches.length + ' searches for one press');
-            }
+            if (!st.open) throw new Error('the picker did not open');
+            eq(st.headText, 'Recap', 'heading');
+            eq(st.showText, titles.recapShow, 'show name');
+            if (st.rows.length < 3) throw new Error('seasons listed: ' + st.rows.join(' | '));
+            eq(st.rows[0], 'Season 1', 'first row');
+            eq(st.focused, 'Season 1', 'the focused season');
+            eq(
+              st.scrim.left + ',' + st.scrim.top + ',' + st.scrim.width + ',' + st.scrim.height,
+              '0,0,1920,1080',
+              'scrim rect',
+            );
+            eq(st.scrimCss.backgroundColor, 'rgba(8, 5, 18, 0.78)', 'scrim');
+            eq(st.box.left + ',' + st.box.top + ',' + st.box.width, '580,230,760', 'modal rect');
+            eq(st.boxCss.borderTopLeftRadius, '36px', 'modal radius');
+            eq(st.boxCss.paddingTop + ' ' + st.boxCss.paddingLeft, '44px 48px', 'modal padding');
+            eq(st.head.fontSize, '44px', 'heading size');
+            eq(st.show.fontSize, '26px', 'show name size');
+            eq(st.show.color, 'rgba(255, 255, 255, 0.7)', 'show name colour');
+            eq(st.row.height, 84, 'row height');
+            eq(st.rowCss.borderTopLeftRadius, '18px', 'row radius');
+            eq(st.onCss.backgroundColor, 'rgba(255, 255, 255, 0.16)', 'selected row');
+            eq(st.icon.width + 'x' + st.icon.height, '30x30', 'play icon');
+            eq(st.label.fontSize + ' ' + st.label.fontWeight, '32px 600', 'season label');
+            eq(st.channel.fontSize, '24px', 'channel size');
+            eq(st.channelRight, 24, 'channel sits at the row padding');
+            eq(st.captionCss.fontSize, '22px', 'caption size');
+            eq(
+              st.caption,
+              'Opens YouTube and searches \u201c' +
+                titles.recapShow +
+                ' season 1 recap Man of Recaps\u201d. Change channels in Settings.',
+              'caption',
+            );
+            if (!/OK\s*Open\s*Back\s*Close/.test(st.keys)) throw new Error('legend: ' + st.keys);
+            if (ytCalls.length)
+              throw new Error('YouTube was asked before OK: ' + ytCalls.join(', '));
           })
           .then(function () {
-            return shot('recaps');
+            return shot('recap-picker');
           });
       });
     })
 
     .then(function () {
-      return step('the same show a second time is answered from the cache', function () {
-        const before = ytSearches.length;
-        return reopenShowPage(titles.recapShow)
-          .then(intoRecaps)
+      return step('Down moves the season and the caption, and Back closes it', function () {
+        return press('ArrowDown')
+          .then(recapPicker)
+          .then(function (st) {
+            eq(st.focused, 'Season 2', 'the focused season');
+            if (st.caption.indexOf('season 2 recap Man of Recaps') < 0) throw new Error(st.caption);
+            return press('Backspace');
+          })
+          .then(recapPicker)
+          .then(function (st) {
+            if (st.open) throw new Error('Back left the picker open');
+            if (ytCalls.length) throw new Error('asked YouTube: ' + ytCalls.join(', '));
+          });
+      });
+    })
+
+    .then(function () {
+      return step('OK searches once and plays that season in an overlay', function () {
+        const reported = timelines.length;
+        return intoRecaps()
+          .then(function () {
+            return press('ArrowDown');
+          })
           .then(function () {
             return page.keyboard.press('Enter');
           })
-          .then(function () {
-            return waitFor(
-              'document.querySelectorAll("#sh-recaps .sh-recap-thumb").length > 0',
-              'the recaps rail from cache',
-              15000,
-            );
-          })
-          .then(function () {
-            return page.waitForTimeout(300);
-          })
-          .then(function () {
-            if (ytSearches.length !== before) {
-              throw new Error('searched again: ' + ytSearches.slice(before).join(', '));
-            }
-          });
-      });
-    })
-
-    .then(function () {
-      return step('OK on a recap plays it in an overlay, and BACK closes it', function () {
-        const reported = timelines.length;
-        return page.keyboard
-          .press('Enter')
-          .then(function () {
-            return waitFor(
-              '!document.getElementById("recap").classList.contains("hidden")',
-              'the recap overlay',
-              10000,
-            );
-          })
+          .then(overlayUp)
           .then(function () {
             return page.evaluate(function () {
               return {
                 src: document.getElementById('recap-frame').getAttribute('src'),
                 video: !document.getElementById('video').classList.contains('hidden'),
+                picker: !document.querySelector('.sh-recap-modal').classList.contains('hidden'),
               };
             });
           })
           .then(function (st) {
-            if (!/\/__ytembed\/.+-s1\?autoplay=1$/.test(st.src)) {
+            if (!/\/__ytembed\/.+-s2\?autoplay=1$/.test(st.src)) {
               throw new Error('the overlay is showing "' + st.src + '"');
             }
+            if (st.picker) throw new Error('the picker stayed up behind the recap');
             /* A recap is not library content: nothing about it may reach the
                player, the guard or a Plex session. */
             if (st.video) throw new Error('a recap started the video element');
             if (timelines.length !== reported) {
               throw new Error('a recap reported to Plex: ' + timelines.slice(-1)[0]);
             }
+            if (ytSearches.length !== 1)
+              throw new Error(ytSearches.length + ' searches for one OK');
           })
           .then(function () {
             return shot('recap-playing');
@@ -203,30 +175,49 @@ module.exports = function (h) {
               'document.getElementById("recap").classList.contains("hidden")',
               'the overlay to close',
             );
+          });
+      });
+    })
+
+    .then(function () {
+      return step('the same show a second time is answered from the cache', function () {
+        const before = ytSearches.length;
+        return reopenShowPage(titles.recapShow)
+          .then(intoRecaps)
+          .then(function () {
+            return page.keyboard.press('Enter');
           })
-          .then(recapStrip)
-          .then(function (st) {
-            if (!st.focused) throw new Error('the rail lost its focus behind the overlay');
+          .then(overlayUp)
+          .then(function () {
+            return page.evaluate(function () {
+              return document.getElementById('recap-frame').getAttribute('src');
+            });
+          })
+          .then(function (src) {
+            if (!src.endsWith('-s1?autoplay=1'))
+              throw new Error('the overlay is showing "' + src + '"');
+            if (ytSearches.length !== before) {
+              throw new Error('searched again: ' + ytSearches.slice(before).join(', '));
+            }
+          })
+          .then(function () {
+            return press('Backspace');
           });
       });
     })
 
     .then(function () {
       return step('an embed that loads and never plays offers the app too', function () {
-        /* The card the mock does answer: its page loads, and nothing ever
-           plays — which is what the panel does with the real embed, and what
-           iframe.onload cannot tell you. Nothing is pressed after OK, because
-           a keypress is the signal that stands the offer down. */
+        /* Season 1's page loads in the mock and nothing ever plays — which is
+           what the panel does with the real embed, and what iframe.onload
+           cannot tell you. Nothing is pressed after OK, because a keypress is
+           the signal that stands the offer down. */
         const began = Date.now();
-        return page.keyboard
-          .press('Enter')
+        return intoRecaps()
           .then(function () {
-            return waitFor(
-              '!document.getElementById("recap").classList.contains("hidden")',
-              'the recap overlay',
-              10000,
-            );
+            return page.keyboard.press('Enter');
           })
+          .then(overlayUp)
           .then(function () {
             return page.evaluate(function () {
               return document.getElementById('recap-frame').getAttribute('src');
@@ -278,10 +269,13 @@ module.exports = function (h) {
       return step(
         'an embed that never loads offers the YouTube app instead of hanging',
         function () {
-          /* The third card is the one the mock never answers for. Chromium 53 is
+          /* Season 3 is the one the mock never answers for. Chromium 53 is
              nine years old and YouTube drops old browsers over time, so this is
              an outcome to expect rather than a fault to debug. */
-          return press('ArrowRight', 2)
+          return intoRecaps()
+            .then(function () {
+              return press('ArrowDown', 2);
+            })
             .then(function () {
               return page.keyboard.press('Enter');
             })
@@ -332,7 +326,8 @@ module.exports = function (h) {
             })
             .then(function () {
               return waitFor(
-                '/No recaps found/.test(' + 'document.getElementById("sh-recaps").textContent)',
+                '(function(){var t=document.getElementById("toast");' +
+                  'return !t.classList.contains("hidden") && t.textContent === "No recap found for season 1";})()',
                 'the empty answer',
                 15000,
               );

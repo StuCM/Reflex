@@ -1,5 +1,5 @@
 /* The series page: the head, the season bar, the episode strip, the cast below
-   it, the recaps strip and the recap itself. */
+   it, the recap picker and the recap itself. */
 
 /* ---- show ----
    Series: the head down the left, the legend on the right, the season bar, the
@@ -9,17 +9,6 @@
 #show { overflow: hidden; }
 
 #sh-head { position: absolute; top: 150px; left: var(--sp-edge); width: 1200px; }
-
-/* The page scrolls up as one to make room for the recaps strip below — see the
-   recaps block further down. Transform only; nothing here changes height. */
-#sh-head, #sh-seasons, #sh-strip, #sh-cast-label, #sh-cast {
-  -webkit-transition: -webkit-transform var(--t-quick) var(--ease), opacity var(--t-quick) var(--ease);
-  transition: transform var(--t-quick) var(--ease), opacity var(--t-quick) var(--ease);
-}
-#sh-head.lifted, #sh-seasons.lifted, #sh-strip.lifted,
-#sh-cast-label.lifted, #sh-cast.lifted {
-  -webkit-transform: translateY(-200px); transform: translateY(-200px);
-}
 
 #sh-eyebrow {
   height: 29px; font-size: 24px; font-weight: 600; line-height: 29px;
@@ -369,55 +358,39 @@
   box-shadow: 0 0 0 3px var(--ac), 0 24px 54px rgba(0, 0, 0, 0.6);
 }
 
-/* ---- season recaps ----
-   A strip below the episodes, which already reach the bottom of the screen. So
-   the room is made by lifting the page rather than by shortening the list: one
-   transform each way, nothing that lays out or paints. */
-
-#sh-recaps {
-  position: absolute; top: 816px; left: var(--sp-page); width: 1792px; height: 222px;
-  white-space: nowrap; overflow: hidden;
-  opacity: 0;
-  -webkit-transition: opacity var(--t-quick) var(--ease); transition: opacity var(--t-quick) var(--ease);
+/* ---- the recap picker ----
+   The board's glass modal over a scrim. Chromium 53: no backdrop-filter, no
+   flex gap, so rows are spaced with margins. */
+#show .sh-recap-modal { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; z-index: 5; }
+.sh-recap-scrim { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: rgba(8, 5, 18, .78); }
+.sh-recap-box {
+  position: absolute; left: 580px; top: 230px; width: 760px; box-sizing: border-box;
+  padding: 44px 48px; border-radius: 36px;
+  background-color: rgba(24, 16, 46, .96);
+  background-image: -webkit-linear-gradient(top, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04));
+  border: 1px solid rgba(255, 255, 255, .26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 40px 100px rgba(0, 0, 0, .55);
 }
-#sh-recaps.open { opacity: 1; }
-
-/* Landscape cards, the rail tile's language turned on its side: a reserved
-   border so focus shifts nothing, and the same citron ring. */
-.sh-recap {
-  display: inline-block; vertical-align: top;
-  width: 208px; margin-right: 14px; padding: 4px;
-  border: 4px solid transparent; border-radius: var(--r-card);
-  background: var(--surface);
-  white-space: normal;
-  font-size: 20px; color: var(--dim);
-  -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%;
-  -webkit-transition: -webkit-transform var(--t-quick) var(--ease);
-  transition: transform var(--t-quick) var(--ease);
+.sh-recap-head { font-family: var(--font-title); font-weight: 700; font-size: 44px; }
+.sh-recap-show { margin-top: 4px; font-size: 26px; color: rgba(255, 255, 255, .7); }
+.sh-recap-rows { margin-top: 28px; }
+.sh-recap-row {
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  height: 84px; box-sizing: border-box; padding: 0 24px; margin-top: 8px; border-radius: 18px;
 }
-.sh-recap.on {
-  border-color: var(--ac); color: var(--fg);
-  -webkit-transform: scale(1.04); transform: scale(1.04);
-}
-
-.sh-recap-thumb {
-  display: block; width: 192px; height: 108px;
-  /* --r-card less the 4px the card pads it by, so the two corners nest. */
-  background: var(--thumb, none) var(--raised) no-repeat center;
-  border-radius: 12px;
-  -webkit-background-size: cover; background-size: cover;
-}
-.sh-recap-title {
-  display: block; margin-top: 10px; height: 52px; overflow: hidden;
-  line-height: 1.3;
-}
-.sh-recap-len { display: block; margin-top: 4px; font-size: 19px; color: var(--dim2); }
-
-/* Before it is a rail it is one action, so it reads as a button rather than as
-   a card with nothing in it. */
-.sh-recap.sh-recap-action {
-  width: 320px; padding: 26px;
-  font-size: 26px; text-align: center;
+.sh-recap-row:first-child { margin-top: 0; }
+.sh-recap-row.on { background: rgba(255, 255, 255, .16); }
+.sh-recap-icon { width: 30px; height: 30px; margin-right: 20px; fill: #fff; }
+.sh-recap-icon svg { display: block; width: 30px; height: 30px; }
+.sh-recap-label { -webkit-flex: 1; flex: 1; font-size: 32px; font-weight: 600; }
+.sh-recap-channel { font-size: 24px; color: rgba(255, 255, 255, .65); }
+.sh-recap-caption { margin-top: 20px; font-size: 22px; line-height: 1.4; color: rgba(255, 255, 255, .55); }
+.sh-recap-keys { display: -webkit-flex; display: flex; margin-top: 20px; font-size: 24px; color: rgba(255, 255, 255, .7); }
+.sh-recap-key { margin-right: 32px; }
+.sh-recap-pill {
+  display: inline-block; margin-right: 12px; padding: 3px 14px; color: #fff; font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, .5); border-radius: 10px;
 }
 
 /* ---- a recap, playing ----

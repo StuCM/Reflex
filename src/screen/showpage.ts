@@ -45,7 +45,6 @@ const countAtElement = must('sh-count-at');
 const countOfElement = must('sh-count-of');
 const stripElement = must('sh-strip');
 const episodesElement = must('sh-episodes');
-const castLabelElement = must('sh-cast-label');
 const castElement = must('sh-cast');
 const paneNameElement = must('sh-pane-name');
 const paneSubElement = must('sh-pane-sub');
@@ -53,8 +52,6 @@ const paneAtElement = must('sh-pane-at');
 const paneOfElement = must('sh-pane-of');
 const personElement = must('sh-person');
 const moreElement = must('sh-more');
-const recapsElement = must('sh-recaps');
-const headElement = must('sh-head');
 const themeElement = must('theme') as HTMLAudioElement;
 const viewElement = must('show');
 const menuElement = div('hold-menu hidden');
@@ -85,9 +82,7 @@ const CAST_MAX = 9;
 const FACE_ASKED = 240;
 /** Posters in More like this: eight fit across, so it never has to wind. */
 const MORE_MAX = 8;
-/** Recap cards on screen at once, at 222px each. */
-const RECAP_POOL = 7;
-const RECAP_LEAD = 2;
+const BLUE = 406;
 
 /** Enough to reopen the series page on the same actor and credit. */
 export interface ActorState {
@@ -120,7 +115,7 @@ let episodeIndex = 0;
 let stripShift = 0;
 let cast: PlexTag[] = [];
 let castIndex = 0;
-let zone: 'seasons' | 'episodes' | 'cast' | 'more' | 'person' | 'recaps' = 'episodes';
+let zone: 'seasons' | 'episodes' | 'cast' | 'more' | 'person' = 'episodes';
 let castIds: CastId[] = [];
 /** The actor open in place, or null. */
 let opened: {
@@ -142,9 +137,10 @@ let moreAsked: Promise<void> | null = null;
 let alsoLines: Record<string, string> = {};
 let actorTimer: ReturnType<typeof setTimeout> | null = null;
 let creditTimer: ReturnType<typeof setTimeout> | null = null;
-let recaps: Recap[] | null = null;
-let recapIndex = 0;
-let searching = false;
+/** The recap picker is open over the page, on this season of `pickable`. */
+let picking = false;
+let pickIndex = 0;
+let pickable: PlexItem[] = [];
 /** options.at.episode, honoured on the first load only. */
 let wantEpisode: number | null = null;
 let options: ShowOptions = {};
@@ -590,99 +586,118 @@ function goZone(to: typeof zone): void {
   focusEpisodes();
   focusCast();
   focusMore();
-  renderRecaps();
   if (to === 'cast') void loadMore();
 }
 
-/* Down the page: the cast, the posters under it, then the recaps strip when
-   there is a key for it. A show with none of them stays where it is. */
+/* Down the page: the cast, then the posters under it. */
 function stepDown(): void {
   if (zone === 'episodes' && cast.length) goZone('cast');
   else if (zone === 'cast' && more.length) goZone('more');
-  else if (zone !== 'recaps' && youtube.enabled()) goZone('recaps');
 }
 
-/* The recaps strip, which costs nothing to draw: one action until it is
-   pressed, then the rail it turned into. Entering the zone lifts the page to
-   make room — a transform, not a height. */
-function renderRecaps(): void {
+/* ---------- the recap picker ---------- */
+
+const recapModal = div('sh-recap-modal hidden');
+const recapShowName = div('sh-recap-show');
+const recapRows = div('sh-recap-rows');
+const recapCaption = div('sh-recap-caption');
+
+function recapKey(label: string, word: string): HTMLDivElement {
+  const item = div('sh-recap-key');
+  put(item, span('sh-recap-pill', label), span('', word));
+  return item;
+}
+
+const recapBox = div('sh-recap-box');
+const recapKeys = div('sh-recap-keys');
+put(recapKeys, recapKey('OK', 'Open'), recapKey('Back', 'Close'));
+put(recapBox, div('sh-recap-head', 'Recap'), recapShowName, recapRows, recapCaption, recapKeys);
+put(recapModal, div('sh-recap-scrim'), recapBox);
+put(viewElement, recapModal);
+
+function paintPicker(): void {
+  const season = pickable[pickIndex];
+  recapShowName.textContent = show?.title ?? '';
+  recapCaption.textContent = `Opens YouTube and searches \u201c${show?.title ?? ''} season ${season?.index ?? ''} recap ${youtube.CHANNEL_NAME}\u201d. Change channels in Settings.`;
+  fill(
+    recapRows,
+    ...pickable.map((one, at) => {
+      const row = div(`sh-recap-row${at === pickIndex ? ' on' : ''}`);
+      const icon = div('sh-recap-icon');
+      put(icon, svg(glyphs.play));
+      put(
+        row,
+        icon,
+        span('sh-recap-label', `Season ${one.index}`),
+        span('sh-recap-channel', youtube.CHANNEL_NAME),
+      );
+      return row;
+    }),
+  );
+}
+
+function openPicker(): void {
   if (!youtube.enabled()) {
-    fill(recapsElement);
+    toast('Recaps need a YouTube key');
     return;
   }
-  const showing = zone === 'recaps';
-  recapsElement.classList.toggle('open', showing);
-  /* The whole page moves, or the cast would sit under the recap cards. */
-  headElement.classList.toggle('lifted', showing);
-  seasonsWindow.classList.toggle('lifted', showing);
-  stripElement.classList.toggle('lifted', showing);
-  castLabelElement.classList.toggle('lifted', showing);
-  castElement.classList.toggle('lifted', showing);
-
-  if (!recaps?.length) {
-    fill(
-      recapsElement,
-      div(
-        `sh-recap sh-recap-action${showing ? ' on' : ''}`,
-        searching ? 'Searching…' : recaps ? 'No recaps found' : 'Find recaps',
-      ),
-    );
-    return;
-  }
-
-  const first = clamp(recapIndex - RECAP_LEAD, 0, Math.max(0, recaps.length - RECAP_POOL));
-  const drawn: HTMLDivElement[] = [];
-  for (let at = first; at < Math.min(first + RECAP_POOL, recaps.length); at++) {
-    const recap = recaps[at];
-    if (!recap) continue;
-    const card = div(`sh-recap${showing && at === recapIndex ? ' on' : ''}`);
-    const thumb = span('sh-recap-thumb');
-    if (recap.thumb) thumb.style.setProperty('--thumb', `url("${recap.thumb}")`);
-    put(card, thumb, span('sh-recap-title', recap.title), span('sh-recap-len', recap.length));
-    drawn.push(card);
-  }
-  fill(recapsElement, ...drawn);
+  pickable = seasons.filter((one) => (one.index ?? 0) > 0);
+  if (!pickable.length) return;
+  const focused = seasons[seasonIndex];
+  pickIndex = Math.max(0, pickable.indexOf(focused as PlexItem));
+  picking = true;
+  paintPicker();
+  recapModal.classList.remove('hidden');
 }
 
-/* A search is 100 units of the day's 10,000, so it happens on a press and never
-   on a page opening — and a show already searched is read back from the cache,
-   empty answer included. */
-function findRecaps(): void {
-  if (searching || recaps || !show) return;
-  searching = true;
-  renderRecaps();
-  const mine = generation;
-  const title = show.title ?? '';
-  const id = identity(show);
+function closePicker(): void {
+  picking = false;
+  recapModal.classList.add('hidden');
+}
 
-  void cached.recaps
-    .get(id)
-    .then((hit) => {
-      if (hit) return hit;
-      return youtube.recaps(title).then((items) => {
-        const list = youtube.pickForShow(youtube.parse(items), title);
-        void cached.recaps.put(id, list);
-        return list;
-      });
-    })
-    .then(
-      (list) => {
-        if (mine !== generation) return;
-        searching = false;
-        recaps = list;
-        recapIndex = 0;
-        renderRecaps();
-      },
-      (error: Error) => {
-        if (mine !== generation) return;
-        debug(`recaps: ${error.message}`);
-        /* Nothing was learnt, so the action goes back to being untried rather
-           than claiming this show has no recaps. */
-        searching = false;
-        renderRecaps();
-        toast('Could not search for recaps');
-      },
-    );
+/* A search is 100 units of the day's 10,000, so it happens on OK and never on a
+   page opening — and a show already searched is read back from the cache,
+   empty answer included. */
+function recapsOf(item: PlexItem): Promise<Recap[]> {
+  const title = item.title ?? '';
+  const id = identity(item);
+  return cached.recaps.get(id).then((hit) => {
+    if (hit) return hit;
+    return youtube.recaps(title).then((items) => {
+      const list = youtube.pickForShow(youtube.parse(items), title);
+      void cached.recaps.put(id, list);
+      return list;
+    });
+  });
+}
+
+function chooseRecap(): void {
+  const wanted = pickable[pickIndex]?.index;
+  closePicker();
+  if (!show) return;
+  const mine = generation;
+  recapsOf(show).then(
+    (list) => {
+      if (mine !== generation) return;
+      const video = list.find((one) => one.season === wanted);
+      if (video) options.onRecap?.(video);
+      else toast(`No recap found for season ${wanted}`);
+    },
+    (error: Error) => {
+      if (mine !== generation) return;
+      debug(`recaps: ${error.message}`);
+      toast('Could not search for recaps');
+    },
+  );
+}
+
+function pickerKey(code: number): void {
+  if (code === KEY.UP && pickIndex > 0) pickIndex--;
+  else if (code === KEY.DOWN && pickIndex < pickable.length - 1) pickIndex++;
+  else if (code === KEY.OK) chooseRecap();
+  else if (isBack(code)) closePicker();
+  else return;
+  if (picking) paintPicker();
 }
 
 /* ---------- the theme tune ----------
@@ -879,9 +894,7 @@ export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
   zone = 'episodes';
   paintZone();
   verdicts = {};
-  recaps = null;
-  recapIndex = 0;
-  searching = false;
+  closePicker();
   if (seasonTimer) clearTimeout(seasonTimer);
   okHold.cancel();
   holding = false;
@@ -889,7 +902,6 @@ export function open(entry: PlexItem | null, chosen?: ShowOptions): void {
   showView('show');
   silence(); // whatever the last series was, it is over
   playTheme();
-  renderRecaps();
   renderCast();
   fill(seasonsElement);
   fill(episodesElement, div('sh-episode', 'Loading…'));
@@ -1090,16 +1102,6 @@ async function setWatched(list: PlexItem[], watched: boolean): Promise<void> {
   else toast(list.length === 1 ? 'Marked watched' : `Marked ${list.length} episodes watched`);
 }
 
-/** OK in the recaps zone is either the search or one of its results. */
-function chooseRecap(): void {
-  if (!recaps) {
-    findRecaps();
-    return;
-  }
-  const video = recaps[recapIndex];
-  if (video) options.onRecap?.(video);
-}
-
 function seasonsKey(code: number): void {
   if (code === KEY.LEFT) {
     changeSeason(seasonIndex - 1);
@@ -1297,26 +1299,18 @@ function moreKey(code: number): void {
   }
 }
 
-function recapsKey(code: number): void {
-  if (code === KEY.UP) {
-    goZone(more.length ? 'more' : cast.length ? 'cast' : 'episodes');
-  } else if (code === KEY.LEFT && recapIndex > 0) {
-    recapIndex--;
-    renderRecaps();
-  } else if (code === KEY.RIGHT && recaps && recapIndex < recaps.length - 1) {
-    recapIndex++;
-    renderRecaps();
-  } else if (code === KEY.OK) {
-    chooseRecap();
-  } else if (isBack(code)) {
-    close();
-  }
-}
-
 export function key(code: number): boolean {
   if (okHold.swallow(code)) return true;
   if (code !== KEY.OK) okHold.cancel();
+  if (picking) {
+    pickerKey(code);
+    return true;
+  }
   if (menu.isOpen()) return menu.key(code);
+  if (code === BLUE) {
+    openPicker();
+    return true;
+  }
 
   if (code === KEY.YELLOW) {
     toast('Lists are coming');
@@ -1336,10 +1330,6 @@ export function key(code: number): boolean {
   }
   if (zone === 'person') {
     personKey(code);
-    return true;
-  }
-  if (zone === 'recaps') {
-    recapsKey(code);
     return true;
   }
 
