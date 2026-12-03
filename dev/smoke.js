@@ -387,6 +387,8 @@ function drive(page, titles, port) {
       if (where.indexOf('/__plex2/actions/removeFromContinueWatching') >= 0) return;
       /* The fallback step makes Backup's promoted hubs fail on purpose. */
       if (where.indexOf('/__plex2/hubs/promoted') >= 0) return;
+      /* The dead address is meant to fail; a host network change makes it fail loudly. */
+      if (where.indexOf('10.255.255.1') >= 0) return;
       errors.push('console: ' + text + ' ' + where);
     }
   });
