@@ -1,11 +1,11 @@
 ---
 id: 122
 slug: a-show-never-wears-a-films-picture
-status: approved
+status: done
 branch: crew/122-a-show-never-wears-a-films-picture
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 2
 work: v2-page-component
 files:
   - src/data/art.ts
@@ -34,6 +34,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: cb0a504b9cdd4ecc76002e070d86b06809ad35d7
+gateAt: 2026-12-03T17:22:43.806Z
 ---
 
 # A show never wears a film's picture: art keys shows apart from films
@@ -93,7 +96,12 @@ second cause (title/year match, remake) in Worker notes rather than widening thi
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+- Round 1: CHANGES (Worker notes missing). Round 2: PASS.
 
 ## Worker notes
+- Commit cb0a504: `art.keyOf` (`tv/<id>` for a Plex show, bare for a film, idempotent for discovery's `tv/` ids); `idOf`, `rail.ts` repaint and `hero.ts` onReady use it, so `lookUp` asks `/tv/<id>` for a show. Mock: a show's TMDB pictures live under id+5000000 so a shared number is told apart by file.
+- Smoke step "a show and a film sharing a TMDB number wear their own pictures" (show area) fails on the parent: show tile came back as `/poster/1000/0.svg`, the film's. Unit: `keyOf` test; the lookup route (`tv/` to `/tv/<id>`) is covered by that smoke step, not a separate unit.
+- Held show from a TMDB TV row: already matched. `askServers` is called with `item._tmdb.id` (bare) and compares it to a show's bare `tmdbId(hit)`; `tv/` only enters the cache key. No change, no new smoke.
+- Bluey / The Cat in the Hat: real TMDB is not reachable here (no key), so the ids were not measured. Bluey is a Plex show with a bare tv id: before, it was looked up as `/movie/<tv id>` (some unrelated film or nothing); after, `/tv/<tv id>`. The Cat in the Hat: if the library entry is the 2003 film it is a movie guid and this fix does not touch it; if it is the *Knows a Lot About That* series it is fixed as Bluey is. If the film's hero is still wrong, the likely second cause is the Plex guid mapping to a different TMDB film (title/year or remake), which needs the real id to confirm; not widened here.
 
 ## Graph writes proposed
