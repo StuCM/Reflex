@@ -297,7 +297,7 @@ module.exports = function (h) {
             ' return st.getPropertyValue("--gx") + "," + st.getPropertyValue("--gy"); }).join(" ")',
         );
       return step('one page moves each glow by its own offset', async function () {
-        await press('ArrowUp');
+        await h.openMenu();
         await press('ArrowRight');
         assertEqual(
           await offsets(),
@@ -315,7 +315,7 @@ module.exports = function (h) {
       const menuLabels = 'document.querySelectorAll("#rows .tile:not(.hidden)").length > 0';
       const visit = async (steps) => {
         const before = tilePosters.length;
-        await press('ArrowUp');
+        await h.openMenu();
         await press('ArrowRight', steps);
         await waitFor(menuLabels, 'tiles on the new page', 10000);
         await page.waitForTimeout(1500);
@@ -343,7 +343,7 @@ module.exports = function (h) {
           true,
           'every new poster is w185: ' + small[0],
         );
-        await press('ArrowUp');
+        await h.openMenu();
         await press('ArrowLeft', 3);
         await press('Escape');
         await page.waitForTimeout(600);
@@ -606,7 +606,7 @@ module.exports = function (h) {
             3000,
           );
           const got = await page.evaluate(RESTING);
-          assertEqual(got.labels, 'Home|Movies|TV|Kids|Collections|Discover', 'tab labels');
+          assertEqual(got.labels, 'Home|Movies|TV|Kids|Collections', 'tab labels');
           assertEqual(got.ons, 1, 'one tab underlined');
           assertEqual(got.tabsTop, 22, 'tab bar top');
           assertEqual(got.tabsOpacity, '1', 'tab bar shown at rest');
@@ -618,7 +618,7 @@ module.exports = function (h) {
           assertEqual(got.chevronStroke.join(' '), 'rgba(255,255,255,0.55) 2.2', 'chevron stroke');
           assertEqual(got.chevronPath, 'M6 15l6-6 6 6', 'chevron path');
           assertEqual(got.centre, 960, 'tab bar centred across 1920');
-          assertEqual(got.gaps, '48,48,48,48,48', 'tab gaps');
+          assertEqual(got.gaps, '48,48,48,48', 'tab gaps');
           assertEqual(got.font, '"Space Grotesk", Inter, sans-serif 30px 600', 'tab font');
           assertEqual(got.onColour, 'rgb(255, 255, 255)', 'active tab colour');
           assertEqual(got.accent, '#F4C8B6', 'the accent the underline uses');
@@ -751,16 +751,16 @@ module.exports = function (h) {
       return step(
         "Up opens the board's tiles over a dimmed first row; arrows change page and Down closes it",
         async function () {
-          await press('ArrowUp');
-          assertEqual(await h.menuIsOpen(), true, 'menu open after Up from row 0');
+          await h.openMenu();
+          assertEqual(await h.menuIsOpen(), true, 'menu open after Up from the search bar');
           await page.waitForTimeout(400);
           const got = await page.evaluate(OPENED);
           assertEqual(
             got.labels,
-            'Home|Movies|TV|Collections|Discover|Kids|Search|Settings|Servers',
+            'Home|Movies|TV|Collections|Kids|Search|Settings|Servers',
             'menu tiles',
           );
-          assertEqual(got.icons, 9, 'tiles with an icon');
+          assertEqual(got.icons, 8, 'tiles with an icon');
           assertEqual(got.ons, 1, 'one focused tile');
           assertEqual(got.on.box, '220,220,220', 'focused tile size and top');
           assertEqual(got.rest.box, '160,160,250', 'rest tile size, centred on the row');
@@ -770,7 +770,7 @@ module.exports = function (h) {
           assertEqual(got.rest.label, '24px 600 rgb(255, 255, 255)', 'rest label');
           assertEqual(got.on.between + ',' + got.rest.between, '10,10', 'icon to label');
           assertEqual(got.left, 96, 'row starts at the edge');
-          assertEqual(got.gaps, '28,28,28,28,28,28,28,28', 'tile gaps');
+          assertEqual(got.gaps, '28,28,28,28,28,28,28', 'tile gaps');
           assertEqual(
             /^(330,)*330$/.test(got.centres),
             true,
@@ -879,7 +879,7 @@ module.exports = function (h) {
       return step(
         'the menu loads a new page 150ms after the last arrow and a seen one at once',
         async function () {
-          await press('ArrowUp');
+          await h.openMenu();
           await arm();
           await press('ArrowRight');
           const first = await took();
@@ -904,8 +904,12 @@ module.exports = function (h) {
             ' return (r.classList.contains("cur") ? "* " : "") + r.textContent.trim(); }).join("|")',
         );
       return step('Kids loads from the menu, and Servers opens the sidebar', async function () {
-        await press('ArrowUp');
-        await press('ArrowRight', 3);
+        await h.openMenu();
+        const from = await page.evaluate(function () {
+          const tiles = Array.prototype.slice.call(document.querySelectorAll('#menubar .mb-tile'));
+          return tiles.findIndex((t) => t.classList.contains('on'));
+        });
+        await press('ArrowRight', 4 - from);
         await press('Escape');
         assertEqual(await h.menuIsOpen(), false, 'Back closes the menu');
         await waitFor(
@@ -943,12 +947,12 @@ module.exports = function (h) {
     .then(function () {
       return step('Search opens search', async function () {
         await h.topRow();
-        await press('ArrowUp');
+        await h.openMenu();
         const walk = await page.evaluate(function () {
           const tiles = Array.prototype.slice.call(document.querySelectorAll('#menubar .mb-tile'));
           return tiles.findIndex((t) => t.classList.contains('on'));
         });
-        await press('ArrowRight', 6 - walk);
+        await press('ArrowRight', 5 - walk);
         await press('Enter');
         assertEqual(
           await page.evaluate('document.querySelector(".view:not(.hidden)").id'),
@@ -962,7 +966,7 @@ module.exports = function (h) {
     .then(function () {
       return step('Servers is the last tile, and ends inside the right edge', async function () {
         await h.topRow();
-        await press('ArrowUp');
+        await h.openMenu();
         const walk = await page.evaluate(function () {
           const tiles = Array.prototype.slice.call(document.querySelectorAll('#menubar .mb-tile'));
           return tiles.findIndex((t) => t.classList.contains('on'));
@@ -990,7 +994,11 @@ module.exports = function (h) {
         });
         const writes = await page.evaluate('window.__mbWrites');
         assertEqual(servers.label, 'Servers', 'left past Home wraps to Servers');
-        assertEqual(servers.right, 1820, 'Servers ends inside the right edge');
+        assertEqual(
+          servers.right,
+          1632,
+          'Servers ends inside the right edge, eight tiles needing no wind',
+        );
         assertEqual(writes.root, 0, 'root style writes while walking the tiles');
         assertEqual(writes.strip > 0, true, 'the focus moved from tile to tile (control)');
         await press('Escape');
@@ -1051,6 +1059,9 @@ module.exports = function (h) {
       const focusClass = () =>
         page.evaluate('document.getElementById("rows").className.replace(/\\s+/g, " ")');
       return step('key 8 cycles the focus style; the label clears the poster', async function () {
+        /* The rail look's label sits under its poster; Home's is inside it (095). */
+        await h.sidebarPick('Movies');
+        await h.topRow();
         await press('F6');
         await page.waitForTimeout(500);
         let r = await rects();
@@ -1224,8 +1235,8 @@ module.exports = function (h) {
         });
       const visit = async (index) => {
         await h.topRow();
-        await press('ArrowUp');
-        await press('ArrowRight', (index - (await tileAt()) + 9) % 9);
+        await h.openMenu();
+        await press('ArrowRight', (index - (await tileAt()) + 8) % 8);
         await page.waitForTimeout(400);
         await waitFor(
           'document.querySelectorAll("#rows .tile:not(.hidden)").length > 0',
@@ -1241,8 +1252,8 @@ module.exports = function (h) {
           /* From a reload, so Collections has never loaded and resting on it must ask. */
           await page.reload();
           await h.ready();
-          await visit(5);
           await visit(4);
+          await visit(2);
           await visit(1);
           await visit(0);
           const seen = [];
@@ -1251,18 +1262,18 @@ module.exports = function (h) {
           };
           page.on('request', listen);
           try {
-            await press('ArrowUp');
+            await h.openMenu();
             assertEqual(await tileAt(), 0, 'the menu opens on Home');
-            await press('ArrowRight', 7);
+            await press('ArrowRight', 6);
             await page.waitForTimeout(800);
-            assertEqual(await tileAt(), 7, 'the walk rests on Settings');
+            assertEqual(await tileAt(), 6, 'the walk rests on Settings');
             assertEqual(seen.length, 0, 'server requests during the walk: ' + seen.join(', '));
             assertEqual(
               await page.evaluate('document.getElementById("sidebar").classList.contains("open")'),
               false,
               'resting on Settings opens no sidebar',
             );
-            await press('ArrowLeft', 4);
+            await press('ArrowLeft', 3);
             await page.waitForTimeout(1500);
             assertEqual(await tileAt(), 3, 'the walk rests on Collections');
             assertEqual(seen.length > 0, true, 'resting on Collections asks the servers (control)');
@@ -1317,7 +1328,6 @@ module.exports = function (h) {
         LABELS +
         ', tiles: document.querySelectorAll("#rows .tile:not(.hidden):not(.placeholder)").length,' +
         ' title: document.getElementById("mh-title").textContent };})()';
-      const HUBS = /\/hubs\/(sections\/\w+|promoted)/;
       const settle = async (what) => {
         await waitFor('(' + LABELS + ').split("|").length > 2', what, 15000);
         await page.waitForTimeout(1500);
@@ -1333,7 +1343,7 @@ module.exports = function (h) {
           const first = (await calls('')).length;
           assertEqual(first > 0, true, 'the first visit asks the servers (' + first + ')');
 
-          await press('ArrowUp');
+          await h.openMenu();
           await press('ArrowRight', 2);
           await waitFor(
             '(' + LABELS + ') !== ' + JSON.stringify(await page.evaluate(LABELS)),
@@ -1370,13 +1380,17 @@ module.exports = function (h) {
             async function () {
               await page.evaluate(h.AGE_PAGES);
               let drop = false;
-              await page.route(HUBS, async (route) => {
+              /* Home's server rows are the deck and Recently added; the deck is on screen. */
+              const DECK = /\/library\/onDeck/;
+              await page.route(DECK, async (route) => {
                 const response = await route.fetch();
                 const body = await response.json();
+                const held = (body.MediaContainer || {}).Metadata || [];
                 if (drop) {
-                  ((body.MediaContainer || {}).Hub || []).forEach((hub) => {
-                    if (hub.title === 'Recently Released') hub.Metadata = hub.Metadata.slice(1);
-                  });
+                  const film = held.findIndex((m) => m.type === 'movie');
+                  if (film >= 0) held.splice(film, 1);
+                  /* Later than the old rows' first frame and the reset after it. */
+                  await new Promise((resolve) => setTimeout(resolve, 1500));
                 }
                 await route.fulfill({ response, json: body });
               });
@@ -1392,7 +1406,7 @@ module.exports = function (h) {
               await calls('reset=1');
               await page.evaluate('fetch("/__plextv/slow-hubs?ms=1500")');
               drop = true;
-              await press('ArrowUp');
+              await h.openMenu();
               const old = await page.evaluate(GO(37));
               assertEqual(
                 old.labels.split('|').length > 2 && old.tiles > 0,
@@ -1410,19 +1424,13 @@ module.exports = function (h) {
               );
               const writes = await page.evaluate('window.__writes');
               assertEqual(
-                (writes['Recently Released'] || 0) > 0,
+                (writes['Continue watching'] || 0) > 0,
                 true,
                 'the changed row redraws: ' + JSON.stringify(writes),
               );
-              const quiet = Object.keys(writes).filter(
-                (label) =>
-                  label !== 'Recently Released' &&
-                  label !== 'Continue watching' &&
-                  label !== 'Your next episodes' &&
-                  label.indexOf('All') !== 0,
-              );
+              const quiet = Object.keys(writes).filter((label) => label !== 'Continue watching');
               assertEqual(quiet.length, 0, 'unchanged rows redraw: ' + JSON.stringify(writes));
-              await page.unroute(HUBS);
+              await page.unroute(DECK);
               await page.evaluate('Date.now = window.__realNow; window.__skew = 0');
             },
           );
@@ -1437,7 +1445,12 @@ module.exports = function (h) {
                   request.onsuccess = request.onerror = request.onblocked = done;
                 });
               });
-              await page.evaluate('fetch("/__plextv/slow-hubs?ms=2500")');
+              /* Home's rows all wait on the deck, so a slow deck holds the page. */
+              const slowDeck = async (route) => {
+                await new Promise((resolve) => setTimeout(resolve, 2500));
+                await route.continue().catch(() => {});
+              };
+              await page.route(/\/library\/onDeck/, slowDeck);
               await page.reload();
               await waitFor(
                 'document.querySelectorAll("#rows .tile.placeholder:not(.hidden)").length > 0',
@@ -1464,7 +1477,7 @@ module.exports = function (h) {
                 0,
                 'placeholders gone',
               );
-              await page.evaluate('fetch("/__plextv/slow-hubs?ms=0")');
+              await page.unroute(/\/library\/onDeck/, slowDeck);
             },
           );
         });
@@ -1504,20 +1517,27 @@ module.exports = function (h) {
       };
 
       return step(
-        'Home mixes both libraries and has no All row; Movies and TV are TMDB rows',
+        'Home ends on Recently added from both libraries and has no All row; Movies and TV are TMDB rows',
         async function () {
           await calls('reset=1');
+          const from = h.trace.length;
           await page.reload();
           await h.ready();
           await settle('Home rows');
+          const landed = () =>
+            h.trace.slice(from).some((l) => /Recently added: \d+ from hubs/.test(l));
+          for (let i = 0; i < 100 && !landed(); i++) {
+            // eslint-disable-next-line no-await-in-loop -- a poll
+            await page.waitForTimeout(100);
+          }
           const homeLast = await lastLabel();
-          await press('ArrowUp');
+          await h.openMenu();
           await press('ArrowRight');
           await page.waitForTimeout(400);
           await press('Enter');
           await settle('Movies rows');
           const movies = await page.evaluate(LABELS);
-          await press('ArrowUp');
+          await h.openMenu();
           await press('ArrowRight');
           await page.waitForTimeout(400);
           await press('Enter');
@@ -1525,8 +1545,11 @@ module.exports = function (h) {
           const tv = await page.evaluate(LABELS);
 
           const home = await heldTitles('Home');
-          assertEqual(home.indexOf('Recently Aired') >= 0, true, 'Home has a TV row: ' + home);
-          assertEqual(home.indexOf('Recently Released') >= 0, true, 'Home has a film row: ' + home);
+          const recent = (await h.cachedRows('Home')).rows.find((row) => row.id === 'recent');
+          const kinds = recent ? recent.items.map((item) => item.type) : [];
+          assertEqual(kinds.indexOf('movie') >= 0, true, 'Recently added has films: ' + kinds);
+          assertEqual(kinds.indexOf('show') >= 0, true, 'Recently added has shows: ' + kinds);
+          assertEqual(/All (films|shows)/.test(home.join('|')), false, 'no All row: ' + home);
           assertEqual(
             movies.startsWith('Trending this week|Top 10 today|Because you watched '),
             true,
@@ -1539,7 +1562,11 @@ module.exports = function (h) {
             true,
             'TV rows: ' + tv,
           );
-          assertEqual(homeLast, home[home.length - 1], 'Home ends on its last hub');
+          assertEqual(
+            homeLast + '|' + home[home.length - 1],
+            'Recently added|Recently added',
+            'Home ends on Recently added',
+          );
         },
       )
         .then(function () {
@@ -1552,12 +1579,12 @@ module.exports = function (h) {
               await settle('Home after a reload');
               const first = (await calls('')).length;
               assertEqual(first > 0, true, 'the first visit asks the servers (' + first + ')');
-              await press('ArrowUp');
+              await h.openMenu();
               await press('ArrowRight');
               await settle('Movies');
               await calls('reset=1');
               const home = await page.evaluate(GO(37));
-              await press('ArrowUp');
+              await h.openMenu();
               assertEqual(
                 home.labels.split('|').length > 2 && home.tiles > 0,
                 true,
@@ -1575,45 +1602,33 @@ module.exports = function (h) {
           );
         })
         .then(function () {
-          return step(
-            'Kids, Collections and Discover come back whole in the first frame',
-            async function () {
-              const hop = async (code) => {
-                await press('ArrowUp');
-                return page.evaluate(GO(code));
-              };
-              const loaded = async (ready, what) => {
-                await waitFor(ready, what, 60000);
-                await page.waitForTimeout(1500);
-              };
-              const tiles = 'document.querySelectorAll("#rows .tile:not(.hidden)").length > 0';
-              /* From Movies: TV, Collections, Discover, Kids. */
-              await hop(39);
-              await hop(39);
-              await loaded(tiles, 'the first collection');
-              await hop(39);
-              await loaded(tiles, 'the discovery rows');
-              await hop(39);
-              await loaded('/Popular kids films/.test(' + LABELS + ')', 'the kids rows');
+          return step('Kids and Collections come back whole in the first frame', async function () {
+            const hop = async (code) => {
+              await h.openMenu();
+              return page.evaluate(GO(code));
+            };
+            const loaded = async (ready, what) => {
+              await waitFor(ready, what, 60000);
+              await page.waitForTimeout(1500);
+            };
+            const tiles = 'document.querySelectorAll("#rows .tile:not(.hidden)").length > 0';
+            /* From Movies: TV, Collections, Kids. */
+            await hop(39);
+            await hop(39);
+            await loaded(tiles, 'the first collection');
+            await hop(39);
+            await loaded('/Popular kids films/.test(' + LABELS + ')', 'the kids rows');
 
-              const discover = await hop(37);
-              assertEqual(
-                discover.labels.length > 0 && discover.tiles > 0,
-                true,
-                'Discover in the first frame: ' + discover.labels,
-              );
-              const collections = await hop(37);
-              assertEqual(collections.tiles > 0, true, 'Collections in the first frame');
-              await hop(39);
-              const kids = await hop(39);
-              assertEqual(
-                /Popular kids films/.test(kids.labels) && kids.tiles > 0,
-                true,
-                'Kids in the first frame: ' + kids.labels,
-              );
-              await press('Escape');
-            },
-          );
+            const collections = await hop(37);
+            assertEqual(collections.tiles > 0, true, 'Collections in the first frame');
+            const kids = await hop(39);
+            assertEqual(
+              /Popular kids films/.test(kids.labels) && kids.tiles > 0,
+              true,
+              'Kids in the first frame: ' + kids.labels,
+            );
+            await press('Escape');
+          });
         });
     })
 

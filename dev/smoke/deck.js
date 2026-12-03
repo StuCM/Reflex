@@ -26,7 +26,31 @@ module.exports = function (h) {
     page,
     titles,
     hasFixture,
+    rowsKeyOf,
+    trace,
   } = h;
+
+  /* Home's Recently added landing, which is the last of its rows to (095). */
+  const recentLandings = () =>
+    trace.filter(function (l) {
+      return /Recently added: \d+ from hubs/.test(l);
+    }).length;
+
+  /* Recently added landed on Home since `before`, so the hubs answered. */
+  async function recentLanded(before) {
+    for (let i = 0; i < 100 && recentLandings() === before; i++) await page.waitForTimeout(100);
+    assertEqual(recentLandings() > before, true, 'Recently added from the hubs');
+  }
+
+  /* Home's cached rows, once its load has written them with Recently added among them. */
+  async function cachedHome() {
+    for (let i = 0; i < 150; i++) {
+      if (i) await page.waitForTimeout(100);
+      const hit = await cachedRows('Home');
+      if (hit && hit.rows && hit.rows.some((r) => r.id === 'recent')) return hit;
+    }
+    throw new Error('Home never cached its rows with Recently added');
+  }
 
   const assertEqual = (got, want, what) => {
     if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -88,17 +112,6 @@ module.exports = function (h) {
     }, query);
   }
 
-  function hubLabels() {
-    return page.evaluate(function () {
-      return Array.prototype.map.call(
-        document.querySelectorAll('#rows .row .row-label'),
-        function (l) {
-          return l.textContent.trim();
-        },
-      );
-    });
-  }
-
   /* Reload onto the launch page with the counter reset and the named server's promoted hubs
      failing, wait for the hub rows, and return what the servers were asked. */
   function reloadForHubs(failing) {
@@ -146,14 +159,14 @@ module.exports = function (h) {
           };
           req.onsuccess = function () {
             const tx = req.result.transaction('kv', 'readwrite');
-            tx.objectStore('kv').put(args.value, 'rows:section:' + args.section);
+            tx.objectStore('kv').put(args.value, args.key);
             tx.oncomplete = function () {
               resolve(true);
             };
           };
         });
       },
-      { section: { Home: 'home', Movies: 'lib0', 'TV Shows': 'lib1' }[section], value: value },
+      { key: rowsKeyOf(section), value: value },
     );
   }
 
@@ -180,85 +193,38 @@ module.exports = function (h) {
       /* ---- Continue watching is the servers' list, promptly ---- */
 
       .then(function () {
-        return step('the deck lands before the hubs do', function () {
-          let expected;
-          /* Home is only cached when it is the page shown, so land on it fresh
-             first: the hubs arriving means the cache now holds the servers' deck. */
-          return page
-            .reload()
-            .then(function () {
-              return h.ready();
-            })
-            .then(function () {
-              return waitFor(
-                '(function(){var l=document.querySelectorAll("#rows .row .row-label"),i;' +
-                  'for(i=0;i<l.length;i++) if(l[i].textContent.trim()==="Recently Added") return true;' +
-                  'return false;})()',
-                'the hub row on a fresh Home',
-                15000,
-              );
-            })
-            .then(function () {
-              return cachedRows('Home');
-            })
-            .then(function (hit) {
-              const row = hit.rows.find(function (r) {
-                return r.title === 'Continue watching';
-              });
-              if (!row || row.items.length < 3) throw new Error('no cached deck to make stale');
-              expected = titleOf(row.items[0]);
-              /* Stale: the same entries with the first one moved to the back, and
-                 no hub rows at all, so a hub row can only have come from the
-                 network. */
-              const stale = row.items.slice(1).concat(row.items.slice(0, 1));
-              if (titleOf(stale[0]) === expected) throw new Error('could not make a stale deck');
-              return writeRows('Home', {
-                rows: [{ id: 'watching', title: 'Continue watching', items: stale }],
-              });
-            })
-            .then(function () {
-              return slowHubs(5000);
-            })
-            .then(function () {
-              return page.reload();
-            })
-            .then(function () {
-              /* Well inside the 5s the hubs are held for. */
-              return waitFor(
-                deckOpensOn('' + expected),
-                'the deck to refresh to ' + expected,
-                3500,
-              );
-            })
-            .then(railRows)
-            .then(function (rows) {
-              const hubs = rows.filter(function (r) {
-                return r.label === 'Recently Added';
-              });
-              if (hubs.length) throw new Error('a hub row was already on screen');
-              if (!rows.length) throw new Error('no rows read');
-            })
-            .then(function () {
-              /* The control: the hubs do arrive, so the check above was looking
-                 at a screen that had somewhere to put one. */
-              return waitFor(
-                '(function(){var l=document.querySelectorAll("#rows .row .row-label"),i;' +
-                  'for(i=0;i<l.length;i++) if(l[i].textContent.trim()==="Recently Added") return true;' +
-                  'return false;})()',
-                'the hub row to arrive',
-                12000,
-              );
-            })
-            .then(
-              function () {
-                return slowHubs(0);
-              },
-              function (error) {
-                return slowHubs(0).then(function () {
-                  throw error;
-                });
-              },
-            );
+        return step('the deck lands before the hubs do', async function () {
+          /* Home is cached once its load finishes, so land on it fresh first. */
+          await page.reload();
+          await h.ready();
+          const hit = await cachedHome();
+          const row = hit.rows.find(function (r) {
+            return r.id === 'watching';
+          });
+          if (!row || row.items.length < 3) throw new Error('no cached deck to make stale');
+          const expected = titleOf(row.items[0]);
+          /* Stale: the same entries with the first one moved to the back, and no
+             Recently added, so that row can only come from the network. */
+          const stale = row.items.slice(1).concat(row.items.slice(0, 1));
+          if (titleOf(stale[0]) === expected) throw new Error('could not make a stale deck');
+          await writeRows('Home', {
+            rows: [{ id: 'watching', title: 'Continue watching', items: stale }],
+          });
+          await slowHubs(5000);
+          try {
+            const before = recentLandings();
+            await page.reload();
+            /* Well inside the 5s the hubs are held for. */
+            await waitFor(deckOpensOn('' + expected), 'the deck to refresh to ' + expected, 3500);
+            if (recentLandings() !== before) throw new Error('Recently added had already landed');
+            /* The control: the hubs do arrive, so the count above could have moved. */
+            for (let i = 0; i < 120 && recentLandings() === before; i++) {
+              await page.waitForTimeout(100);
+            }
+            assertEqual(recentLandings(), before + 1, 'Recently added once the hubs answer');
+          } finally {
+            await slowHubs(0);
+          }
         });
       })
 
@@ -318,8 +284,8 @@ module.exports = function (h) {
             await h.ready();
             await waitFor(
               'document.querySelectorAll("#rows .row .row-label")[1] && ' +
-                'document.querySelectorAll("#rows .row .row-label")[1].textContent.trim() === "Recently Added"',
-              'the hubs straight under Continue watching',
+                'document.querySelectorAll("#rows .row .row-label")[1].textContent.trim() === "Top 10 today"',
+              'the Top 10 straight under Continue watching',
               15000,
             );
             const rows = await homeRows();
@@ -340,19 +306,11 @@ module.exports = function (h) {
 
       .then(function () {
         return step('a deck half landing above the focus does not move it', async function () {
-          /* The reload before this one writes Home's rows when its load finishes,
-             which ready() does not wait for. */
-          let films;
-          let hub;
-          for (let i = 0; i < 100 && !(films && hub); i++) {
-            if (i) await page.waitForTimeout(100);
-            const hit = await cachedRows('Home');
-            const rows = (hit && hit.rows) || [];
-            films = rows.find((r) => r.id === 'watching');
-            hub = rows.find((r) => r.title === 'Recently Added');
-          }
-          assertEqual(!!(films && hub), true, 'a cached deck and a hub to keep');
-          await writeRows('Home', { rows: [films, hub] });
+          const hit = await cachedHome();
+          const films = hit.rows.find((r) => r.id === 'watching');
+          const top = hit.rows.find((r) => r.id === 'top10');
+          assertEqual(!!(films && top), true, 'a cached deck and a Top 10 to keep');
+          await writeRows('Home', { rows: [films, top] });
           /* Held until the focus is down, rather than for a time a slow load can outlast. */
           let release;
           const landed = new Promise((resolve) => {
@@ -360,11 +318,7 @@ module.exports = function (h) {
           });
           const held = async (route) => {
             await landed;
-            await route.continue();
-          };
-          const built = [];
-          const note = (message) => {
-            if (/Home: \d+ rows from \d/.test(message.text())) built.push(message.text());
+            await route.continue().catch(() => {});
           };
           const labels =
             'Array.prototype.map.call(document.querySelectorAll("#rows .row .row-label"), function (l) { return l.textContent.trim(); })';
@@ -372,25 +326,22 @@ module.exports = function (h) {
           try {
             await page.reload();
             await h.ready();
-            await waitFor(labels + '[1] === "Recently Added"', 'the cached rows', 15000);
+            await waitFor(labels + '[1] === "Top 10 today"', 'the cached rows', 15000);
             await press('ArrowDown');
             const on = 'document.querySelector("#rows .row.on .row-label").textContent.trim()';
-            assertEqual(await page.evaluate(on), 'Recently Added', 'the row focused first');
-            page.on('console', note);
+            assertEqual(await page.evaluate(on), 'Top 10 today', 'the row focused first');
+            const before = recentLandings();
             release();
-            /* Home's own load waits on the deck, so its line says both have landed. The
-               labels cannot: the rail draws from the focused row down. */
-            for (let i = 0; i < 150 && !built.length; i++) await page.waitForTimeout(100);
-            assertEqual(
-              built.length > 0,
-              true,
-              'Home built from the servers once the deck answered',
-            );
-            assertEqual(await page.evaluate(on), 'Recently Added', 'the row focused after');
+            /* Home's rows wait on the deck and land in order, so Recently added
+               landing says the deck halves above have too. */
+            for (let i = 0; i < 150 && recentLandings() === before; i++) {
+              await page.waitForTimeout(100);
+            }
+            assertEqual(recentLandings() > before, true, 'Home built once the deck answered');
+            assertEqual(await page.evaluate(on), 'Top 10 today', 'the row focused after');
             await press('ArrowUp');
             assertEqual(await page.evaluate(on), 'Your next episodes', 'the row that landed above');
           } finally {
-            page.off('console', note);
             release();
             await page.unroute(/\/library\/onDeck/, held);
           }
@@ -417,7 +368,7 @@ module.exports = function (h) {
               'Array.prototype.some.call(document.querySelectorAll("#rows .row .row-label"), function (l) { return l.textContent.trim() === "Your next episodes"; })';
             const openTV = async () => {
               await h.topRow();
-              await press('ArrowUp');
+              await h.openMenu();
               for (let i = 0; i < 12; i++) {
                 const on = await page.evaluate(
                   'document.querySelector("#menubar .mb-tile.on").textContent',
@@ -541,25 +492,21 @@ module.exports = function (h) {
 
       .then(function () {
         return step('opening Home asks each server once for its rows', function () {
+          const before = recentLandings();
           return reloadForHubs('').then(function (calls) {
             const promoted = calls.filter(function (c) {
               return c.indexOf('/hubs/promoted') >= 0;
             });
             if (promoted.length !== 2) throw new Error('promoted asked: ' + calls.join(', '));
             if (calls.length !== 2) throw new Error('other hub requests: ' + calls.join(', '));
-            return hubLabels().then(function (labels) {
-              const want = ['Recently Added', 'Recently Released'];
-              const got = labels.filter(function (l) {
-                return want.indexOf(l) >= 0;
-              });
-              if (got.join('|') !== want.join('|')) throw new Error('rows: ' + labels.join(', '));
-            });
+            return recentLanded(before);
           });
         });
       })
 
       .then(function () {
         return step('a server whose promoted hubs fail is asked library by library', function () {
+          const before = recentLandings();
           return reloadForHubs('/__plex2').then(function (calls) {
             const sections = calls.filter(function (c) {
               return c.indexOf('/hubs/sections/') >= 0;
@@ -568,10 +515,7 @@ module.exports = function (h) {
             sections.forEach(function (c) {
               if (c.indexOf('/__plex2/') !== 0) throw new Error('wrong server fell back: ' + c);
             });
-            return hubLabels().then(function (labels) {
-              if (labels.indexOf('Recently Added') < 0)
-                throw new Error('rows: ' + labels.join(', '));
-            });
+            return recentLanded(before);
           });
         });
       })
