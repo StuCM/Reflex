@@ -25,7 +25,7 @@ import { splitDeck } from '../data/rowsources';
 import { rowsKey, loadPage, pagers, rowOf, type PageState } from './page';
 import * as saved from './pages';
 import * as router from './router';
-import * as masthead from '../view/masthead';
+import * as hero from '../view/hero';
 import { createHold } from '../view/hold';
 import * as menu from '../view/menu';
 import * as merge from '../data/merge';
@@ -175,13 +175,21 @@ export function render() {
   browseView.classList.toggle('results', search.active());
   const shown = look();
   /* Below the first row the hero becomes a band, except on a board. */
-  browseView.classList.toggle('dense', shown !== 'board' && rowIndex !== 0);
+  const band = shown !== 'board' && rowIndex !== 0;
+  browseView.classList.toggle('dense', band);
   rail.render(rows, rowIndex, shown);
   menubar.tabs(router.IDS, pageId());
-  setDrift(focusedRow()?.focus ?? 0, rowIndex);
-  masthead.render(focusedRow() ?? null, focusedItem(), rows.length > 0 && !loadingRow, shown);
-  masthead.showFacts(focusedItem());
+  const row = focusedRow();
+  setDrift(row?.focus ?? 0, rowIndex);
   const focused = focusedItem();
+  hero.show(focused, shown === 'board' ? 'board' : 'home', {
+    row: row ?? null,
+    hasRows: rows.length > 0 && !loadingRow,
+    band,
+    neighbours: row
+      ? [rowModel.itemAt(row, row.focus - 1), rowModel.itemAt(row, row.focus + 1)]
+      : [],
+  });
   if (focused) scheduleResolve(focused);
   deckpick.mark();
   scheduleWalk();

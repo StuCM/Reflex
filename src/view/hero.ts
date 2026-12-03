@@ -1,27 +1,60 @@
-/* The backdrop, the title, one line under it, and the facts. */
+/* The hero: eyebrow, title, service, meta, chips and synopsis over the focused title's picture. */
 import { tmdbId } from '../rules/library';
 import * as art from '../data/art';
 import { heroMeta } from '../rules/hero';
 import { railSub, railTitle } from '../rules/labels';
 import { applyDrift } from '../core/ui';
-import type { Look } from '../core/pagedefs';
+import { div, must, put, span } from './dom';
 import { heroHold, heroOn } from './hud';
 
-function must(id: string): HTMLElement {
-  const element = document.getElementById(id);
-  if (!element) throw new Error(`index.html has no #${id}`);
+export type HeroLook = 'home' | 'board';
+
+export interface HeroFrame {
+  row: { title?: string; ranked?: true; focus?: number } | null;
+  hasRows: boolean;
+  /** Home below its first row: the hero shrinks to a band. */
+  band: boolean;
+  neighbours: (PlexItem | null)[];
+}
+
+function part(id: string, text = ''): HTMLDivElement {
+  const element = div('', text);
+  element.id = id;
   return element;
 }
 
-const rowElement = must('mh-row');
-const titleElement = must('mh-title');
-const metaElement = must('mh-meta');
-const descriptionElement = must('mh-desc');
-const availElement = must('mh-avail');
-const serviceElement = must('mh-service');
-const logoElement = must('mh-logo-img') as HTMLImageElement;
-const serviceName = must('mh-svc-name');
-const castElement = must('mh-cast');
+function chip(id: string, mark: HTMLElement, label: string): HTMLDivElement {
+  const element = part(id);
+  put(element, mark, label);
+  return element;
+}
+
+const masthead = must('masthead');
+const rowElement = part('mh-row', '\u00a0');
+const titleElement = part('mh-title', '\u00a0');
+const metaElement = part('mh-meta');
+const descriptionElement = part('mh-desc');
+const availElement = part('mh-avail');
+const castElement = part('mh-cast');
+const serviceElement = part('mh-service');
+const logoElement = document.createElement('img');
+logoElement.id = 'mh-logo-img';
+logoElement.alt = '';
+const logoBox = span('');
+logoBox.id = 'mh-logo';
+put(logoBox, logoElement);
+const serviceName = span('');
+serviceName.id = 'mh-svc-name';
+put(serviceElement, logoBox, serviceName);
+const infoElement = part('mh-info');
+put(
+  infoElement,
+  serviceElement,
+  metaElement,
+  chip('mh-ok', span('mh-chip', 'OK'), 'Details'),
+  chip('mh-add', span('mh-dot'), 'Add to list'),
+);
+put(masthead, rowElement, titleElement, infoElement, descriptionElement, availElement, castElement);
 
 const layers = [must('hero-art-a'), must('hero-art-b')];
 const background = must('bg');
@@ -32,6 +65,7 @@ let lastUrl = '';
 let waiting = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let wanted: PlexItem | null = null;
+let neighbours: (PlexItem | null)[] = [];
 
 /* The picture comes back only on rest: facts landing mid-move also reach paintArt. */
 function settle(): void {
@@ -83,19 +117,30 @@ function paintArt(): void {
   preload.src = url;
 }
 
+/* Only pictures art already holds: a neighbour is never looked up, which is the
+   per-rest cost 099 removed. The browser's memory cache keeps what this fetched. */
+function preloadNeighbours(): void {
+  if (!heroOn()) return;
+  neighbours.forEach((item) => {
+    const url = art.heldHero(item);
+    if (url) new Image().src = url;
+  });
+}
+
 /* Asks for the facts of the item rested on, debounced so a sweep costs one lookup. */
-export function showFacts(item: PlexItem | null): void {
+function showFacts(item: PlexItem | null): void {
   wanted = item;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     reveal();
     applyDrift();
     paintArt();
+    preloadNeighbours();
   }, heroHold());
 }
 
-/** The look of the page last rendered; facts paint after it, on a timer. */
-let shownLook: Look = 'rail';
+/** The look last shown; facts paint after it, on a timer. */
+let shownLook: HeroLook = 'home';
 
 function onBoard(): boolean {
   return shownLook === 'board';
@@ -142,7 +187,6 @@ art.onReady((id) => {
   paintFacts(wanted);
 });
 
-const masthead = must('masthead');
 let shownText = '';
 
 /* A new title's text waits hidden while the focus moves, and fades in once on rest:
@@ -154,16 +198,17 @@ function reveal(): void {
   masthead.classList.add('fade');
 }
 
-export function render(
-  row: { title?: string; ranked?: true; focus?: number } | null,
-  item: PlexItem | null,
-  hasRows: boolean,
-  look: Look,
-): void {
+/** Draws `item` in `look` now, and its picture, facts and neighbours' pictures once the focus rests. */
+export function show(item: PlexItem | null, look: HeroLook, frame: HeroFrame): void {
+  const { row, hasRows } = frame;
   shownLook = look;
+  neighbours = frame.neighbours;
+  showFacts(item);
   rowElement.textContent =
     row?.ranked && item ? `#${(row.focus ?? 0) + 1} in the top 10 today` : (row?.title ?? '');
-  masthead.classList.toggle('board', onBoard());
+  masthead.classList.toggle('hero--home', look === 'home');
+  masthead.classList.toggle('hero--board', look === 'board');
+  masthead.classList.toggle('hero--band', frame.band);
   const text = item
     ? `${railTitle(item)}|${(item as DiscoveryEntry)._availability ?? railSub(item)}`
     : `|${hasRows}`;

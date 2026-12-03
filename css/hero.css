@@ -1,0 +1,123 @@
+/* The hero: one component in each look — .hero--home (with .hero--band below
+   Home's first row) and .hero--board for Movies and TV. */
+
+/* ---- home ----
+
+   Two states of the same markup. Tall while the focus is on the first row —
+   where the rail shows Continue watching whole and nothing after it — and a
+   320px header the moment it leaves, which still carries the picture, the
+   title, the description and the cast while leaving room for two whole rows and
+   a peek at a third. No grid on Chromium 53, so the two columns of the header
+   are absolutely positioned inside it; nothing moves in the DOM. */
+
+#masthead { position: absolute; top: var(--sp-edge); left: var(--sp-edge); width: 1080px; height: 340px; }
+
+#mh-row {
+  font-size: 22px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--ac);
+  white-space: nowrap; overflow: hidden;
+}
+
+#mh-title {
+  margin-top: 10px;
+  font-family: var(--font-title);
+  font-size: 92px; font-weight: 700; line-height: 1.05; letter-spacing: -1px; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+#mh-meta { margin-top: 14px; font-size: 28px; color: rgba(255, 255, 255, .78); }
+
+/* .wait hides a new title's text while the focus moves; .fade, added on rest, brings it in once. */
+@-webkit-keyframes mh-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mh-in { from { opacity: 0; } to { opacity: 1; } }
+#masthead.wait > * { opacity: 0; }
+#masthead.fade > * {
+  -webkit-animation: mh-in var(--t-hero) var(--ease);
+  animation: mh-in var(--t-hero) var(--ease);
+}
+
+/* Two lines at 22/1.45, clipped rather than ellipsised: -webkit-line-clamp
+   needs a -webkit-box, and a box is a layout mode this file does not want. */
+#mh-desc {
+  margin-top: 18px; max-height: 68px; overflow: hidden;
+  font-size: 22px; line-height: 1.45; color: var(--dim);
+}
+#masthead.hero--home #mh-service, #masthead.hero--home #mh-ok, #masthead.hero--home #mh-add { display: none; }
+#mh-avail { margin-top: 12px; font-size: 24px; color: var(--dim); }
+#mh-avail:empty { display: none; }
+#mh-cast {
+  margin-top: 12px; font-size: 20px; color: var(--dim2);
+  white-space: nowrap; overflow: hidden;
+}
+
+/* ---- the hero as a header: the same elements, in two columns. ----
+   No background of its own: the backdrop behind it is the point. */
+
+/* The text sits where it sits on the first screen — the title on the same line
+   in both states — so stepping into the rows moves the rail, not the writing. */
+#masthead.hero--band {
+  top: 0; left: 0; width: 1920px; height: 320px;
+  border-bottom: 1px solid var(--soft);
+  background: none;
+}
+
+#masthead.hero--band #mh-row { display: none; }
+
+#masthead.hero--band #mh-title {
+  position: absolute; top: 144px; left: var(--sp-edge); width: 760px;
+  margin-top: 0; font-size: 72px;
+}
+#masthead.hero--band #mh-meta {
+  position: absolute; top: 258px; left: var(--sp-edge); width: 760px;
+  margin-top: 0;
+  white-space: nowrap; overflow: hidden;
+}
+/* The second column: to the right of the title rather than under it, so the
+   header stays 264px and the rows keep their room. */
+#masthead.hero--band #mh-avail {
+  position: absolute; top: 258px; left: var(--sp-edge); width: 760px; margin-top: 0;
+  white-space: nowrap; overflow: hidden;
+}
+#masthead.hero--band #mh-desc {
+  position: absolute; top: 144px; left: 900px; width: 620px;
+  margin-top: 0; max-height: 96px;
+}
+#masthead.hero--band #mh-cast {
+  position: absolute; top: 256px; left: 900px; width: 620px; margin-top: 0;
+}
+
+/* ---- the Movies and TV hero (Movies.dc.html) ---- */
+#masthead.hero--board { top: 160px; left: 96px; width: 1300px; }
+#masthead.hero--board #mh-row { font-size: 24px; }
+#masthead.hero--board #mh-title { font-size: 96px; line-height: 1; }
+#masthead.hero--board #mh-info {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  min-height: 44px; margin-top: 16px;
+}
+#masthead.hero--board #mh-meta { margin-top: 0; margin-right: 32px; }
+#masthead.hero--board #mh-service, #masthead.hero--board #mh-ok, #masthead.hero--board #mh-add {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  margin-right: 32px;
+}
+#mh-logo {
+  display: block; width: 44px; height: 44px; border-radius: 12px; overflow: hidden;
+  background: rgba(255, 255, 255, .12);
+}
+#mh-logo-img { display: block; width: 44px; height: 44px; }
+#mh-svc-name { margin-left: 14px; font-size: 26px; font-weight: 600; }
+#masthead.hero--board #mh-ok, #masthead.hero--board #mh-add {
+  font-size: 24px; color: rgba(255, 255, 255, .78);
+}
+.mh-chip {
+  margin-right: 12px; padding: 3px 14px; border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 10px; color: #FFF; font-weight: 600;
+}
+.mh-dot { width: 22px; height: 22px; margin-right: 12px; border-radius: 50%; background: #F5C84C; }
+#masthead.hero--board #mh-desc {
+  width: 800px; margin-top: 12px; max-height: 79px;
+  font-size: 28px; line-height: 1.4; color: rgba(255, 255, 255, .88);
+}
+#masthead.hero--board #mh-cast { display: none; }
+

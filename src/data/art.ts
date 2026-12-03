@@ -166,11 +166,15 @@ export function tile(item: PlexItem | null | undefined, width: number, height: n
   return posterUrl(item, width, height);
 }
 
+/** TMDB's backdrop if it has already answered for this title, else ''. Never a lookup. */
+export function heldHero(item: PlexItem | null | undefined): string {
+  const got = picked(item);
+  return got?.hero ? url(got.hero, HERO_SIZE) : '';
+}
+
 /** The backdrop: TMDB's best, else the same Plex fallback. */
 export function hero(item: PlexItem | null | undefined): string {
-  const got = picked(item);
-  if (got?.hero) return url(got.hero, HERO_SIZE);
-  return artUrl(item, 960, 540) || posterUrl(item, 960, 540);
+  return heldHero(item) || artUrl(item, 960, 540) || posterUrl(item, 960, 540);
 }
 
 /* The description, run time and key actors, or null if TMDB has not answered

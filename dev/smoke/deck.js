@@ -340,9 +340,17 @@ module.exports = function (h) {
 
       .then(function () {
         return step('a deck half landing above the focus does not move it', async function () {
-          const hit = await cachedRows('Home');
-          const films = hit.rows.find((r) => r.id === 'watching');
-          const hub = hit.rows.find((r) => r.title === 'Recently Added');
+          /* The reload before this one writes Home's rows when its load finishes,
+             which ready() does not wait for. */
+          let films;
+          let hub;
+          for (let i = 0; i < 100 && !(films && hub); i++) {
+            if (i) await page.waitForTimeout(100);
+            const hit = await cachedRows('Home');
+            const rows = (hit && hit.rows) || [];
+            films = rows.find((r) => r.id === 'watching');
+            hub = rows.find((r) => r.title === 'Recently Added');
+          }
           assertEqual(!!(films && hub), true, 'a cached deck and a hub to keep');
           await writeRows('Home', { rows: [films, hub] });
           /* Held until the focus is down, rather than for a time a slow load can outlast. */

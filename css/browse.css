@@ -1,4 +1,4 @@
-/* Browse: the hero and its scrims, the masthead in both states, the search
+/* Browse: the hero picture and its scrims, the search
    pill's corner, the sidebar and the rail. Everything on the first screen. */
 
 /* ---- the hero ----
@@ -63,91 +63,6 @@
   transition: opacity var(--t-quick) var(--ease), visibility 0s linear var(--t-quick);
 }
 #browse.moving .hero-layer { will-change: auto; }
-
-/* ---- masthead ----
-
-   Two states of the same markup. Tall while the focus is on the first row —
-   where the rail shows Continue watching whole and nothing after it — and a
-   320px header the moment it leaves, which still carries the picture, the
-   title, the description and the cast while leaving room for two whole rows and
-   a peek at a third. No grid on Chromium 53, so the two columns of the header
-   are absolutely positioned inside it; nothing moves in the DOM. */
-
-#masthead { position: absolute; top: var(--sp-edge); left: var(--sp-edge); width: 1080px; height: 340px; }
-
-#mh-row {
-  font-size: 22px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase;
-  color: var(--ac);
-  white-space: nowrap; overflow: hidden;
-}
-
-#mh-title {
-  margin-top: 10px;
-  font-family: var(--font-title);
-  font-size: 92px; font-weight: 700; line-height: 1.05; letter-spacing: -1px; text-transform: uppercase;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-
-#mh-meta { margin-top: 14px; font-size: 28px; color: rgba(255, 255, 255, .78); }
-
-/* .wait hides a new title's text while the focus moves; .fade, added on rest, brings it in once. */
-@-webkit-keyframes mh-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes mh-in { from { opacity: 0; } to { opacity: 1; } }
-#masthead.wait > * { opacity: 0; }
-#masthead.fade > * {
-  -webkit-animation: mh-in var(--t-hero) var(--ease);
-  animation: mh-in var(--t-hero) var(--ease);
-}
-
-/* Two lines at 22/1.45, clipped rather than ellipsised: -webkit-line-clamp
-   needs a -webkit-box, and a box is a layout mode this file does not want. */
-#mh-desc {
-  margin-top: 18px; max-height: 68px; overflow: hidden;
-  font-size: 22px; line-height: 1.45; color: var(--dim);
-}
-#mh-service, #mh-ok, #mh-add { display: none; }
-#mh-avail { margin-top: 12px; font-size: 24px; color: var(--dim); }
-#mh-avail:empty { display: none; }
-#mh-cast {
-  margin-top: 12px; font-size: 20px; color: var(--dim2);
-  white-space: nowrap; overflow: hidden;
-}
-
-/* ---- the hero as a header: the same elements, in two columns. ----
-   No background of its own: the backdrop behind it is the point. */
-
-/* The text sits where it sits on the first screen — the title on the same line
-   in both states — so stepping into the rows moves the rail, not the writing. */
-#browse.dense #masthead {
-  top: 0; left: 0; width: 1920px; height: 320px;
-  border-bottom: 1px solid var(--soft);
-  background: none;
-}
-
-#browse.dense #mh-row { display: none; }
-
-#browse.dense #mh-title {
-  position: absolute; top: 144px; left: var(--sp-edge); width: 760px;
-  margin-top: 0; font-size: 72px;
-}
-#browse.dense #mh-meta {
-  position: absolute; top: 258px; left: var(--sp-edge); width: 760px;
-  margin-top: 0;
-  white-space: nowrap; overflow: hidden;
-}
-/* The second column: to the right of the title rather than under it, so the
-   header stays 264px and the rows keep their room. */
-#browse.dense #mh-avail {
-  position: absolute; top: 258px; left: var(--sp-edge); width: 760px; margin-top: 0;
-  white-space: nowrap; overflow: hidden;
-}
-#browse.dense #mh-desc {
-  position: absolute; top: 144px; left: 900px; width: 620px;
-  margin-top: 0; max-height: 96px;
-}
-#browse.dense #mh-cast {
-  position: absolute; top: 256px; left: 900px; width: 620px; margin-top: 0;
-}
 
 /* ---- the search button ----
    An affordance, not a target: the red key reaches search in one press from
