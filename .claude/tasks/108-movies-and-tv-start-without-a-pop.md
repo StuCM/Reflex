@@ -1,11 +1,11 @@
 ---
 id: 108
 slug: movies-and-tv-start-without-a-pop
-status: approved
+status: review
 branch: crew/108-movies-and-tv-start-without-a-pop
 model: sonnet
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-page-component
 files:
   - src/screen/page.ts
@@ -30,6 +30,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: c4c3ee8e32191f3e9879224259cb2ec5a4b54ef1
+gateAt: 2026-12-03T13:30:26.607Z
 ---
 
 # Movies and TV draw their saved rows first on a cold start, with nothing popping in
@@ -66,7 +69,12 @@ After 094 and 107 (rows keyed by id). Base `feat/v2`.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+1. PASS (crew-reviewer).
 
 ## Worker notes
+- src/screen/browse.ts: openPage paints the saved page:<id> rows (ranked rows kept ranked, sub kept) via paintSaved; landPage swaps fresh rows in by id (overSaved) until the page is fully loaded. The write side already existed in page.ts.
+- dev/smoke/movies.js: new cold-open step (onDeck held 8s, labels and hero title rects before/after). Control run against unchanged browse.ts failed as expected.
+- Approach 2 (placeholder geometry for a first-ever open with no cache) not built; with saved rows nothing moved. TMDB rows are served from IndexedDB quickly, so the delay is on onDeck.
+- Only browse.ts and movies.js touched of files:.
 
 ## Graph writes proposed
