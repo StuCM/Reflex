@@ -9,6 +9,8 @@ rounds: 0
 work: v2-kids-profiles
 files:
   - src/screen/settings.ts
+  - src/screen/showpage.ts
+  - src/screen/nav.ts
   - src/app.ts
   - src/screen/browse.ts
   - src/view/menubar.ts
@@ -45,7 +47,7 @@ Stuart, 2026-12-03: "I would like to have the profiles in"; decisions "happy wit
 wait for the TV background service.
 
 ## Existing work
-After 095. Base `feat/v2`. Before 113, 117 and 119.
+After 095, 103 (Settings is a pushed nav command) and 116 (its profile rows read and write 116's record). Base `feat/v2`. Before 113, 117 and 119.
 
 ## Background (scout)
 - Settings board: General column at x96, y300, 780 wide, rows of 88px, radius 16, label 30px/600, sub 22px, value
@@ -62,10 +64,9 @@ After 095. Base `feat/v2`. Before 113, 117 and 119.
 - No Backup / Last backup rows and no Recap channels column — Stuart, 2026-12-03 (later).
 
 ## Approach
-1. `src/screen/settings.ts` owns the page and its keys; opened from the Settings tile; Back returns (closure today, a
-   nav command once 103 lands).
-2. Pick a profile on startup (Off/On), Default profile (cycles Together/Stu/Naoise), Hide titles (On/Off, wired to the
-   series page) persist via `profiles.ts` / kv; Profile colours and Kids rows open placeholders until 119/113.
+1. `src/screen/settings.ts` owns the page and its keys; opened from the Settings tile as a nav command (103); Back pops.
+2. Pick a profile on startup and Default profile read/write 116's record; Hide titles (On/Off) replaces the constant
+   `HIDE_TITLES` (`src/screen/showpage.ts:71`) with a stored setting; Profile colours and Kids rows open placeholders until 119/113.
 3. The sidebar stays reachable from the Servers tile until 098.
 
 ## Constraints that bite here

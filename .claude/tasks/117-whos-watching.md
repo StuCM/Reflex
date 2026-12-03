@@ -65,7 +65,7 @@ After 116 (settings + changed) and 111. Base `feat/v2`.
 ## Approach
 1. `src/view/whoswatching.ts` draws the modal (glass shell from `view/menu.ts` if it fits the face area, else its own
    DOM); it is an overlay that swallows keys, not a nav command.
-2. CH handling moves from `profiles.ts`' document listener into `app.ts` before dispatch (one key path, any screen).
+2. (Ch± already handled in `app.ts` by 116.)
 3. On `profiles.changed`: refresh the deck with `fetchDeck(..., fresh=true)` (30 s prefetch cache otherwise).
 4. New smoke area `profiles`: switch via the modal → deck count and `--ac` change; Ch± from a film page; startup ask.
 

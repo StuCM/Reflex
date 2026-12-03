@@ -15,6 +15,7 @@ files:
   - src/data/kidssettings.ts
   - test/tmdb.test.ts
   - test/rating.test.ts
+  - dev/mock-tmdb.js
   - dev/smoke.js
   - dev/smoke/browse.js
   - dev/smoke/deck.js
