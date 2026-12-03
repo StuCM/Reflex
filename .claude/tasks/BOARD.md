@@ -30,6 +30,17 @@ Task files are the source of truth; this is the glance view.
 | 104 | Every menu page passes a per-key cost check | `approved` | laptop | crew/104-a-key-costs-nothing *(gone)* |
 | 105 | The film page draws its head with the shared hero | `approved` | laptop | crew/105-the-film-page-uses-the-hero *(gone)* |
 | 106 | The series page draws its head with the shared hero | `approved` | laptop | crew/106-the-series-page-uses-the-hero *(gone)* |
+| 110 | Kids rows stop vanishing: a failed index says so, and a row with nothing held on page 1 keeps looking | `approved` | laptop | crew/110-kids-rows-stop-vanishing *(gone)* |
+| 111 | A Settings page, from its board, replacing the sidebar behind the Settings tile | `approved` | laptop | crew/111-a-settings-page *(gone)* |
+| 112 | Kids looks like its boards: the Sunny world, the greeting, the tabs and the Keep watching cards | `approved` | laptop | crew/112-the-kids-look *(gone)* |
+| 113 | Kids settings and its look picker | `approved` | laptop | crew/113-kids-settings-and-the-lock *(gone)* |
+| 114 | The Kids Collections tab: TMDB lists as a grid of tiles, each opening its titles | `approved` | laptop | crew/114-the-kids-collections-tab *(gone)* |
+| 115 | Kids honours its ages and highest-rating settings | `approved` | laptop | crew/115-kids-ages-and-rating *(gone)* |
+| 116 | Profiles carry their own colour, face and startup settings, and tell the app when they change | `approved` | laptop | crew/116-profiles-carry-their-settings *(gone)* |
+| 117 | The avatar chip and Who's watching: switch from any screen, and the deck follows | `approved` | laptop | crew/117-whos-watching *(gone)* |
+| 118 | Each person's profile page: Your shows and Picked for you | `approved` | laptop | crew/118-a-profile-page *(gone)* |
+| 119 | The Profile colours page, from its board | `approved` | laptop | crew/119-profile-colours *(gone)* |
+| 120 | With a PIN set, leaving Kids asks for it | `approved` | laptop | crew/120-the-kids-lock *(gone)* |
 | 001 | Make a fresh clone verify green | `done` | laptop | crew/001-verify-fixture *(gone)* |
 | 002 | Make the collision check see unmerged branches | `done` | laptop | crew/002-branch-collision *(gone)* |
 | 003 | Land the audio-switch fix stranded on claude/player-features | `done` | laptop | crew/003-land-audio-switch *(gone)* |
@@ -143,3 +154,14 @@ Task files are the source of truth; this is the glance view.
 - **104 Every menu page passes a per-key cost check** — `approved` on `crew/104-a-key-costs-nothing`
 - **105 The film page draws its head with the shared hero** — `approved` on `crew/105-the-film-page-uses-the-hero`
 - **106 The series page draws its head with the shared hero** — `approved` on `crew/106-the-series-page-uses-the-hero`
+- **110 Kids rows stop vanishing: a failed index says so, and a row with nothing held on page 1 keeps looking** — `approved` on `crew/110-kids-rows-stop-vanishing`
+- **111 A Settings page, from its board, replacing the sidebar behind the Settings tile** — `approved` on `crew/111-a-settings-page`
+- **112 Kids looks like its boards: the Sunny world, the greeting, the tabs and the Keep watching cards** — `approved` on `crew/112-the-kids-look`
+- **113 Kids settings and its look picker** — `approved` on `crew/113-kids-settings-and-the-lock`
+- **114 The Kids Collections tab: TMDB lists as a grid of tiles, each opening its titles** — `approved` on `crew/114-the-kids-collections-tab`
+- **115 Kids honours its ages and highest-rating settings** — `approved` on `crew/115-kids-ages-and-rating`
+- **116 Profiles carry their own colour, face and startup settings, and tell the app when they change** — `approved` on `crew/116-profiles-carry-their-settings`
+- **117 The avatar chip and Who's watching: switch from any screen, and the deck follows** — `approved` on `crew/117-whos-watching`
+- **118 Each person's profile page: Your shows and Picked for you** — `approved` on `crew/118-a-profile-page`
+- **119 The Profile colours page, from its board** — `approved` on `crew/119-profile-colours`
+- **120 With a PIN set, leaving Kids asks for it** — `approved` on `crew/120-the-kids-lock`

@@ -1,7 +1,7 @@
 ---
 id: 118
 slug: a-profile-page
-status: draft
+status: approved
 branch: crew/118-a-profile-page
 model: sonnet
 env: laptop

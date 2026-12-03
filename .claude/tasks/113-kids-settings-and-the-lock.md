@@ -1,7 +1,7 @@
 ---
 id: 113
 slug: kids-settings-and-the-lock
-status: draft
+status: approved
 branch: crew/113-kids-settings-and-the-lock
 model: opus
 env: laptop
@@ -60,8 +60,10 @@ After 111 (Settings page), 112 (Kids look) and 116. Base `feat/v2`.
   388×218 radius 24, focused 4px ring.
 
 ## Differs from board, because
-- The list reorder control is not drawn on the board ("in this order"): reorder by OK-to-lift, Up/Down, OK-to-drop —
-  needs Stuart's yes in review.
+- The list reorder control is not drawn on the board: OK lifts a list, Up/Down moves it, OK drops it — Stuart,
+  2026-12-03.
+- "+ Add a TMDB list" asks for the list's number on the system keyboard (TMDB cannot search lists by name) — Stuart,
+  2026-12-03.
 
 ## Approach
 1. `src/data/kidssettings.ts`: one versioned kv record (names, greeting, funFont, theme, ages, maxRating, searchInKids,

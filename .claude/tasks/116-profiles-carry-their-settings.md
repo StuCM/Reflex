@@ -1,7 +1,7 @@
 ---
 id: 116
 slug: profiles-carry-their-settings
-status: draft
+status: approved
 branch: crew/116-profiles-carry-their-settings
 model: sonnet
 env: laptop

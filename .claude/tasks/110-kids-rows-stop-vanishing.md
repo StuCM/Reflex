@@ -1,7 +1,7 @@
 ---
 id: 110
 slug: kids-rows-stop-vanishing
-status: draft
+status: approved
 branch: crew/110-kids-rows-stop-vanishing
 model: sonnet
 env: laptop

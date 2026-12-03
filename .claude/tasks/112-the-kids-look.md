@@ -1,7 +1,7 @@
 ---
 id: 112
 slug: the-kids-look
-status: draft
+status: approved
 branch: crew/112-the-kids-look
 model: opus
 env: laptop

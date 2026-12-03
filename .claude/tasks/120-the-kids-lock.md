@@ -1,7 +1,7 @@
 ---
 id: 120
 slug: the-kids-lock
-status: draft
+status: approved
 branch: crew/120-the-kids-lock
 model: sonnet
 env: laptop
@@ -55,6 +55,9 @@ KidsLock: scrim rgba(8,5,18,.78); modal 720 wide at 600,270, radius 36, padding 
 rgba(24,16,46,.96), 1px .26 border, inset .4 highlight, 0 40px 100px .55 shadow); "Leave Kids?" Space Grotesk 44/700;
 "Enter the PIN with the number buttons" Inter 26 at .7; four 36px dots, 3px .7 border, 28 apart; footer "Back to stay
 in Kids" Inter 24 at .55. Lock glyph 36px at right 208 by the clock (Kids board).
+
+## Differs from board, because
+- A wrong PIN shakes the dots and clears them (the board draws no wrong-PIN state) — Stuart, 2026-12-03.
 
 ## Approach
 1. `src/rules/pin.ts`: a pure synchronous hash of the four digits with a stored salt (no `crypto.subtle`: Chromium 53 on
