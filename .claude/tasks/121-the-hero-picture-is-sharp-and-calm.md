@@ -10,7 +10,6 @@ work: v2-page-component
 files:
   - src/data/art.ts
   - src/view/hero.ts
-  - src/view/hud.ts
   - css/browse.css
   - css/hero.css
   - css/base.css
@@ -46,14 +45,14 @@ After 095 (it edits hero.ts and hero.css). Base `feat/v2`. Before 096 and the Ki
 ## Background
 - `src/data/art.ts:14` `HERO_SIZE = 'w780'`, stretched to 1920×1080 — soft on the panel. 068/067 chose w780 because
   decoding w1280 on every key was the dominant cost; since 093 and 099 the picture loads only on rest and is hidden
-  while moving, so w1280's decode no longer sits in the per-key path. The tuning panel (`src/view/hud.ts`) already
-  offers a hero size; keep it working.
+  while moving, so w1280's decode no longer sits in the per-key path. No tuning-panel knob (orchestrator, 2026-12-03:
+  the panel has no hero size and no free key; Stuart never asked for one). `art.card()` 16:9 cards stay w780.
 - 093's fade: `#browse.moving` hides `#hero-art` and both scrims (`css/browse.css:51-63`, `--t-quick` 180 ms out,
   `--t-move` 360 ms back). On rest the wrapper fades back in while its visible layer still holds the previous title's
   picture; the new picture lands in the other layer afterwards — that is the flash Stuart sees.
 
 ## Approach
-1. Hero size w1280 by default (tuning panel can still choose w780).
+1. Hero picture w1280; `art.card()` keeps w780 (its own constant).
 2. On rest: load the new picture into the hidden layer first; only when it has loaded (and been painted once hidden,
    as 068 does for Chromium 53, whose onload is not decode) make it the visible layer and fade the wrapper in. The old
    picture's layer is cleared, so the wrapper can never fade in on it. If the user moves on before it loads, nothing
@@ -75,7 +74,7 @@ After 095 (it edits hero.ts and hero.css). Base `feat/v2`. Before 096 and the Ki
 
 ## Definition of done
 - [ ] No frame shows the previous title's picture while the hero is visible (smoke, page-side, with control on the old code).
-- [ ] The hero picture is w1280 by default; fade timings are tokens, tunable in the panel (smoke).
+- [ ] The hero picture is w1280 by default; fade timings are CSS tokens in `css/base.css`; no hud change (smoke).
 - [ ] the gate passes (`crew gate .claude/tasks/121-the-hero-picture-is-sharp-and-calm.md`)
 - [ ] no file outside `files:` is touched
 - [ ] commits follow the convention (the hook enforces it)
