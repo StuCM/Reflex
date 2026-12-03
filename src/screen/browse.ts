@@ -665,6 +665,17 @@ function cacheLists(section: BrowseSection, held: Row[]) {
     lists.push({ id: row.id, title: row.title, items: row.items });
   });
   void cached.rows.put(sectionRowsKey(viewKey), { rows: saved.deckRows(deckItems).concat(lists) });
+  if (viewKey !== 'home') void deckForLaunch(deckItems);
+}
+
+/* The next launch opens on Home, whichever page the deck landed on. */
+async function deckForLaunch(deck: PlexItem[]) {
+  const hit = await cached.rows.get(sectionRowsKey('home'));
+  if (!hit?.rows?.length) return;
+  const lists = (hit.rows as { id: string; title: string; items: PlexItem[] }[]).filter(
+    (row) => !isDeckRow(row),
+  );
+  await cached.rows.put(sectionRowsKey('home'), { rows: saved.deckRows(deck).concat(lists) });
 }
 
 /* Ask the servers again what is on deck. Called on coming back from the
