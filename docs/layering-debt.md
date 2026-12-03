@@ -30,7 +30,7 @@ than the project wants:
 `art.tile`, `art.hero` and `art.factsFor` are synchronous cache reads, which is
 what "may read `data/`" was meant to allow. **`art.warm` is not** — it queues a
 TMDB lookup and pumps the queue (`src/data/art.ts:111`), and `view/rail.ts:183`
-and `view/masthead.ts:32` call it. So a fetch can still start from `view/`, and
+and `view/hero.ts` call it. So a fetch can still start from `view/`, and
 the layer rule no longer objects.
 
 That is deliberate rather than overlooked: tasks 015 and 021 put `warm` there
