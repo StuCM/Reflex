@@ -57,21 +57,23 @@ export function channelId(): Promise<string> {
   return channel;
 }
 
-/* search carries no duration and videos.list does — one more unit against the
-   hundred the search already cost. A missing length is a missing caption, not a
-   missing rail, so a failure here keeps the items. */
+/* search carries no duration and videos.list does — one unit for up to fifty ids. */
+async function detailsById(ids: string[]): Promise<Record<string, YoutubeContentDetails>> {
+  const body = await get('/videos', { part: 'contentDetails', id: ids.join(',') });
+  const byId: Record<string, YoutubeContentDetails> = {};
+  (body.items ?? []).forEach((entry) => {
+    if (typeof entry.id === 'string' && entry.contentDetails) byId[entry.id] = entry.contentDetails;
+  });
+  return byId;
+}
+
+/* A missing length is a missing caption, not a missing rail, so a failure here keeps the items. */
 function withLengths(items: YoutubeItem[]): Promise<YoutubeItem[]> {
   const ids = items.map((item) => videoIdOf(item)).filter((id): id is string => !!id);
   if (!ids.length) return Promise.resolve(items);
 
-  return get('/videos', { part: 'contentDetails', id: ids.join(',') }).then(
-    (body) => {
-      const byId: Record<string, YoutubeContentDetails> = {};
-      (body.items ?? []).forEach((entry) => {
-        if (typeof entry.id === 'string' && entry.contentDetails) {
-          byId[entry.id] = entry.contentDetails;
-        }
-      });
+  return detailsById(ids).then(
+    (byId) => {
       items.forEach((item) => {
         const id = videoIdOf(item);
         const details = id ? byId[id] : undefined;
@@ -81,6 +83,22 @@ function withLengths(items: YoutubeItem[]): Promise<YoutubeItem[]> {
     },
     () => items,
   );
+}
+
+/** Each video's length as 2:31, by id; none at all without a key or on a refusal. */
+export async function lengths(ids: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (!enabled() || !ids.length) return out;
+  try {
+    const byId = await detailsById(ids);
+    ids.forEach((id) => {
+      const length = lengthOf(byId[id]?.duration);
+      if (length) out[id] = length;
+    });
+  } catch (error) {
+    debug(`trailer lengths: ${(error as Error).message}`);
+  }
+  return out;
 }
 
 /** This show's recaps from that channel, raw. */

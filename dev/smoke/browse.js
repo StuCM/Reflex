@@ -275,11 +275,11 @@ module.exports = function (h) {
               .then(function () {
                 return page.waitForTimeout(1500);
               })
-              /* Two rows down in one movement, onto a row that was below the fold:
-             none of its tiles has ever had a picture of its own. */
+              /* Seven rows down in one movement, onto Recently added, below the fold
+             and long enough to sweep: none of its tiles has had a picture of its own. */
               .then(function () {
                 return sweepReadings(function () {
-                  return press('ArrowDown', 2);
+                  return press('ArrowDown', 7);
                 });
               })
               .then(function (readings) {
@@ -442,7 +442,11 @@ module.exports = function (h) {
 
     .then(function () {
       return step('the focused poster is 210x315 and the next row peeks', function () {
+        /* The rail look's: a library from the sidebar. Home draws one tray (095). */
         return backToLibrary()
+          .then(function () {
+            return h.sidebarPick('Movies');
+          })
           .then(function () {
             return topRow();
           })
@@ -471,7 +475,8 @@ module.exports = function (h) {
             if (next.length < 1) {
               throw new Error('no next row top on screen: ' + JSON.stringify(st.tops));
             }
-          });
+          })
+          .then(h.goHome);
       });
     })
 
@@ -611,15 +616,15 @@ module.exports = function (h) {
            in window order instead gives every tile a new film on every press,
            which is what this reports as twelve.
 
-           Two rows down and four in, for the reason the sweeps above give:
-           Continue watching is short enough that the strip never winds, and a
-           strip that does not wind never recycles anything. */
+           Seven rows down, onto Recently added, and four in: the deck rows and
+           the Top 10 are shorter than the pool, and a strip that holds every
+           tile at once never recycles anything. */
         return backToLibrary()
           .then(function () {
             return topRow();
           })
           .then(function () {
-            return press('ArrowDown', 2);
+            return press('ArrowDown', 7);
           })
           .then(function () {
             return press('ArrowRight', 4);

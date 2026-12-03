@@ -7,12 +7,7 @@ import * as tmdb from '../api/tmdb';
 import * as cached from './cached';
 import * as merge from './merge';
 import * as servers from './servers';
-import settings from '../core/config';
 import { debug } from '../core/ui';
-
-export function enabled(): boolean {
-  return tmdb.enabled();
-}
 
 /* A TMDB result as something the rail can draw with no Plex request at all:
    the synthetic Guid is what art.ts keys the poster on, and _resolved stays
@@ -32,6 +27,19 @@ export function entry(result: TmdbFilm): DiscoveryEntry {
    it from reading a film's cache or art entry. */
 function keyOf(result: TmdbFilm): string {
   return result.media === 'tv' ? `tv/${result.id}` : result.id;
+}
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** A trailer card's date line: "Coming 5 Dec" before release, "In cinemas Fri 21 Nov" from it. */
+export function trailerCaption(released: string | undefined, today: Date): string {
+  const parts = /^(\d{4})-(\d\d)-(\d\d)$/.exec(released ?? '');
+  if (!parts) return '';
+  const date = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+  const day = `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return date > midnight ? `Coming ${day}` : `In cinemas ${DAYS[date.getDay()]} ${day}`;
 }
 
 /** Is this a title drawn from TMDB rather than out of a library? */
@@ -94,7 +102,7 @@ interface LoadContext {
   isCurrent(): boolean;
   seeds?: string[];
   add(title: string, items: DiscoveryEntry[], category: DiscoveryCategory, pages: number): void;
-  categories?: DiscoveryCategory[];
+  categories: DiscoveryCategory[];
   keep?: (entry: DiscoveryEntry) => boolean;
 }
 
@@ -208,11 +216,11 @@ export async function inOrder<T>(
   await Promise.all(published);
 }
 
-/* One row per category in core/config, each a TMDB request cached for the day.
+/* One row per category, each a TMDB request cached for the day.
    isCurrent() guards against a section switch mid-flight; seeds are the TMDB ids
    of what has been watched, which the caller already holds. */
 export async function load(context: LoadContext): Promise<void> {
-  const categories = context.categories ?? settings.categories ?? [];
+  const categories = context.categories;
   const seeds = context.seeds ?? [];
   await inOrder(
     categories.length,

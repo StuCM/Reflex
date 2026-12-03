@@ -11,7 +11,7 @@ interface Container {
   MediaContainer?: {
     Metadata?: PlexItem[];
     Directory?: { key: string; title: string; type: string; updatedAt?: number }[];
-    Hub?: { title: string; type?: string; Metadata?: PlexItem[] }[];
+    Hub?: { title: string; hubIdentifier?: string; type?: string; Metadata?: PlexItem[] }[];
     Device?: { id: string | number; name?: string; clientIdentifier?: string; platform?: string }[];
     totalSize?: number;
     size?: number;
@@ -216,7 +216,11 @@ const HUBS_NOT_ROWS = ['Continue Watching', 'On Deck'];
 function showableHubs(response: unknown, server: PlexServer): PlexHub[] {
   return ((response as Container).MediaContainer?.Hub ?? [])
     .filter((hub) => hub.Metadata?.length && (hub.type === 'movie' || hub.type === 'show'))
-    .map((hub) => ({ title: hub.title, items: servers.stamp(hub.Metadata ?? [], server) }));
+    .map((hub) => ({
+      title: hub.title,
+      id: hub.hubIdentifier,
+      items: servers.stamp(hub.Metadata ?? [], server),
+    }));
 }
 
 /* One library's own categories. One request returns every hub with its items,

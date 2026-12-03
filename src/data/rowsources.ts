@@ -1,13 +1,16 @@
 /* Where a row's titles come from: one entry point, one private call per source. */
-import { tmdbId as plexTmdbId } from '../api/plex/library';
-import type { DeckSource, RowSource, TmdbSource } from '../core/pagedefs';
+import { sectionHubs, tmdbId as plexTmdbId } from '../api/plex/library';
+import type { DeckSource, HubsSource, RowSource, TmdbSource } from '../core/pagedefs';
 import { debug } from '../core/ui';
 import * as discovery from './discovery';
+import * as merge from './merge';
 import * as meta from './meta';
 
 export interface RowContext {
   /** The viewer's deck, newest first. */
   deck: PlexItem[];
+  /** Every library the page draws from, on every server. */
+  parts: MergePart[];
 }
 
 export type Pager = (page: number) => Promise<{ entries: DiscoveryEntry[]; pages: number }>;
@@ -75,10 +78,25 @@ function fromDeck(source: DeckSource, context: RowContext): Fetched | null {
   return items.length ? { items, pages: 1 } : null;
 }
 
+/* Both servers, and each server's libraries, have a hub of this id; they are one row, first-seen. */
+async function fromHubs(source: HubsSource, context: RowContext): Promise<Fetched | null> {
+  const wanted = source.hub.toLowerCase();
+  const lists: PlexItem[][] = [];
+  (await sectionHubs(context.parts)).forEach((hubs) => {
+    hubs.forEach((hub) => {
+      if ((hub.id ?? '').toLowerCase().indexOf(wanted) >= 0) lists.push(hub.items);
+    });
+  });
+  const items = merge.lists(lists);
+  return items.length ? { items, pages: 1 } : null;
+}
+
 /** A row's first page from its source, or null for a row with nothing to show. Never rejects. */
 export async function rowFetch(source: RowSource, context: RowContext): Promise<Fetched | null> {
   try {
-    return source.from === 'deck' ? fromDeck(source, context) : await fromTmdb(source, context);
+    if (source.from === 'deck') return fromDeck(source, context);
+    if (source.from === 'hubs') return await fromHubs(source, context);
+    return await fromTmdb(source, context);
   } catch (error) {
     debug(`row ${source.from}: ${(error as Error).message}`);
     return null;

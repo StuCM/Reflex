@@ -13,7 +13,7 @@ module.exports = function (h) {
   /* The menu's way to a page: Up from the first row, along to the tile, and Down. */
   async function openTile(label) {
     await h.topRow();
-    await press('ArrowUp');
+    await h.openMenu();
     for (let i = 0; i < 12; i++) {
       const on = await page.evaluate('document.querySelector("#menubar .mb-tile.on").textContent');
       if (on === label) break;
@@ -424,7 +424,7 @@ module.exports = function (h) {
 
     .then(function () {
       return step(
-        'Movies and TV never go dense and step 216; Home does and steps 202',
+        'Movies, TV and Home never go dense; Movies and TV step 216, Home 202',
         async function () {
           await press('ArrowDown', 2);
           let at = await board();
@@ -437,9 +437,10 @@ module.exports = function (h) {
           assertEqual([at.dense, at.stride], [false, 216], 'TV row 4: dense, stride');
           await openTile('Home');
           await h.topRow();
-          await press('ArrowDown', 3);
+          /* Row 4 is New trailers, whose cards step 600. */
+          await press('ArrowDown', 4);
           at = await board();
-          assertEqual([at.dense, at.stride], [true, 202], 'Home row 4: dense, stride');
+          assertEqual([at.dense, at.stride], [false, 202], 'Home row 5: dense, stride');
           assertEqual(at.pool, [4, 48], 'the pool: rows, tiles');
         },
       );
@@ -684,7 +685,7 @@ module.exports = function (h) {
           const slow = (route) => setTimeout(() => route.continue(), 8000);
           await page.route(/\/library\/onDeck/, slow);
           await page.reload();
-          await page.waitForSelector('#rows .row-label');
+          await page.waitForSelector('#rows .row:not(.hidden) .tile:not(.hidden)');
           try {
             const from = trace.length;
             await openTile('Movies');

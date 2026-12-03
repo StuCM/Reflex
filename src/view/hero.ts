@@ -7,7 +7,7 @@ import { applyDrift } from '../core/ui';
 import { div, must, put, span } from './dom';
 import { heroHold, heroOn } from './hud';
 
-export type HeroLook = 'home' | 'board';
+export type HeroLook = 'home' | 'board' | 'rail';
 
 export interface HeroFrame {
   row: { title?: string; ranked?: true; focus?: number } | null;
@@ -23,7 +23,7 @@ function part(id: string, text = ''): HTMLDivElement {
   return element;
 }
 
-function chip(id: string, mark: HTMLElement, label: string): HTMLDivElement {
+function chip(id: string, mark: HTMLElement, label: HTMLElement | string): HTMLDivElement {
   const element = part(id);
   put(element, mark, label);
   return element;
@@ -46,12 +46,13 @@ put(logoBox, logoElement);
 const serviceName = span('');
 serviceName.id = 'mh-svc-name';
 put(serviceElement, logoBox, serviceName);
+const okLabel = span('', 'Details');
 const infoElement = part('mh-info');
 put(
   infoElement,
   serviceElement,
   metaElement,
-  chip('mh-ok', span('mh-chip', 'OK'), 'Details'),
+  chip('mh-ok', span('mh-chip', 'OK'), okLabel),
   chip('mh-add', span('mh-dot'), 'Add to list'),
 );
 put(masthead, rowElement, titleElement, infoElement, descriptionElement, availElement, castElement);
@@ -142,8 +143,9 @@ function showFacts(item: PlexItem | null): void {
 /** The look last shown; facts paint after it, on a timer. */
 let shownLook: HeroLook = 'home';
 
+/* Home wears the board's meta and chips, in Combo's places. */
 function onBoard(): boolean {
-  return shownLook === 'board';
+  return shownLook !== 'rail';
 }
 
 /* Board hero: year, certificate, run time or seasons, rating — whatever is known. */
@@ -198,15 +200,24 @@ function reveal(): void {
   masthead.classList.add('fade');
 }
 
+/* Combo's eyebrow: the row, and where an episode sits in its show. */
+function eyebrow(row: HeroFrame['row'], item: PlexItem | null, look: HeroLook): string {
+  if (row?.ranked && item) return `#${(row.focus ?? 0) + 1} in the top 10 today`;
+  const title = row?.title ?? '';
+  if (look !== 'home' || item?.type !== 'episode') return title;
+  return `${title} · S${item.parentIndex ?? '?'} · E${item.index ?? '?'}`;
+}
+
 /** Draws `item` in `look` now, and its picture, facts and neighbours' pictures once the focus rests. */
 export function show(item: PlexItem | null, look: HeroLook, frame: HeroFrame): void {
   const { row, hasRows } = frame;
   shownLook = look;
   neighbours = frame.neighbours;
   showFacts(item);
-  rowElement.textContent =
-    row?.ranked && item ? `#${(row.focus ?? 0) + 1} in the top 10 today` : (row?.title ?? '');
+  rowElement.textContent = eyebrow(row, item, look);
+  okLabel.textContent = item?.viewOffset ? 'Resume' : 'Details';
   masthead.classList.toggle('hero--home', look === 'home');
+  masthead.classList.toggle('hero--rail', look === 'rail');
   masthead.classList.toggle('hero--board', look === 'board');
   masthead.classList.toggle('hero--band', frame.band);
   const text = item

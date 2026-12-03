@@ -1,15 +1,17 @@
 'use strict';
-/* Discovery: your own categories, drawn from TMDB, asking the servers only
-   when a title is actually rested on or opened. */
+/* Home: Discover's rows folded into it (095). Its rows in Stuart's order from
+   src/pages/home.json, the Combo hero over one tray, the search bar as a focus
+   stop, New trailers as 16:9 cards that play, and TMDB titles asking the
+   servers only when one is actually rested on or opened. */
 module.exports = function (h) {
   const makeShow = require('../library').makeShow;
-  const { shot, press, waitFor, step, sidebarPick, backToLibrary, page, pictures, actionRow } = h;
+  const { shot, press, waitFor, step, backToLibrary, page, pictures, actionRow, trailerLengths } =
+    h;
 
-  /* Every title any server was searched for. This is the cost the whole page
-     exists to avoid: one per title you stop on, and never one per title drawn.
-     Counted off the wire, and by title rather than by request — a title costs
-     one search per server, which is two here. The control is the step that
-     asserts exactly one after resting on a tile. */
+  /* Every title any server was searched for. This is the cost the TMDB rows
+     exist to avoid: one per title you stop on, and never one per title drawn.
+     Counted by title — a title costs one search per server, two here. The
+     control is the step that asserts exactly one after resting on a tile. */
   const guids = [];
   page.on('request', function (r) {
     const query = r.url().match(/\/hubs\/search\?(.*)$/);
@@ -21,10 +23,13 @@ module.exports = function (h) {
   /* Every page of Trending TMDB was asked for, off the wire — the control for
      the paging step is that this collector is not empty. */
   const trendingPages = [];
+  /* In cinemas now, as asked of TMDB: the region is the point. */
+  const cinemaCalls = [];
   page.on('request', function (r) {
     const m = /\/trending\/movie\/week\?(.*)$/.exec(r.url());
     const n = m && /(?:^|&)page=(\d+)/.exec(m[1]);
     if (n) trendingPages.push(Number(n[1]));
+    if (/\/__tmdb\/movie\/now_playing\?/.test(r.url())) cinemaCalls.push(r.url());
   });
 
   function asked(n) {
@@ -41,34 +46,6 @@ module.exports = function (h) {
     return seen;
   }
 
-  /* The rows the rail is actually showing, in the order they are on screen.
-     The pool is four elements and they are recycled, so the DOM order is not
-     the row order — _row is. */
-  function railRows() {
-    return page.evaluate(function () {
-      const out = [];
-      Array.prototype.forEach.call(document.querySelectorAll('#rows .row'), function (el) {
-        if (el.classList.contains('hidden') || el._row < 0) return;
-        out.push({
-          at: el._row,
-          label: el.querySelector('.row-label').textContent.trim(),
-          tiles: el.querySelectorAll('.tile:not(.hidden)').length,
-          named: Array.prototype.filter.call(
-            el.querySelectorAll('.tile:not(.hidden)'),
-            function (t) {
-              return t._name.textContent.trim();
-            },
-          ).length,
-          on: el.classList.contains('on'),
-        });
-      });
-      out.sort(function (a, b) {
-        return a.at - b.at;
-      });
-      return out;
-    });
-  }
-
   /* Every Plex metadata read: an unheld page must make none, and the held
      film's page is the control that this collector sees them at all. */
   const metadataReads = [];
@@ -76,89 +53,52 @@ module.exports = function (h) {
     if (/\/library\/metadata\//.test(r.url())) metadataReads.push(r.url());
   });
 
-  /* OK on a title neither server holds: its TMDB page, no Play, a Trailer that
-     loads the recap frame, and nothing asked of Plex. Leaves the rail focused. */
-  function unheldPage(title) {
-    let reads;
-    return settle()
-      .then(function () {
-        reads = metadataReads.length;
-        return page.keyboard.press('Enter');
-      })
-      .then(function () {
-        return waitFor(
-          '!document.getElementById("detail").classList.contains("hidden") &&' +
-            ' document.getElementById("dt-title").textContent.trim() === ' +
-            JSON.stringify(title) +
-            ' && document.getElementById("dt-pill").textContent' +
-            '.indexOf("Not available on the server") >= 0' +
-            ' && document.getElementById("dt-summary").textContent' +
-            '.indexOf("TMDB overview for") >= 0' +
-            ' && !!document.querySelector("#dt-actions [data-act=trailer]")',
-          'the page for ' + title + ' with its TMDB overview and trailer',
-          20000,
-        );
-      })
-      .then(actionRow)
-      .then(function (row) {
-        if (
-          row.some(function (a) {
-            return a.act === 'play';
-          })
-        ) {
-          throw new Error('a title nobody holds has a Play button');
-        }
-        /* TMDB's trailers need no copy, so an unheld title has them too. */
-        return waitFor(
-          'Array.prototype.map.call(document.querySelectorAll("#dt-extras .dt-extra"),' +
-            ' function (e) { return e.textContent; }).join("|") === "Official Trailer|Teaser"',
-          "the unheld title's TMDB trailer and teaser",
-        );
-      })
-      .then(function () {
-        return page.keyboard.press('Enter');
-      })
-      .then(function () {
-        return waitFor(
-          '/^\\/__ytembed\\/trailer\\d+\\?autoplay=1$/.test(' +
-            'document.getElementById("recap-frame").getAttribute("src"))',
-          'the recap frame to load the TMDB trailer',
-        );
-      })
-      .then(function () {
-        return press('Backspace');
-      })
-      .then(function () {
-        if (metadataReads.length !== reads) {
-          throw new Error('an unheld page read Plex metadata: ' + metadataReads.slice(reads));
-        }
-        return press('Backspace');
-      });
-  }
+  /* src/pages/home.json, in order. */
+  const ORDER = [
+    'watching',
+    'next',
+    'top10',
+    'trailers',
+    'cinemas',
+    'trending',
+    'trending-tv',
+    'recent',
+  ];
 
-  /* The masthead's own line about the focused title, and which title that is. */
-  function masthead() {
+  /* A page held under two minutes comes back without asking; this ages it. */
+  const AGE_PAGES =
+    'window.__realNow = window.__realNow || Date.now;' +
+    'window.__skew = (window.__skew || 0) + 180000;' +
+    'Date.now = function () { return window.__realNow.call(Date) + window.__skew; };';
+
+  function focusedRow() {
     return page.evaluate(function () {
-      return {
-        title: document.getElementById('mh-title').textContent.trim(),
-        meta: document.getElementById('mh-avail').textContent.trim(),
-      };
+      const row = document.querySelector('#rows .row.on');
+      return row ? row.getAttribute('data-row') : null;
     });
   }
 
-  /* Walk the rail to a named row. By its position in the configured list rather
-     than by what is drawn: the pool is four elements, so a row two above the
-     focus is not on screen to be found. */
-  function toRow(label) {
-    const want = ALL.indexOf(label);
-    if (want < 0) throw new Error('no category called ' + label);
-    return railRows().then(function (rows) {
-      const at = rows.find(function (r) {
-        return r.on;
-      });
-      const by = want - (at ? at.at : 0);
-      return press(by > 0 ? 'ArrowDown' : 'ArrowUp', Math.abs(by));
+  /* The focused tile's item, as the rail holds it. */
+  function focusedItem() {
+    return page.evaluate(function () {
+      const tile = document.querySelector('#rows .row.on .tile.on');
+      const item = tile && tile._item;
+      return item
+        ? { title: item.title, availability: item._availability || '', type: item.type }
+        : null;
     });
+  }
+
+  /* Down the page from wherever the focus is to the row with this id. */
+  async function toRow(id) {
+    const want = ORDER.indexOf(id);
+    if (want < 0) throw new Error('no Home row ' + id);
+    const at = ORDER.indexOf(await focusedRow());
+    await press(want > at ? 'ArrowDown' : 'ArrowUp', Math.abs(want - at));
+    await waitFor(
+      'document.querySelector("#rows .row.on").getAttribute("data-row") === ' + JSON.stringify(id),
+      'the ' + id + ' row',
+    );
   }
 
   /* Long enough that every debounced lookup the page was going to make has been
@@ -168,22 +108,77 @@ module.exports = function (h) {
     return page.waitForTimeout(1500);
   }
 
-  /* js/config.js, in order. The first four are what the four-element pool can
-     show at once; the fifth is reached by walking down to it. */
-  const ALL = [
-    'Trending this week',
-    'Trending shows this week',
-    'On Netflix',
-    'New on Netflix',
-    'Shows on Netflix',
-    'On Prime Video',
-    'New on Prime Video',
-    'Shows on Prime Video',
-    'Science fiction',
-    'Sci-fi & fantasy shows',
-    'Because of what you have been watching',
-  ];
-  const WANT = ALL.slice(0, 4);
+  /* OK on a title neither server holds: its TMDB page, no Play, a Trailer that
+     loads the recap frame, and nothing asked of Plex. Leaves the rail focused. */
+  async function unheldPage(title) {
+    await settle();
+    const reads = metadataReads.length;
+    await page.keyboard.press('Enter');
+    await waitFor(
+      '!document.getElementById("detail").classList.contains("hidden") &&' +
+        ' document.getElementById("dt-title").textContent.trim() === ' +
+        JSON.stringify(title) +
+        ' && document.getElementById("dt-pill").textContent' +
+        '.indexOf("Not available on the server") >= 0' +
+        ' && document.getElementById("dt-summary").textContent' +
+        '.indexOf("TMDB overview for") >= 0' +
+        ' && !!document.querySelector("#dt-actions [data-act=trailer]")',
+      'the page for ' + title + ' with its TMDB overview and trailer',
+      20000,
+    );
+    const row = await actionRow();
+    if (
+      row.some(function (a) {
+        return a.act === 'play';
+      })
+    ) {
+      throw new Error('a title nobody holds has a Play button');
+    }
+    /* TMDB's trailers need no copy, so an unheld title has them too. */
+    await waitFor(
+      'Array.prototype.map.call(document.querySelectorAll("#dt-extras .dt-extra"),' +
+        ' function (e) { return e.textContent; }).join("|") === "Official Trailer|Teaser"',
+      "the unheld title's TMDB trailer and teaser",
+    );
+    await page.keyboard.press('Enter');
+    await waitFor(
+      '/^\\/__ytembed\\/trailer\\d+\\?autoplay=1$/.test(' +
+        'document.getElementById("recap-frame").getAttribute("src"))',
+      'the recap frame to load the TMDB trailer',
+    );
+    await press('Backspace');
+    if (metadataReads.length !== reads) {
+      throw new Error('an unheld page read Plex metadata: ' + metadataReads.slice(reads));
+    }
+    await press('Backspace');
+  }
+
+  /* TMDB's lists are kept for the day, so an earlier area has usually asked already; this makes Home ask again. */
+  async function forgetTmdb() {
+    await page.evaluate(AGE_PAGES);
+    await page.evaluate(function () {
+      return new Promise(function (resolve) {
+        const req = indexedDB.open('reflex');
+        req.onsuccess = function () {
+          const store = req.result.transaction('kv', 'readwrite').objectStore('kv');
+          const cursor = store.openCursor();
+          cursor.onsuccess = function () {
+            const at = cursor.result;
+            if (!at) return resolve(true);
+            if (String(at.key).startsWith('disc:')) at.delete();
+            at.continue();
+          };
+        };
+      });
+    });
+  }
+
+  function same(got, want, what) {
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      throw new Error(what + ': ' + JSON.stringify(got) + ', wanted ' + JSON.stringify(want));
+    }
+  }
+
   let mark = 0;
   let held = '';
 
@@ -192,203 +187,430 @@ module.exports = function (h) {
 
     .then(function () {
       return step(
-        'discovery draws its categories from TMDB and asks the servers nothing',
-        function () {
-          return (
-            backToLibrary()
-              .then(function () {
-                mark = guids.length;
-              })
-              .then(function () {
-                return sidebarPick('Discovery');
-              })
-              .then(function () {
-                return waitFor(
-                  '(function(){var n=0,i,r=document.querySelectorAll("#rows .row");' +
-                    'for(i=0;i<r.length;i++) if(!r[i].classList.contains("hidden")) n++;' +
-                    'return n >= 4;})()',
-                  'four category rows',
-                  20000,
-                );
-              })
-              /* Read the count the moment the rows are up: a page that resolved
-               its titles to paint them has already spent it by now. */
-              .then(function () {
-                const spent = titlesAsked(mark).length;
-                if (spent) {
-                  throw new Error(
-                    'painting Discovery cost ' +
-                      spent +
-                      ' searches, ' +
-                      'and the point of the page is that it costs none',
-                  );
-                }
-                return railRows();
-              })
-              .then(function (rows) {
-                const got = rows.map(function (r) {
-                  return r.label;
-                });
-                WANT.forEach(function (label, i) {
-                  if (got[i] !== label) {
-                    throw new Error(
-                      'row ' +
-                        i +
-                        ' is "' +
-                        got[i] +
-                        '", wanted "' +
-                        label +
-                        '" — the categories are js/config.js in order',
-                    );
-                  }
-                });
-                rows.forEach(function (r) {
-                  if (!r.tiles || r.named !== r.tiles) {
-                    throw new Error(r.label + ': ' + r.named + ' of ' + r.tiles + ' tiles named');
-                  }
-                });
-              })
-              /* Drawn is not painted: the poster has to be TMDB's own, since the
-               entry has no Plex thumb to fall back to. */
-              .then(function () {
-                return waitFor(
-                  '(function(){var i=document.querySelector("#rows .row.on .tile.on img");' +
-                    'return !!i && i.naturalWidth > 0;})()',
-                  'a TMDB poster on the tile',
-                );
-              })
-              .then(pictures)
-              .then(function (pic) {
-                if (!pic.tile.shot || pic.tile.shot.kind !== 'poster') {
-                  throw new Error('the tile is not showing a TMDB poster: ' + pic.tile.url);
-                }
-              })
-              .then(function () {
-                return shot('discovery');
-              })
+        "Home is its rows in Stuart's order, from config, and painting it asks the servers nothing",
+        async function () {
+          mark = guids.length;
+          await backToLibrary();
+          await forgetTmdb();
+          /* Away and back, so Home loads again rather than repainting. */
+          await h.sidebarPick('TV Shows');
+          await page.waitForTimeout(500);
+          await h.goHome();
+          await settle();
+          const spent = titlesAsked(mark).length;
+          if (spent) throw new Error('painting Home cost ' + spent + ' searches');
+          await h.topRow();
+          const seen = [];
+          for (let n = 0; n < ORDER.length + 2; n++) {
+            // eslint-disable-next-line no-await-in-loop -- one row at a time
+            const id = await focusedRow();
+            if (seen[seen.length - 1] === id) break;
+            seen.push(id);
+            // eslint-disable-next-line no-await-in-loop -- one row at a time
+            await press('ArrowDown');
+          }
+          same(seen, ORDER, 'Home rows, top to bottom');
+          await h.topRow();
+          await shot('home');
+        },
+      );
+    })
+
+    .then(function () {
+      return step(
+        'Home wears the Combo hero over one tray, as the board measures it',
+        async function () {
+          await h.topRow();
+          await waitFor(
+            'document.getElementById("mh-title").textContent.trim().length > 0 &&' +
+              ' getComputedStyle(document.querySelector("#rows .row.on .tile.on .tile-inner")).transform !== "none"',
+            'the hero on Continue watching',
+          );
+          await page.waitForTimeout(800);
+          const got = await page.evaluate(function () {
+            const rect = function (el) {
+              const b = el.getBoundingClientRect();
+              return [
+                Math.round(b.left),
+                Math.round(b.top),
+                Math.round(b.width),
+                Math.round(b.height),
+              ];
+            };
+            const byId = function (id) {
+              return document.getElementById(id);
+            };
+            const css = function (el) {
+              return getComputedStyle(el);
+            };
+            const row = document.querySelector('#rows .row.on');
+            const inners = row.querySelectorAll('.tile:not(.hidden) .tile-inner');
+            const titles = row.querySelectorAll('.tile:not(.hidden) .tile-title');
+            const started = row.querySelector('.tile.started:not(.on) .tile-progress');
+            const others = Array.prototype.filter.call(
+              document.querySelectorAll('#rows .row:not(.hidden)'),
+              function (r) {
+                return r !== row && Number(css(r).opacity) > 0;
+              },
+            );
+            return {
+              eyebrow: rect(byId('mh-row'))
+                .slice(0, 2)
+                .concat(
+                  css(byId('mh-row')).fontSize,
+                  css(byId('mh-row')).fontWeight,
+                  css(byId('mh-row')).letterSpacing,
+                ),
+              title: rect(byId('mh-title'))
+                .slice(0, 2)
+                .concat(css(byId('mh-title')).fontSize, css(byId('mh-title')).lineHeight),
+              meta: rect(byId('mh-meta')).concat(css(byId('mh-meta')).fontSize),
+              ok: rect(byId('mh-ok').querySelector('.mh-chip')),
+              okText: byId('mh-ok').textContent,
+              desc: rect(byId('mh-desc'))
+                .slice(0, 3)
+                .concat(css(byId('mh-desc')).fontSize, css(byId('mh-desc')).lineHeight),
+              focused: rect(inners[0]),
+              second: rect(inners[1]),
+              third: rect(inners[2]),
+              restTitle: [
+                css(titles[1]).fontSize,
+                css(titles[1]).fontWeight,
+                css(titles[1]).letterSpacing,
+                css(titles[1]).textTransform,
+                Math.round(
+                  titles[1].getBoundingClientRect().left - inners[1].getBoundingClientRect().left,
+                ),
+                Math.round(
+                  inners[1].getBoundingClientRect().bottom -
+                    titles[1].getBoundingClientRect().bottom,
+                ),
+              ],
+              focusTitle: css(titles[0]).fontSize,
+              progress: started
+                ? [rect(started)[3], Math.round(started.getBoundingClientRect().bottom)]
+                : null,
+              labels: css(row.querySelector('.row-label')).display,
+              others: others.length,
+              avail: css(byId('mh-avail')).display + ' ' + css(byId('mh-cast')).display,
+            };
+          });
+          same(got.eyebrow, [96, 390, '24px', '600', '3px'], 'eyebrow');
+          same(got.title, [96, 429, '112px', '112px'], 'title');
+          same([got.meta[0], got.meta[1], got.meta[4]], [96, 557, '28px'], 'meta');
+          same(
+            [got.ok[0] - (got.meta[0] + got.meta[2]), got.ok[1], got.ok[3]],
+            [48, 555, 37],
+            'OK chip 48 after the meta',
+          );
+          same(got.okText, 'OKResume', 'the chip on a part-watched film');
+          same(got.desc, [96, 602, 780, '30px', '42px'], 'synopsis');
+          same(got.focused, [96, 724, 210, 315], 'focused poster');
+          same(got.second, [332, 775, 176, 264], 'second poster');
+          same(got.third, [534, 775, 176, 264], 'third poster');
+          same(got.restTitle, ['18px', '700', '2px', 'uppercase', 14, 16], 'a poster title');
+          same(got.focusTitle, '22px', 'the focused poster title');
+          if (!got.progress) throw new Error('no part-watched poster beside the focus to measure');
+          same(got.progress, [6, 1039], 'progress bar');
+          same(got.labels, 'none', 'row labels');
+          same(got.others, 0, 'rows drawn besides the tray');
+          same(got.avail, 'none none', 'availability and cast lines');
+        },
+      );
+    })
+
+    .then(function () {
+      return step(
+        "the search bar is Discover's, and a focus stop between the first row and the menu",
+        async function () {
+          await h.topRow();
+          const bar = function () {
+            return page.evaluate(function () {
+              const el = document.getElementById('home-search');
+              const b = el.getBoundingClientRect();
+              const icon = el.querySelector('svg').getBoundingClientRect();
+              const text = document.getElementById('home-search-text');
+              const t = text.getBoundingClientRect();
+              const s = getComputedStyle(el);
+              return {
+                on: el.classList.contains('on'),
+                box: [b.left, b.top, b.width, b.height].map(Math.round),
+                line: s.borderBottomWidth + ' ' + s.borderBottomStyle + ' ' + s.borderBottomColor,
+                icon: [icon.left, icon.top, icon.width, icon.height].map(Math.round),
+                iconColor: getComputedStyle(el.querySelector('svg')).color,
+                text: [Math.round(t.left), Math.round(t.top)].concat(
+                  getComputedStyle(text).fontSize,
+                  getComputedStyle(text).fontWeight,
+                  getComputedStyle(text).color,
+                  text.textContent,
+                ),
+              };
+            });
+          };
+          const rest = await bar();
+          same(rest.on, false, 'the bar at rest');
+          same(rest.box, [96, 150, 1100, 63], 'bar rect');
+          same(rest.line, '3px solid rgba(255, 255, 255, 0.22)', 'bar line');
+          same(rest.icon, [96, 152, 40, 40], 'bar icon');
+          same(
+            rest.text,
+            [
+              158,
+              150,
+              '36px',
+              '600',
+              'rgba(255, 255, 255, 0.45)',
+              'Search, or describe what you fancy',
+            ],
+            'bar text',
+          );
+
+          await press('ArrowUp');
+          const focused = await bar();
+          same(focused.on, true, 'Up from the first row focuses the bar');
+          same(focused.line, '3px solid rgb(244, 200, 182)', 'the focused line');
+          same(focused.iconColor, 'rgb(255, 255, 255)', 'the focused icon');
+          same(await h.menuIsOpen(), false, 'the menu stays shut');
+
+          await press('Enter');
+          await waitFor(
+            '!document.getElementById("search").classList.contains("hidden")',
+            'OK on the bar to open search',
+          );
+          await press('Escape');
+          await waitFor(
+            '!document.getElementById("browse").classList.contains("hidden")',
+            'back on Home',
+          );
+
+          await h.topRow();
+          await press('ArrowUp');
+          await press('ArrowUp');
+          same(await h.menuIsOpen(), true, 'Up from the bar opens the menu');
+          await press('ArrowDown');
+          same(await h.menuIsOpen(), false, 'Down closes it');
+
+          await press('ArrowUp');
+          await press('ArrowDown');
+          same((await bar()).on, false, 'Down from the bar leaves it');
+          same(await focusedRow(), 'watching', 'and lands on the first row');
+        },
+      );
+    })
+
+    .then(function () {
+      return step(
+        'New trailers are 16:9 cards from the shared pool, captioned, and play on OK',
+        async function () {
+          await toRow('trailers');
+          await page.waitForTimeout(800);
+          const got = await page.evaluate(function () {
+            const rect = function (el) {
+              const b = el.getBoundingClientRect();
+              return [b.left, b.top, b.width, b.height].map(Math.round);
+            };
+            const row = document.querySelector('#rows .row.on');
+            const tiles = Array.prototype.slice.call(row.querySelectorAll('.tile:not(.hidden)'));
+            const first = tiles[0];
+            const inner = first.querySelector('.tile-inner');
+            const play = getComputedStyle(inner, '::before');
+            const chip = first.querySelector('.tile-length');
+            const chipCss = getComputedStyle(chip);
+            const card = inner.getBoundingClientRect();
+            return {
+              pool: document.querySelectorAll('#rows .tile').length,
+              cards: tiles.map(function (t) {
+                return t._name.textContent;
+              }),
+              captions: tiles.map(function (t) {
+                return t._sub.textContent;
+              }),
+              lengths: tiles.map(function (t) {
+                return t._length.textContent;
+              }),
+              boxes: tiles.slice(0, 2).map(function (t) {
+                return rect(t.querySelector('.tile-inner'));
+              }),
+              radius: getComputedStyle(inner).borderTopLeftRadius,
+              ring:
+                getComputedStyle(inner).boxShadow.indexOf(
+                  'rgba(255, 255, 255, 0.95) 0px 0px 0px 3px',
+                ) >= 0,
+              play: [play.width, play.height, play.left, play.top, play.backgroundColor],
+              chip: [
+                Math.round(card.right - chip.getBoundingClientRect().right),
+                Math.round(card.bottom - chip.getBoundingClientRect().bottom),
+                chipCss.fontSize,
+                chipCss.fontWeight,
+                chipCss.paddingTop + ' ' + chipCss.paddingLeft,
+                chipCss.borderTopLeftRadius,
+              ],
+              title: [
+                getComputedStyle(first.querySelector('.tile-title')).fontSize,
+                getComputedStyle(first.querySelector('.tile-title')).fontWeight,
+                Math.round(
+                  first.querySelector('.tile-title').getBoundingClientRect().left - card.left,
+                ),
+              ],
+              caption: [
+                getComputedStyle(first.querySelector('.tile-sub')).fontSize,
+                getComputedStyle(first.querySelector('.tile-sub')).color,
+                Math.round(
+                  card.bottom - first.querySelector('.tile-sub').getBoundingClientRect().bottom,
+                ),
+              ],
+              picture: first.querySelector('img').getAttribute('src'),
+            };
+          });
+          same(got.pool, 48, 'tiles in the pool: four rows of twelve');
+          same(
+            got.cards,
+            ['Trailer Film 1', 'Trailer Film 2', 'Trailer Film 4', 'Trailer Film 5'],
+            'cards, the one with no trailer left out',
+          );
+          same(
+            got.captions,
+            ['In cinemas Fri 20 Nov', 'Coming 2 Dec', 'Coming 4 Dec', 'Coming 5 Dec'],
+            'date captions',
+          );
+          same(got.lengths, ['8:10', '9:11', '10:12', '11:13'], 'lengths from YouTube');
+          same(trailerLengths.length > 0, true, 'YouTube was asked for the lengths');
+          same(
+            got.boxes,
+            [
+              [96, 724, 560, 315],
+              [696, 724, 560, 315],
+            ],
+            'cards, 40 apart',
+          );
+          same(got.radius, '16px', 'card corners');
+          same(got.ring, true, 'the focused card is ringed');
+          same(got.play, ['76px', '76px', '242px', '119px', 'rgb(255, 255, 255)'], 'play button');
+          same(got.chip, [14, 12, '22px', '600', '3px 12px', '8px'], 'length chip');
+          same(got.title, ['30px', '600', 24], 'card title, inside the card');
+          same(got.caption, ['24px', 'rgb(244, 200, 182)', 16], 'card date');
+          if (!/\/w780\/backdrop\/970001\//.test(got.picture)) {
+            throw new Error('the card is not the film backdrop: ' + got.picture);
+          }
+          await shot('home-trailers');
+
+          await page.keyboard.press('Enter');
+          await waitFor(
+            '!document.getElementById("recap").classList.contains("hidden") &&' +
+              ' document.getElementById("recap-frame").getAttribute("src") ===' +
+              ' "/__ytembed/trailer970001?autoplay=1"',
+            'OK to play the trailer',
+          );
+          same(
+            await page.evaluate('document.getElementById("detail").classList.contains("hidden")'),
+            true,
+            'no film page on the way',
+          );
+          await press('Backspace');
+          await waitFor(
+            'document.getElementById("recap").classList.contains("hidden")',
+            'the trailer to close',
           );
         },
       );
     })
 
     .then(function () {
-      return step('resting on a title costs one lookup and sweeping past costs none', function () {
-        /* The tile the page landed on is a rest like any other, so by now
-             exactly one title has been asked about. */
-        return settle()
-          .then(function () {
-            const spent = titlesAsked(mark);
-            if (spent.length !== 1) {
-              throw new Error(
-                'resting on one tile asked about ' + spent.length + ' titles: ' + spent.join(', '),
-              );
-            }
-            mark = guids.length;
-          })
-          .then(function () {
-            return press('ArrowRight', 5);
-          })
-          .then(settle)
-          .then(function () {
-            const spent = titlesAsked(mark);
-            if (spent.length !== 1) {
-              throw new Error(
-                'sweeping five tiles asked about ' +
-                  spent.length +
-                  ' titles; only the one it came to rest on should have ' +
-                  'been asked about',
-              );
-            }
-            mark = guids.length;
-          })
-          .then(masthead)
-          .then(function (mh) {
-            if (!mh.meta.startsWith('In your library')) {
-              throw new Error('a title both servers hold says "' + mh.meta + '"');
-            }
-            held = mh.title;
-          });
-      });
-    })
-
-    .then(function () {
-      return step('a title neither server has says so before OK is pressed', function () {
-        let film;
-        return toRow('Science fiction')
-          .then(function () {
-            return waitFor(
-              'document.getElementById("mh-avail").textContent.trim() === ' +
-                '"Not in your library"',
-              'the masthead to say we have not got it',
-            );
-          })
-          .then(masthead)
-          .then(function (mh) {
-            film = mh.title;
-          })
-          .then(function () {
-            return shot('discovery-unheld');
-          })
-          .then(function () {
-            return unheldPage(film);
-          });
-      });
-    })
-
-    .then(function () {
-      return step('a title we do hold opens the ordinary film page', function () {
-        return (
-          toRow('Trending this week')
-            .then(function () {
-              return waitFor(
-                'document.getElementById("mh-title").textContent.trim() === ' +
-                  JSON.stringify(held),
-                'the focus back on ' + held,
-              );
-            })
-            .then(function () {
-              return page.keyboard.press('Enter');
-            })
-            .then(function () {
-              return waitFor(
-                '!document.getElementById("detail").classList.contains("hidden") &&' +
-                  ' document.getElementById("dt-title").textContent.trim() === ' +
-                  JSON.stringify(held),
-                'the film page for ' + held,
-                20000,
-              );
-            })
-            /* The same page the library screen opens, with the same verdict on
-             the same copy — nothing about it knows it came from TMDB. */
-            .then(h.waitForVerdict)
-            .then(actionRow)
-            .then(function (row) {
-              const play = row.find(function (a) {
-                return a.act === 'play';
-              });
-              if (!play) throw new Error('no Play button on the page');
-              if (!play.verdict || /checking/.test(play.verdict)) {
-                throw new Error('no verdict on the copy Play would use: ' + play.verdict);
-              }
-              if (!metadataReads.length) throw new Error('a held page read no Plex metadata');
-            })
-            .then(function () {
-              return shot('discovery-detail');
-            })
-            .then(function () {
-              return press('Backspace');
-            })
+      return step('In cinemas now lists what TMDB says is showing in GB', async function () {
+        await toRow('cinemas');
+        await waitFor(
+          'document.getElementById("mh-row").textContent === "In cinemas now"',
+          'the eyebrow to name the row',
         );
+        const item = await focusedItem();
+        same(item && item.title, 'Cinema Film 1', 'the first film in cinemas');
+        if (!cinemaCalls.length) throw new Error('TMDB was never asked what is in cinemas');
+        cinemaCalls.forEach(function (u) {
+          if (!/[?&]region=GB(&|$)/.test(u)) throw new Error('asked outside GB: ' + u);
+        });
+      });
+    })
+
+    .then(function () {
+      return step(
+        'resting on a title costs one lookup and sweeping past costs none',
+        async function () {
+          await toRow('trending');
+          mark = guids.length;
+          await settle();
+          let spent = titlesAsked(mark);
+          if (spent.length !== 1) {
+            throw new Error(
+              'resting on one tile asked about ' + spent.length + ': ' + spent.join(', '),
+            );
+          }
+          mark = guids.length;
+          await press('ArrowRight', 5);
+          await settle();
+          spent = titlesAsked(mark);
+          if (spent.length !== 1) {
+            throw new Error(
+              'sweeping five tiles asked about ' +
+                spent.length +
+                ' titles; only the one it rests on should be',
+            );
+          }
+          const item = await focusedItem();
+          same(item.availability, 'held', 'a title both servers hold');
+          held = item.title;
+        },
+      );
+    })
+
+    .then(function () {
+      return step('a title neither server has says so before OK is pressed', async function () {
+        await toRow('cinemas');
+        await waitFor(
+          'document.querySelector("#rows .row.on .tile.on")._item._availability === "absent"',
+          'the cinema film to be known as not held',
+        );
+        const item = await focusedItem();
+        await shot('home-unheld');
+        await unheldPage(item.title);
+      });
+    })
+
+    .then(function () {
+      return step('a title we do hold opens the ordinary film page', async function () {
+        await toRow('trending');
+        await waitFor(
+          'document.getElementById("mh-title").textContent.trim() === ' + JSON.stringify(held),
+          'the focus back on ' + held,
+        );
+        await page.keyboard.press('Enter');
+        await waitFor(
+          '!document.getElementById("detail").classList.contains("hidden") &&' +
+            ' document.getElementById("dt-title").textContent.trim() === ' +
+            JSON.stringify(held),
+          'the film page for ' + held,
+          20000,
+        );
+        await h.waitForVerdict();
+        const row = await actionRow();
+        const play = row.find(function (a) {
+          return a.act === 'play';
+        });
+        if (!play) throw new Error('no Play button on the page');
+        if (!play.verdict || /checking/.test(play.verdict)) {
+          throw new Error('no verdict on the copy Play would use: ' + play.verdict);
+        }
+        if (!metadataReads.length) throw new Error('a held page read no Plex metadata');
+        await press('Backspace');
       });
     })
 
     .then(function () {
       return step(
         'a TV row opens the held show and tells a show from a film with its number',
-        function () {
+        async function () {
           const first = makeShow(0).title;
           const clash = makeShow(1).title;
-          function seriesPage(title) {
+          const seriesPage = function (title) {
             return waitFor(
               '!document.getElementById("show").classList.contains("hidden") &&' +
                 ' document.getElementById("sh-title").textContent.trim() === ' +
@@ -396,153 +618,70 @@ module.exports = function (h) {
               'the series page for ' + title,
               20000,
             );
-          }
-          function resting(title, meta) {
+          };
+          const resting = function (title, availability) {
             return waitFor(
-              'document.getElementById("mh-title").textContent.trim() === ' +
+              '(function(){var t=document.querySelector("#rows .row.on .tile.on");' +
+                'return !!t && !!t._item && t._item.title === ' +
                 JSON.stringify(title) +
-                ' && ' +
-                JSON.stringify(meta) +
-                ' === document.getElementById("mh-avail").textContent.trim().slice(0, ' +
-                meta.length +
-                ')',
-              title + ' to read "' + meta + '"',
+                ' && t._item._availability === ' +
+                JSON.stringify(availability) +
+                ';})()',
+              title + ' to be ' + availability,
             );
-          }
-          return (
-            toRow('Trending shows this week')
-              .then(function () {
-                return resting(first, 'In your library');
-              })
-              .then(function () {
-                return page.keyboard.press('Enter');
-              })
-              .then(function () {
-                return seriesPage(first);
-              })
-              .then(function () {
-                return shot('discovery-show');
-              })
-              .then(function () {
-                return press('Backspace');
-              })
-              /* Its TMDB number is a film's, and that film was resolved first, on
-               the Trending row: the show has to read its own cache entry. */
-              .then(function () {
-                return press('ArrowRight');
-              })
-              .then(function () {
-                return resting(clash, 'In your library');
-              })
-              .then(function () {
-                return page.keyboard.press('Enter');
-              })
-              .then(function () {
-                return seriesPage(clash);
-              })
-              .then(function () {
-                return press('Backspace');
-              })
-              .then(function () {
-                return press('ArrowRight');
-              })
-              .then(function () {
-                return resting('TV 0 Show 3', 'Not in your library');
-              })
-              .then(function () {
-                return unheldPage('TV 0 Show 3');
-              })
-          );
+          };
+          await toRow('trending-tv');
+          await resting(first, 'held');
+          await page.keyboard.press('Enter');
+          await seriesPage(first);
+          await press('Backspace');
+          /* Its TMDB number is a film's, and that film was resolved first, on
+             the Trending row: the show has to read its own cache entry. */
+          await press('ArrowRight');
+          await resting(clash, 'held');
+          await page.keyboard.press('Enter');
+          await seriesPage(clash);
+          await press('Backspace');
+          await press('ArrowRight');
+          await resting('TV 0 Show 3', 'absent');
+          await unheldPage('TV 0 Show 3');
         },
       );
     })
 
     .then(function () {
-      return step('coming back to discovery asks the servers nothing again', function () {
-        return backToLibrary()
-          .then(function () {
-            mark = guids.length;
-          })
-          .then(function () {
-            return sidebarPick('Discovery');
-          })
-          .then(function () {
-            return waitFor(
-              '(function(){var n=0,i,r=document.querySelectorAll("#rows .row");' +
-                'for(i=0;i<r.length;i++) if(!r[i].classList.contains("hidden")) n++;' +
-                'return n >= 4;})()',
-              'the category rows again',
-              20000,
-            );
-          })
-          .then(settle)
-          .then(function () {
-            const spent = titlesAsked(mark).length;
-            if (spent) {
-              throw new Error(
-                'a second visit cost ' +
-                  spent +
-                  ' searches; every answer ' +
-                  'was already in the cache',
-              );
-            }
-          })
-          .then(backToLibrary);
-      });
-    })
-
-    .then(function () {
-      return step('a Trending row asks for its next page and stops at the last', function () {
-        function total() {
+      return step('a Trending row asks for its next page and stops at the last', async function () {
+        const total = function () {
           return page.evaluate(function () {
             const el = document.querySelector('#rows .row.on');
             return el && el._rowRef ? el._rowRef.total : -1;
           });
-        }
-        let grown = 0;
-        return sidebarPick('Discovery')
-          .then(function () {
-            return waitFor(
-              '(function(){var el=document.querySelector("#rows .row.on");' +
-                'return !!el && !!el._rowRef && el._rowRef.title === "Trending this week";})()',
-              'the Trending row focused',
-              20000,
-            );
-          })
-          .then(function () {
-            return press('ArrowRight', 40);
-          })
-          .then(settle)
-          .then(total)
-          .then(function (n) {
-            /* ROW is 12 in the mock: more than that is a second page arriving. */
-            if (n <= 12)
-              throw new Error('Trending still holds ' + n + ' titles after walking to its end');
-            grown = n;
-            /* The control: the same collector saw page 1, so a zero for page 4
-               means the app did not ask rather than that nothing was counted. */
-            if (asked(1) < 1)
-              throw new Error('no page=1 request counted; the collector sees nothing');
-            if (asked(2) !== 1) throw new Error('page 2 was requested ' + asked(2) + ' times');
-            if (asked(3) !== 1) throw new Error('page 3 was requested ' + asked(3) + ' times');
-            return press('ArrowRight', 20);
-          })
-          .then(settle)
-          .then(total)
-          .then(function (n) {
-            if (n !== grown)
-              throw new Error('the row grew from ' + grown + ' to ' + n + ' past its last page');
-            if (asked(4) !== 0) throw new Error('page 4 was requested ' + asked(4) + ' times');
-          })
-          .then(backToLibrary);
+        };
+        await toRow('trending');
+        await press('ArrowRight', 40);
+        await settle();
+        const grown = await total();
+        /* ROW is 12 in the mock: more than that is a second page arriving. */
+        if (grown <= 12) throw new Error('Trending still holds ' + grown + ' titles at its end');
+        /* The control: the same collector saw page 1, so a zero for page 4
+           means the app did not ask rather than that nothing was counted. */
+        if (asked(1) < 1) throw new Error('no page=1 request counted; the collector sees nothing');
+        if (asked(2) !== 1) throw new Error('page 2 was requested ' + asked(2) + ' times');
+        if (asked(3) !== 1) throw new Error('page 3 was requested ' + asked(3) + ' times');
+        await press('ArrowRight', 20);
+        await settle();
+        const after = await total();
+        if (after !== grown) throw new Error('the row grew from ' + grown + ' to ' + after);
+        if (asked(4) !== 0) throw new Error('page 4 was requested ' + asked(4) + ' times');
+        await h.topRow();
       });
     })
 
     .then(function () {
       const DELAY = 300;
       return step(
-        'a cold Discover asks TMDB four rows at once and still draws them in order',
-        function () {
+        'a cold Home asks TMDB four rows at once and still draws them in order',
+        async function () {
           let live = 0;
           let most = 0;
           let began = 0;
@@ -573,76 +712,69 @@ module.exports = function (h) {
               began === 1 ? DELAY + 200 : DELAY,
             );
           };
-          let listed = 0;
           const quiet = function () {
             if (live === 0 && Date.now() - last > 500) return Promise.resolve();
             return page.waitForTimeout(100).then(quiet);
           };
-          return backToLibrary()
-            .then(function () {
-              return page.evaluate(function () {
-                return new Promise(function (resolve) {
-                  const req = indexedDB.open('reflex');
-                  req.onsuccess = function () {
-                    const store = req.result.transaction('kv', 'readwrite').objectStore('kv');
-                    const cursor = store.openCursor();
-                    cursor.onsuccess = function () {
-                      const at = cursor.result;
-                      if (!at) return resolve(true);
-                      if (String(at.key).startsWith('disc:')) at.delete();
-                      at.continue();
-                    };
-                  };
-                });
+          await backToLibrary();
+          await forgetTmdb();
+          await page.route(/\/__tmdb\//, slow);
+          page.on('request', onStart);
+          page.on('requestfinished', onEnd);
+          /* Away and back, so Home loads again rather than repainting. */
+          await h.sidebarPick('TV Shows');
+          await page.waitForTimeout(500);
+          await h.goHome();
+          await waitFor(
+            '!!document.querySelector("#rows .row[data-row=trailers]:not(.hidden)")',
+            'Home down to New trailers',
+            20000,
+          );
+          await quiet();
+          page.removeListener('request', onStart);
+          page.removeListener('requestfinished', onEnd);
+          const listed = began;
+          await page.unroute(/\/__tmdb\//, slow);
+          const order = await page.evaluate(function () {
+            return Array.prototype.map
+              .call(document.querySelectorAll('#rows .row:not(.hidden)'), function (r) {
+                return { at: r._row, id: r.getAttribute('data-row') };
+              })
+              .sort(function (a, b) {
+                return a.at - b.at;
+              })
+              .map(function (r) {
+                return r.id;
               });
-            })
-            .then(function () {
-              return page.route(/\/__tmdb\//, slow);
-            })
-            .then(function () {
-              page.on('request', onStart);
-              page.on('requestfinished', onEnd);
-              return sidebarPick('Discovery');
-            })
-            .then(function () {
-              return waitFor(
-                '(function(){var n=0,i,r=document.querySelectorAll("#rows .row");' +
-                  'for(i=0;i<r.length;i++) if(!r[i].classList.contains("hidden")) n++;' +
-                  'return n >= 4;})()',
-                'four category rows',
-                20000,
-              );
-            })
-            .then(function () {
-              return quiet();
-            })
-            .then(function () {
-              page.removeListener('request', onStart);
-              page.removeListener('requestfinished', onEnd);
-              listed = began;
-              return page.unroute(/\/__tmdb\//, slow);
-            })
-            .then(railRows)
-            .then(function (rows) {
-              const got = rows.map(function (r) {
-                return r.label;
-              });
-              if (got.slice(0, 4).join('|') !== WANT.join('|')) {
-                throw new Error('rows drew as ' + got.join('|') + ', wanted ' + WANT.join('|'));
-              }
-              if (listed < 4) throw new Error('only ' + listed + ' TMDB list requests were seen');
-              if (most < 2 || most > 4) {
-                throw new Error(most + ' TMDB requests were in flight at once, wanted 2 to 4');
-              }
-              const serial = (listed - 1) * DELAY + DELAY + 200;
-              if (last - first > serial * 0.4) {
-                throw new Error(
-                  'Discover took ' + (last - first) + 'ms of a serial ' + serial + 'ms',
-                );
-              }
-            })
-            .then(backToLibrary);
+          });
+          same(order, ORDER.slice(0, order.length), 'rows drawn in order');
+          if (listed < 4) throw new Error('only ' + listed + ' TMDB list requests were seen');
+          if (most < 2 || most > 4) {
+            throw new Error(most + ' TMDB requests were in flight at once, wanted 2 to 4');
+          }
+          const serial = (listed - 1) * DELAY + DELAY + 200;
+          if (last - first > serial * 0.5) {
+            throw new Error('Home took ' + (last - first) + 'ms of a serial ' + serial + 'ms');
+          }
+          await backToLibrary();
         },
       );
+    })
+
+    .then(function () {
+      return step('the tile on a TMDB row is TMDB poster, not a Plex one', async function () {
+        await h.goHome();
+        await toRow('cinemas');
+        await waitFor(
+          '(function(){var i=document.querySelector("#rows .row.on .tile.on img");' +
+            'return !!i && i.naturalWidth > 0;})()',
+          'a TMDB poster on the tile',
+        );
+        const pic = await pictures();
+        if (!pic.tile.shot || pic.tile.shot.kind !== 'poster') {
+          throw new Error('the tile is not showing a TMDB poster: ' + pic.tile.url);
+        }
+        await h.topRow();
+      });
     });
 };

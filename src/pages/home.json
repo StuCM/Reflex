@@ -1,0 +1,66 @@
+{
+  "id": "home",
+  "title": "Home",
+  "look": "home",
+  "rows": [
+    {
+      "id": "watching",
+      "title": "Continue watching",
+      "source": { "from": "deck", "cut": "films" },
+      "tile": "poster"
+    },
+    {
+      "id": "next",
+      "title": "Your next episodes",
+      "sub": "Shows you are watching",
+      "source": { "from": "deck", "cut": "episodes" },
+      "tile": "poster"
+    },
+    {
+      "id": "top10",
+      "title": "Top 10 today",
+      "sub": "Most watched in your region",
+      "source": {
+        "from": "tmdb",
+        "kind": "trending",
+        "media": "movie",
+        "window": "day",
+        "limit": 10,
+        "ranked": true
+      },
+      "tile": "poster"
+    },
+    {
+      "id": "trailers",
+      "title": "New trailers",
+      "sub": "Cinema and streaming",
+      "source": { "from": "tmdb", "kind": "trailers", "limit": 12 },
+      "tile": "wide"
+    },
+    {
+      "id": "cinemas",
+      "title": "In cinemas now",
+      "sub": "Near you",
+      "source": { "from": "tmdb", "kind": "now_playing" },
+      "tile": "poster"
+    },
+    {
+      "id": "trending",
+      "title": "Trending this week",
+      "source": { "from": "tmdb", "kind": "trending" },
+      "tile": "poster"
+    },
+    {
+      "id": "trending-tv",
+      "title": "Trending shows this week",
+      "source": { "from": "tmdb", "kind": "trending", "media": "tv" },
+      "tile": "poster"
+    },
+    {
+      "id": "recent",
+      "title": "Recently added",
+      "source": { "from": "hubs", "hub": "recentlyadded" },
+      "tile": "poster"
+    }
+  ]
+}

@@ -2,6 +2,7 @@
    External-first on purpose: fetch ~20 titles, then ask Plex which it has.
    The other direction would mean crawling a server we do not own. */
 import { queryString, request } from './http';
+import * as youtube from './youtube';
 import settings from '../core/config';
 
 const KEY = settings.tmdbKey;
@@ -134,6 +135,51 @@ export async function discover(
   return paged(await get(`/discover/${media}`, query), media, minVotes);
 }
 
+/** What is showing in cinemas here; a film just out has few votes, so there is no floor. */
+export async function nowPlaying(page = 1): Promise<TmdbPage> {
+  return paged(await get('/movie/now_playing', { region: REGION, page }), 'movie', 0);
+}
+
+/** YouTube trailers and teasers: official trailers, other trailers, then teasers. */
+export function clips(videos: TmdbVideo[] | undefined): TmdbVideo[] {
+  const hosted = (videos ?? []).filter((video) => video?.key && video.site === 'YouTube');
+  const trailers = hosted.filter((video) => video.type === 'Trailer');
+  return [
+    ...trailers.filter((video) => video.official),
+    ...trailers.filter((video) => !video.official),
+    ...hosted.filter((video) => video.type === 'Teaser'),
+  ];
+}
+
+/* The upcoming list is twenty films and each needs its own videos request; past these the row is long enough. */
+const TRAILER_LOOKUPS = 12;
+
+/** Films coming to cinemas here that have a trailer, each carrying its key, date and length. */
+export async function newTrailers(): Promise<TmdbPage> {
+  const body = await get('/movie/upcoming', { region: REGION, page: 1 });
+  const listed = (body.results ?? []).filter((result) => result.id).slice(0, TRAILER_LOOKUPS);
+  const found = await Promise.all(
+    listed.map(async (result) => {
+      const videos = (await get(`/movie/${result.id}/videos`).catch(() => ({}))) as {
+        results?: TmdbVideo[];
+      };
+      const clip = clips(videos.results)[0];
+      if (!clip?.key) return null;
+      return Object.assign(film(result, 'movie'), {
+        trailer: clip.key,
+        released: result.release_date ?? '',
+      });
+    }),
+  );
+  const trailers = found.filter((one) => one !== null);
+  const lengths = await youtube.lengths(trailers.map((one) => one.trailer));
+  trailers.forEach((one) => {
+    const length = lengths[one.trailer];
+    if (length) one.length = length;
+  });
+  return { films: trailers, pages: 1 };
+}
+
 /** One at a time, on purpose — this is a courtesy API and the rows are small. */
 function serial<T>(list: T[], each: (entry: T) => Promise<unknown>): Promise<void> {
   let index = 0;
@@ -210,6 +256,8 @@ export async function catalogue(
     };
     return discover('movie', upcoming, page, 0);
   }
+  if (category?.kind === 'now_playing') return nowPlaying(page);
+  if (category?.kind === 'trailers') return newTrailers();
   if (category?.kind === 'because') return recommendationsFor(category.seed as number, media);
   if (category?.kind === 'recommended') return { films: await recommendedFrom(seeds), pages: 1 };
   return { films: [], pages: 1 };

@@ -418,6 +418,9 @@ function drive(page, titles, port) {
      rather than a detail of it. */
   const ytCalls = [];
   const ytSearches = [];
+  /* Home's New trailers asks YouTube for its lengths, one videos.list a load; the
+     mock's trailer keys start "trailer", which is how a recap step tells them apart. */
+  const trailerLengths = [];
   /* Every write that takes something off the deck, so a step can say which
      server was actually told rather than only that the row got shorter. */
   const deckWrites = [];
@@ -430,7 +433,8 @@ function drive(page, titles, port) {
   page.on('request', function (r) {
     const u = r.url();
     if (/removeFromContinueWatching|\/:\/scrobble/.test(u)) deckWrites.push(u);
-    if (/\/__yt\/(channels|search|videos)\?/.test(u)) ytCalls.push(u);
+    if (/\/__yt\/videos\?.*[?&]id=trailer/.test(u)) trailerLengths.push(u);
+    else if (/\/__yt\/(channels|search|videos)\?/.test(u)) ytCalls.push(u);
     if (u.indexOf('/__yt/search?') >= 0) ytSearches.push(u);
     if (/\/__tmdb\/movie\/\d+\?/.test(u)) artLookups.push(u);
     if (
@@ -619,6 +623,45 @@ function drive(page, titles, port) {
     return page.evaluate(function () {
       return document.getElementById('browse').classList.contains('menu');
     });
+  }
+
+  /* Up to the menu, Left to its Home tile, Down onto Home's first row. */
+  async function goHome() {
+    await backToLibrary();
+    for (let n = 0; n < 24; n++) {
+      // eslint-disable-next-line no-await-in-loop -- one key at a time
+      if (await menuIsOpen()) break;
+      // eslint-disable-next-line no-await-in-loop -- one key at a time
+      await press('ArrowUp');
+    }
+    const at = await page.evaluate(function () {
+      return Array.prototype.findIndex.call(
+        document.querySelectorAll('#menubar .mb-tile'),
+        function (t) {
+          return t.classList.contains('on');
+        },
+      );
+    });
+    if (at > 0) await press('ArrowLeft', at);
+    await page.waitForTimeout(400);
+    await press('ArrowDown');
+    await waitFor(
+      'document.querySelector("#tab-list .tab.on").textContent === "Home" &&' +
+        ' document.getElementById("rows").classList.contains("home") &&' +
+        ' !!document.querySelector("#rows .row.on .tile:not(.hidden)")',
+      'Home and its first row',
+      20000,
+    );
+  }
+
+  /* Up into the top menu from a first row; Home's search bar is one stop on the way (095). */
+  async function openMenu() {
+    await press('ArrowUp');
+    if (await menuIsOpen()) return;
+    const onBar = await page.evaluate(
+      'document.getElementById("home-search").classList.contains("on")',
+    );
+    if (onBar) await press('ArrowUp');
   }
 
   /* Up to the first row. Up on the first row opens the top menu, so shut it. */
@@ -905,7 +948,8 @@ function drive(page, titles, port) {
      reload paints the thing straight back. */
   /* The cache key a section's rows are held under, from the name the steps use. */
   function rowsKeyOf(section) {
-    const views = { Home: 'home', Movies: 'lib0', 'TV Shows': 'lib1' };
+    if (section === 'Home') return 'rows:page:home';
+    const views = { Movies: 'lib0', 'TV Shows': 'lib1' };
     return 'rows:section:' + views[section];
   }
 
@@ -1535,6 +1579,7 @@ function drive(page, titles, port) {
     timelines,
     ytCalls,
     ytSearches,
+    trailerLengths,
     deckWrites,
     transcodeStarts,
     hubCalls,
@@ -1545,6 +1590,8 @@ function drive(page, titles, port) {
     openSidebar,
     sidebarRows,
     topRow,
+    goHome,
+    openMenu,
     menuIsOpen,
     sidebarWalkTo,
     sidebarPick,
@@ -1557,6 +1604,7 @@ function drive(page, titles, port) {
     waitForConfirm,
     takeConfirm,
     cachedRows,
+    rowsKeyOf,
     reloadDeck,
     AGE_PAGES,
     focusedRowTypes,

@@ -56,9 +56,11 @@ module.exports = function (h) {
             .then(sidebarRows)
             .then(function (rows) {
               const text = rows.join(' | ');
-              ['Discovery', 'Kids', 'Search'].forEach(function (want) {
+              ['Kids', 'Search'].forEach(function (want) {
                 if (rows.indexOf(want) < 0) throw new Error('no ' + want + ' row: ' + text);
               });
+              if (rows.indexOf('Discovery') >= 0)
+                throw new Error('Discovery is still listed: ' + text);
               /* Continue watching carries the mark too when the rail is resting
                on it, so only the sections are counted here. */
               const current = rows.filter(function (r) {
@@ -111,11 +113,13 @@ module.exports = function (h) {
                 .map(function (r) {
                   return r.replace('* ', '');
                 });
-              ['Continue watching', 'Movies', 'TV Shows', 'Discovery', 'Kids', 'Search'].forEach(
+              ['Continue watching', 'Movies', 'TV Shows', 'Kids', 'Search'].forEach(
                 function (want) {
                   if (top.indexOf(want) < 0) throw new Error('no ' + want + ' entry: ' + text);
                 },
               );
+              if (top.indexOf('Discovery') >= 0)
+                throw new Error('Discovery is still listed: ' + text);
               /* The libraries themselves are gone: the mock's are Films, 4K Films
                and TV Shows, and only the last of those is also a section name. */
               ['Films', '4K Films'].forEach(function (lib) {

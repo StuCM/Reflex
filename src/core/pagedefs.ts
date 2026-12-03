@@ -1,20 +1,23 @@
 /* What a browse page is, as data: src/pages/<id>.json, checked once at load. */
+import home from '../pages/home.json';
 import movies from '../pages/movies.json';
 import tvShows from '../pages/tv.json';
 import { debug } from './ui';
 
-export type Look = 'board' | 'rail';
+export type Look = 'home' | 'board' | 'rail';
 
 export type TmdbSource = { from: 'tmdb' } & Omit<DiscoveryCategory, 'title' | 'sub' | 'seed'>;
 export type DeckSource = { from: 'deck'; cut: 'films' | 'episodes' };
-export type RowSource = TmdbSource | DeckSource;
+/** A server hub by Plex's own id, folded into one row across every library and server. */
+export type HubsSource = { from: 'hubs'; hub: string };
+export type RowSource = TmdbSource | DeckSource | HubsSource;
 
 export interface RowDefinition {
   id: string;
   title: string;
   sub?: string;
   source: RowSource;
-  tile?: 'poster';
+  tile?: 'poster' | 'wide';
 }
 
 export interface PageDefinition {
@@ -24,7 +27,7 @@ export interface PageDefinition {
   rows: RowDefinition[];
 }
 
-const LOOKS = ['board', 'rail'];
+const LOOKS = ['home', 'board', 'rail'];
 const TMDB_KINDS = [
   'trending',
   'provider',
@@ -33,6 +36,8 @@ const TMDB_KINDS = [
   'because',
   'discover',
   'upcoming',
+  'now_playing',
+  'trailers',
 ];
 const CUTS = ['films', 'episodes'];
 
@@ -49,6 +54,7 @@ function sourceProblem(source: unknown): string {
   if (source.from === 'deck') {
     return CUTS.indexOf(source.cut as string) >= 0 ? '' : `deck cut ${String(source.cut)}`;
   }
+  if (source.from === 'hubs') return isText(source.hub) ? '' : 'hubs without a hub';
   return `source from ${String(source.from)}`;
 }
 
@@ -79,7 +85,7 @@ export function validate(raw: unknown): { definition: PageDefinition | null; err
 }
 
 const definitions: PageDefinition[] = [];
-[movies, tvShows].forEach((raw) => {
+[home, movies, tvShows].forEach((raw) => {
   const checked = validate(raw);
   checked.errors.forEach((error) => debug(`page: ${error}`));
   if (checked.definition) definitions.push(checked.definition);

@@ -3,7 +3,7 @@
    synchronously, and warm() is for the title being rested on, never every tile drawn. */
 import { photoUrl, posterUrl, artUrl } from '../api/plex/images';
 import { tmdbId } from '../api/plex/library';
-import { details, enabled } from '../api/tmdb';
+import { clips as clipsOf, details, enabled } from '../api/tmdb';
 import * as cached from './cached';
 import * as servers from './servers';
 import settings, { SERVICES } from '../core/config';
@@ -44,19 +44,6 @@ export function pick(payload: TmdbDetails | null | undefined): ArtEntry {
      shapes are read — old cache entries are still the old one. */
   const images = payload?.images ?? payload ?? {};
   return { hero: bestOf(images.backdrops), poster: bestOf(images.posters) };
-}
-
-/* YouTube trailers and teasers: official trailers, other trailers, then teasers. */
-function clipsOf(payload: TmdbDetails | null | undefined): TmdbVideo[] {
-  const videos = (payload?.videos?.results ?? []).filter(
-    (video) => video?.key && video.site === 'YouTube',
-  );
-  const trailers = videos.filter((video) => video.type === 'Trailer');
-  return [
-    ...trailers.filter((video) => video.official),
-    ...trailers.filter((video) => !video.official),
-    ...videos.filter((video) => video.type === 'Teaser'),
-  ];
 }
 
 /* The first of our services, in SERVICES order, that streams it here. */
@@ -101,7 +88,7 @@ export function facts(payload: TmdbDetails | null | undefined): ArtFacts {
     }
   });
   const score = typeof payload?.vote_average === 'number' ? payload.vote_average : 0;
-  const clips = clipsOf(payload);
+  const clips = clipsOf(payload?.videos?.results);
   return {
     overview: typeof payload?.overview === 'string' ? payload.overview : '',
     runtime: typeof payload?.runtime === 'number' ? payload.runtime : null,
@@ -164,6 +151,12 @@ export function tile(item: PlexItem | null | undefined, width: number, height: n
     return photoUrl(servers.of(item), show, width, height) || posterUrl(item, width, height);
   }
   return posterUrl(item, width, height);
+}
+
+/** A 16:9 card's picture: the backdrop TMDB listed it with, else the hero's. */
+export function card(item: PlexItem | null | undefined): string {
+  const listed = (item as DiscoveryEntry | null | undefined)?._tmdb?.backdrop_path;
+  return listed ? url(listed, HERO_SIZE) : hero(item);
 }
 
 /** TMDB's backdrop if it has already answered for this title, else ''. Never a lookup. */
