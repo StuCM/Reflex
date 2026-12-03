@@ -491,7 +491,7 @@ module.exports = function (h) {
               5000,
             );
             const a = await focused(0);
-            assertEqual(/\/__tmdbimg\/w780\//.test(a), true, 'the held picture ' + a);
+            assertEqual(/\/__tmdbimg\/w1280\//.test(a), true, 'the held picture ' + a);
             /* A reload earlier in the run can leave it fetched before: count from here. */
             const askedFor = () => backdrops.slice(pictures).filter((u) => u.endsWith(a)).length;
             assertEqual(askedFor(), 0, 'its picture asked for with the hero off');

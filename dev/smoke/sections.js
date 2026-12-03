@@ -642,7 +642,7 @@ module.exports = function (h) {
 
     .then(function () {
       return step(
-        'the hero is a w780 picture, painted hidden for two frames before it fades in',
+        'the hero is a w1280 picture, painted hidden for two frames before it shows',
         async function () {
           await page.evaluate(function () {
             var log = (window.__heroLog = { frame: 0, set: [], on: [] });
@@ -662,6 +662,7 @@ module.exports = function (h) {
                     id: layer.id,
                     frame: log.frame,
                     opacity: Number(getComputedStyle(layer).opacity),
+                    wrapper: Number(getComputedStyle(document.getElementById('hero-art')).opacity),
                     art: layer.style.getPropertyValue('--art'),
                   });
                 }
@@ -687,17 +688,17 @@ module.exports = function (h) {
           const painted = log.set.map((entry) => entry.art).concat(fresh);
           if (
             !painted.every(function (u) {
-              return u.indexOf('/w780/') >= 0 || u.indexOf('width=960') >= 0;
+              return u.indexOf('/w1280/') >= 0 || u.indexOf('width=960') >= 0;
             })
           ) {
-            throw new Error('a browse backdrop is not w780: ' + painted.join(' '));
+            throw new Error('a browse backdrop is not w1280: ' + painted.join(' '));
           }
           if (
             fresh.some(function (u) {
-              return u.indexOf('/w1280/') >= 0;
+              return u.indexOf('/w780/') >= 0;
             })
           ) {
-            throw new Error('browse asked for a w1280 backdrop');
+            throw new Error('browse asked for a w780 backdrop');
           }
           log.on.forEach(function (on) {
             const set = log.set.find(function (s) {
@@ -709,9 +710,10 @@ module.exports = function (h) {
                 'layer ' + on.id + ' lit ' + (on.frame - set.frame) + ' frames after its picture',
               );
             }
-            if (on.opacity !== 0)
+            /* A crossfade starts from nothing; a cut is only allowed behind a hidden wrapper. */
+            if (on.opacity !== 0 && on.wrapper !== 0)
               throw new Error(
-                'layer ' + on.id + ' was at opacity ' + on.opacity + ' when it started to fade',
+                'layer ' + on.id + ' lit at ' + on.opacity + ' over a wrapper at ' + on.wrapper,
               );
           });
         },

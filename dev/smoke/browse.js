@@ -410,6 +410,77 @@ module.exports = function (h) {
     })
 
     .then(function () {
+      return step(
+        "the hero never fades back in on the previous title's picture",
+        async function () {
+          const lit = () =>
+            page.evaluate(function () {
+              var on = document.querySelector('#hero-art .hero-layer.on');
+              return on ? getComputedStyle(on).backgroundImage : '';
+            });
+          await backToLibrary();
+          await topRow();
+          await press('ArrowRight');
+          await page.waitForTimeout(1800);
+          const old = await lit();
+          if (old.indexOf('url(') < 0) throw new Error('no picture rested on: ' + old);
+          /* Page-side: a Playwright round trip is slower than the fade it must catch. */
+          await page.evaluate(function () {
+            var log = (window.__heroFrames = []);
+            var wrapper = document.getElementById('hero-art');
+            var layers = document.querySelectorAll('#hero-art .hero-layer');
+            (function sample() {
+              if (window.__heroFrames !== log) return;
+              var drawn = [];
+              layers.forEach(function (layer) {
+                var st = getComputedStyle(layer);
+                if (Number(st.opacity) > 0.01) drawn.push(st.backgroundImage);
+              });
+              log.push({ wrapper: Number(getComputedStyle(wrapper).opacity), drawn: drawn });
+              requestAnimationFrame(sample);
+            })();
+          });
+          await press('ArrowRight');
+          await page.waitForTimeout(2400);
+          const frames = await page.evaluate(function () {
+            var log = window.__heroFrames;
+            window.__heroFrames = null;
+            return log;
+          });
+          const now = await lit();
+          if (now.indexOf('url(') < 0 || now === old) {
+            throw new Error('the next title has no picture of its own: ' + old + ' then ' + now);
+          }
+          if (frames.length < 60) throw new Error('only ' + frames.length + ' frames sampled');
+          let low = 0;
+          frames.forEach(function (frame, i) {
+            if (frame.wrapper < frames[low].wrapper) low = i;
+          });
+          if (frames[low].wrapper > 0.05) {
+            throw new Error('the picture never went away: lowest opacity ' + frames[low].wrapper);
+          }
+          const last = frames[frames.length - 1];
+          if (last.wrapper < 0.99 || last.drawn.indexOf(now) < 0) {
+            throw new Error('the new picture is not fully back: ' + JSON.stringify(last));
+          }
+          const back = frames.slice(low).filter(function (frame) {
+            return frame.wrapper > 0 && frame.drawn.indexOf(old) >= 0;
+          });
+          if (back.length) {
+            throw new Error(
+              back.length +
+                ' frames show the previous picture as the hero returns, at ' +
+                back.map((frame) => frame.wrapper.toFixed(2)).join(' '),
+            );
+          }
+          if (now.indexOf('/w1280/') < 0) throw new Error('the hero is not w1280: ' + now);
+          await press('ArrowLeft', 2);
+          await page.waitForTimeout(900);
+        },
+      );
+    })
+
+    .then(function () {
       return step('the hero shows the focused title in v2 type after the focus moves', function () {
         return press('ArrowRight', 2)
           .then(function () {

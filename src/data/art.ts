@@ -11,7 +11,8 @@ import settings, { SERVICES } from '../core/config';
 /* The tile is 176 wide, so w342 is the next size up — w500 was for a tile
    nearly twice as wide and is a third of a megabyte per poster wasted. */
 let posterSize = 'w185';
-const HERO_SIZE = 'w780';
+const HERO_SIZE = 'w1280';
+const CARD_SIZE = 'w780';
 const MAX_IN_FLIGHT = 4;
 
 /** Names in the header's key-actors line. */
@@ -163,18 +164,26 @@ export function tile(item: PlexItem | null | undefined, width: number, height: n
 /** A 16:9 card's picture: the backdrop TMDB listed it with, else the hero's. */
 export function card(item: PlexItem | null | undefined): string {
   const listed = (item as DiscoveryEntry | null | undefined)?._tmdb?.backdrop_path;
-  return listed ? url(listed, HERO_SIZE) : hero(item);
+  return listed ? url(listed, CARD_SIZE) : backdrop(item, CARD_SIZE);
+}
+
+function heldAt(item: PlexItem | null | undefined, size: string): string {
+  const got = picked(item);
+  return got?.hero ? url(got.hero, size) : '';
+}
+
+function backdrop(item: PlexItem | null | undefined, size: string): string {
+  return heldAt(item, size) || artUrl(item, 960, 540) || posterUrl(item, 960, 540);
 }
 
 /** TMDB's backdrop if it has already answered for this title, else ''. Never a lookup. */
 export function heldHero(item: PlexItem | null | undefined): string {
-  const got = picked(item);
-  return got?.hero ? url(got.hero, HERO_SIZE) : '';
+  return heldAt(item, HERO_SIZE);
 }
 
 /** The backdrop: TMDB's best, else the same Plex fallback. */
 export function hero(item: PlexItem | null | undefined): string {
-  return heldHero(item) || artUrl(item, 960, 540) || posterUrl(item, 960, 540);
+  return backdrop(item, HERO_SIZE);
 }
 
 /* The description, run time and key actors, or null if TMDB has not answered

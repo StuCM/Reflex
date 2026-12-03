@@ -48,8 +48,13 @@
    there — it is what says which film the header is describing. Dimmed under
    the tiles, and on opacity so the swap costs no layout. */
 #hero-art, #hero-scrim-x, #hero-scrim-y {
-  -webkit-transition: opacity var(--t-move) var(--ease), visibility 0s linear 0s;
-  transition: opacity var(--t-move) var(--ease), visibility 0s linear 0s;
+  -webkit-transition: opacity var(--t-hero-in) ease-out, visibility 0s linear 0s;
+  transition: opacity var(--t-hero-in) ease-out, visibility 0s linear 0s;
+}
+/* The menu dims the picture at the UI's pace, not the hero's own slow return. */
+#browse.menu #hero-art, #browse.menu #hero-scrim-x, #browse.menu #hero-scrim-y {
+  -webkit-transition: opacity var(--t-move) var(--ease);
+  transition: opacity var(--t-move) var(--ease);
 }
 #browse.dense #hero-art,
 #browse.dense #hero-scrim-x,
@@ -59,10 +64,11 @@
    ends so the GPU stops blending a transparent full-screen layer; they return on rest. */
 #browse.moving #hero-art, #browse.moving #hero-scrim-x, #browse.moving #hero-scrim-y {
   opacity: 0; visibility: hidden;
-  -webkit-transition: opacity var(--t-quick) var(--ease), visibility 0s linear var(--t-quick);
-  transition: opacity var(--t-quick) var(--ease), visibility 0s linear var(--t-quick);
+  -webkit-transition: opacity var(--t-hero-out) ease-out, visibility 0s linear var(--t-hero-out);
+  transition: opacity var(--t-hero-out) ease-out, visibility 0s linear var(--t-hero-out);
 }
-#browse.moving .hero-layer { will-change: auto; }
+/* A swap while the picture is away cuts, so the old title never fades back in under the new. */
+#browse.moving .hero-layer { will-change: auto; -webkit-transition: none; transition: none; }
 
 /* ---- the search button ----
    An affordance, not a target: the red key reaches search in one press from
