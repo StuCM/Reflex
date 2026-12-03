@@ -128,7 +128,14 @@ export function url(path: string, size: string): string {
    Plex for nothing, so it is never looked up. */
 function idOf(item: PlexItem | null | undefined): string | null {
   if (!item || item.type === 'episode') return null;
-  return tmdbId(item);
+  return keyOf(item);
+}
+
+/** The key a title's art is held under: `tv/<id>` for a show, since a show's bare id is also some film's. */
+export function keyOf(item: PlexItem | null | undefined): string | null {
+  const id = tmdbId(item);
+  if (!id) return null;
+  return item?.type === 'show' && !id.startsWith('tv/') ? `tv/${id}` : id;
 }
 
 function picked(item: PlexItem | null | undefined): ArtEntry | null {

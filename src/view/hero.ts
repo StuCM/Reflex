@@ -1,5 +1,4 @@
 /* The hero: eyebrow, title, service, meta, chips and synopsis over the focused title's picture. */
-import { tmdbId } from '../rules/library';
 import * as art from '../data/art';
 import { heroMeta } from '../rules/hero';
 import { railSub, railTitle } from '../rules/labels';
@@ -184,7 +183,7 @@ function paintFacts(item: PlexItem): void {
 /* Facts that land after the debounce fired belong on screen only if the item
    they belong to is still the one being rested on. */
 art.onReady((id) => {
-  if (!wanted || tmdbId(wanted) !== id) return;
+  if (!wanted || art.keyOf(wanted) !== id) return;
   paintArt();
   paintFacts(wanted);
 });

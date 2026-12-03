@@ -379,6 +379,55 @@ module.exports = function (h) {
     })
 
     .then(function () {
+      /* The mock's show 1 and film 0 both have TMDB number 1000; the mock gives
+         a show's pictures the number 5001000. */
+      return step('a show and a film sharing a TMDB number wear their own pictures', function () {
+        return page
+          .evaluate(function () {
+            const film = {
+              type: 'movie',
+              title: 'Same number',
+              Guid: [{ id: 'tmdb://1000' }],
+            };
+            const show = {
+              type: 'show',
+              title: 'Same number',
+              Guid: [{ id: 'tmdb://1000' }],
+            };
+            Art.warm(film);
+            Art.warm(show);
+            return new Promise(function (resolve, reject) {
+              const started = Date.now();
+              (function poll() {
+                if (Art.heldHero(film) && Art.heldHero(show)) {
+                  resolve({
+                    filmTile: Art.tile(film, 176, 264),
+                    showTile: Art.tile(show, 176, 264),
+                    filmHero: Art.heldHero(film),
+                    showHero: Art.heldHero(show),
+                  });
+                } else if (Date.now() - started > 15000) {
+                  reject(new Error('art never landed for both'));
+                } else {
+                  setTimeout(poll, 100);
+                }
+              })();
+            });
+          })
+          .then(function (got) {
+            if (got.filmTile.indexOf('/poster/1000/') < 0)
+              throw new Error('film tile ' + got.filmTile);
+            if (got.filmHero.indexOf('/backdrop/1000/') < 0)
+              throw new Error('film hero ' + got.filmHero);
+            if (got.showTile.indexOf('/poster/5001000/') < 0)
+              throw new Error('show tile ' + got.showTile);
+            if (got.showHero.indexOf('/backdrop/5001000/') < 0)
+              throw new Error('show hero ' + got.showHero);
+          });
+      });
+    })
+
+    .then(function () {
       return step('every episode row carries its still, present or not', function () {
         /* The still moved here off the rail tile. It is a picture per visible
          row on a page you drilled into, not one per tile in a 30,000 item

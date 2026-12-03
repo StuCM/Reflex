@@ -289,3 +289,17 @@ test('a TMDB list entry draws from the poster its list sent', () => {
   assert.ok(got.endsWith('/from-the-list.jpg'), got);
   assert.ok(got.indexOf('/w') >= 0, `${got} carries a poster size`);
 });
+
+test('a show and a film sharing a TMDB number are held apart', () => {
+  const film = { type: 'movie', title: 'Film', Guid: [{ id: 'tmdb://1000' }] };
+  const show = { type: 'show', title: 'Show', Guid: [{ id: 'tmdb://1000' }] };
+  const listed = {
+    type: 'show',
+    title: 'Listed',
+    Guid: [{ id: 'tmdb://tv/1000' }],
+  };
+  assert.strictEqual(Art.keyOf(film), '1000');
+  assert.strictEqual(Art.keyOf(show), 'tv/1000');
+  assert.strictEqual(Art.keyOf(listed), 'tv/1000', 'a discovery entry is not prefixed twice');
+  assert.strictEqual(Art.keyOf({ type: 'movie', title: 'No id' }), null);
+});
