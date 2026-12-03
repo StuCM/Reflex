@@ -1,7 +1,7 @@
 ---
 id: 115
 slug: kids-ages-and-rating
-status: draft
+status: approved
 branch: crew/115-kids-ages-and-rating
 model: sonnet
 env: laptop

@@ -1,7 +1,7 @@
 ---
 id: 117
 slug: whos-watching
-status: draft
+status: approved
 branch: crew/117-whos-watching
 model: opus
 env: laptop

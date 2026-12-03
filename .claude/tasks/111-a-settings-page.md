@@ -1,7 +1,7 @@
 ---
 id: 111
 slug: a-settings-page
-status: draft
+status: approved
 branch: crew/111-a-settings-page
 model: opus
 env: laptop

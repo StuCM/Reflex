@@ -1,7 +1,7 @@
 ---
 id: 119
 slug: profile-colours
-status: draft
+status: approved
 branch: crew/119-profile-colours
 model: sonnet
 env: laptop

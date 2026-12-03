@@ -1,7 +1,7 @@
 ---
 id: 114
 slug: the-kids-collections-tab
-status: draft
+status: approved
 branch: crew/114-the-kids-collections-tab
 model: sonnet
 env: laptop

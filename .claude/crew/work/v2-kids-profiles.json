@@ -1,12 +1,12 @@
 {
   "title": "v2 Kids and Profiles",
   "summary": "Fix the vanishing Kids rows, build Kids to its boards (look, greeting, tabs, cards, settings, PIN lock, Collections tab, ages), a Settings page shared with profiles, and the profile screens (chip, Who's watching, colours, profile page) on top of 075's profile data.",
-  "stage": "approve",
+  "stage": "build",
   "questions": [],
   "gaps": [
     {
       "id": "g-ch",
-      "text": "Whether Ch\u00b1 (427/428) reaches the app on the B8 is unverified.",
+      "text": "Whether Ch± (427/428) reaches the app on the B8 is unverified.",
       "next": "press it on the TV and read the debug line"
     }
   ],
@@ -28,7 +28,7 @@
         "name": "Settings tile opens the sidebar"
       }
     ],
-    "direction": "Fix the kids index first, then build Kids and the profile screens to their boards on the new page structure \u2014 with the nav stack (103) and profile settings (116, Ch\u00b1 in app.ts) under them first \u2014 and one Settings page holding both groups' settings.",
+    "direction": "Fix the kids index first, then build Kids and the profile screens to their boards on the new page structure — with the nav stack (103) and profile settings (116, Ch± in app.ts) under them first — and one Settings page holding both groups' settings.",
     "rejected": [
       {
         "option": "Kids as a profile",
@@ -42,11 +42,13 @@
     "decided": [
       "the kids sections is quite important",
       "I would like to have the profiles in",
-      "yeh happy with the suggestions (the 11 Kids and Profiles decisions, 2026-12-03)"
+      "yeh happy with the suggestions (the 11 Kids and Profiles decisions, 2026-12-03)",
+      "yep approve (with: wrong PIN shakes and clears; OK-lift/Up-Down/OK-drop reorder; list added by number)"
     ],
     "exploring": [
       "wrong-PIN feedback and list reordering are not drawn on the boards"
-    ]
+    ],
+    "approved": "2026-12-03"
   },
   "order": [
     "110",
@@ -69,10 +71,10 @@
         "q": "Build 103 (nav stack) before 111/113 rather than after?",
         "evidence": "103 approved, needed before 097 (and 114); app.ts:466 fake-BACK loop",
         "if": "order",
-        "answer": "Orchestrator: yes \u2014 order 110,112,103,116,111,113,120,115,117,119,118,114; 111 is a nav command, the Kids PIN gates the Kids command's back/leave."
+        "answer": "Orchestrator: yes — order 110,112,103,116,111,113,120,115,117,119,118,114; 111 is a nav command, the Kids PIN gates the Kids command's back/leave."
       },
       {
-        "q": "116 before 111, Ch\u00b1 to app.ts in 116",
+        "q": "116 before 111, Ch± to app.ts in 116",
         "evidence": "profiles.ts:121-137",
         "if": "order, 116/117",
         "answer": "Orchestrator: applied."
@@ -81,7 +83,7 @@
         "q": "Split 113; settle the hash, the two Differs and TMDB list-id entry",
         "evidence": "113 scope; no crypto in src",
         "if": "113 + new 120 (lock, rules/pin.ts pure hash)",
-        "answer": "Orchestrator: split into 113 (settings + look + lists) and 120 (lock); pure synchronous hash in rules/pin.ts. Wrong-PIN feedback, list reorder and list-id entry put to Stuart."
+        "answer": "Orchestrator: split into 113 (settings + look + lists) and 120 (lock); pure synchronous hash in rules/pin.ts. Wrong-PIN feedback, list reorder and list-id entry put to Stuart. Stuart, 2026-12-03 (\"yep approve\"): wrong PIN shakes and clears the dots; reorder lists by OK-lift, Up/Down, OK-drop; a TMDB list is added by typing its number on the system keyboard."
       },
       {
         "q": "files gaps: showpage.ts in 111; smoke + mock in 115",

@@ -204,3 +204,15 @@
 {"at":"2026-12-03T13:42:20.502Z","event":"dispatch","id":"102","slug":"one-hero","status":"building","env":"laptop","model":"opus","rounds":0,"session":null,"declared":28,"commits":null}
 {"at":"2026-12-03T15:07:33.490Z","event":"close","id":"102","slug":"one-hero","status":"done","env":"laptop","model":"opus","rounds":1,"session":null,"declared":28,"commits":"4"}
 {"at":"2026-12-03T15:09:10.351Z","event":"dispatch","id":"095","slug":"home-is-home-and-discover","status":"building","env":"laptop","model":"opus","rounds":0,"session":null,"declared":33,"commits":null}
+{"at":"2026-12-03T15:30:46.617Z","event":"spec","id":"110","slug":"kids-rows-stop-vanishing","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":22,"commits":null}
+{"at":"2026-12-03T15:30:46.618Z","event":"spec","id":"112","slug":"the-kids-look","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":32,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"116","slug":"profiles-carry-their-settings","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":19,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"111","slug":"a-settings-page","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":25,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"113","slug":"kids-settings-and-the-lock","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":29,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"120","slug":"the-kids-lock","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":25,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"115","slug":"kids-ages-and-rating","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":22,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"117","slug":"whos-watching","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":25,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"119","slug":"profile-colours","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":20,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"118","slug":"a-profile-page","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":27,"commits":null}
+{"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"114","slug":"the-kids-collections-tab","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":27,"commits":null}
+{"at":"2026-12-03T15:31:05.089Z","event":"spec","id":"121","slug":"the-hero-picture-is-sharp-and-calm","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":20,"commits":null}
