@@ -1,0 +1,17 @@
+{
+  "title": "v2 Kids and Profiles",
+  "summary": "Fix the vanishing Kids rows, build Kids to its boards (look, greeting, tabs, cards, settings, PIN lock, Collections tab, ages), a Settings page shared with profiles, and the profile screens (chip, Who's watching, colours, profile page) on top of 075's profile data.",
+  "stage": "approve",
+  "questions": [],
+  "gaps": [{"id":"g-ch","text":"Whether Ch± (427/428) reaches the app on the B8 is unverified.","next":"press it on the TV and read the debug line"}],
+  "findings": [],
+  "brief": {
+    "shape": "extend",
+    "target": [{"path":"src/data/kids.ts","name":"kids index"},{"path":"src/data/profiles.ts","name":"profiles (data only)"},{"path":"src/screen/browse.ts","line":334,"name":"Settings tile opens the sidebar"}],
+    "direction": "Fix the kids index first, then build Kids and the profile screens to their boards on the new page structure, with one Settings page holding both groups' settings.",
+    "rejected": [{"option":"Kids as a profile","why":"v2-decisions makes Kids a menu page; the boards treat it as a page"},{"option":"Settings in the v1 sidebar","why":"Stuart: build a proper Settings page now"}],
+    "decided": ["the kids sections is quite important","I would like to have the profiles in","yeh happy with the suggestions (the 11 Kids and Profiles decisions, 2026-12-03)"],
+    "exploring": ["wrong-PIN feedback and list reordering are not drawn on the boards"]
+  },
+  "order": ["110","112","111","113","115","116","117","119","118","114"]
+}
