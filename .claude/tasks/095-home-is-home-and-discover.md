@@ -11,6 +11,7 @@ files:
   - src/screen/page.ts
   - src/api/plex/library.ts
   - src/app.ts
+  - test/pagedefs.test.ts
   - src/api/youtube.ts
   - src/pages/home.json
   - src/core/pagedefs.ts
