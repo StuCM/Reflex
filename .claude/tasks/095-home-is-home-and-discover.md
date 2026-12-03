@@ -9,13 +9,17 @@ rounds: 0
 work: v2-page-component
 files:
   - src/screen/page.ts
+  - src/pages/home.json
+  - src/core/pagedefs.ts
+  - src/data/rowsources.ts
+  - src/view/hero.ts
+  - css/hero.css
   - src/screen/pages.ts
   - src/screen/browse.ts
   - src/screen/router.ts
   - src/view/menubar.ts
   - src/view/sidebar.ts
   - src/view/rail.ts
-  - src/view/masthead.ts
   - src/core/config.ts
   - src/data/discovery.ts
   - src/data/art.ts
@@ -115,6 +119,8 @@ each by rect and lists them here before building.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+
+- Orchestrator, after block: files gaps fixed (src/pages/home.json, core/pagedefs.ts, data/rowsources.ts, view/hero.ts, css/hero.css added; view/masthead.ts gone). browse.ts is ~1216 lines now, not at the limit. "The trending rows Discover had" = the two `kind: 'trending'` rows (films and shows). Search-bar focus — Stuart, 2026-12-03 ("happy with the suggestions"): the bar is a focus stop. Up from the first row moves focus to the search bar; OK opens search (system keyboard, today's search view); Up again from the bar opens the menu; Down returns to the first row. Board values from Discover.dc.html for the bar.
 
 ## Worker notes
 
