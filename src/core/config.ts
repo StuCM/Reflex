@@ -8,7 +8,6 @@
 interface Settings {
   plexTvBase: string;
   tmdbKey: string;
-  categories: DiscoveryCategory[];
   kidsCategories: DiscoveryCategory[];
   tmdbBase: string;
   tmdbImageBase: string;
@@ -95,23 +94,6 @@ const settings: Settings = {
   /* Free TMDB v3 API key. Empty means the discovery rows don't appear and
      the artwork stays whatever Plex has; nothing else is affected. */
   tmdbKey: import.meta.env.VITE_TMDB_KEY || '',
-
-  /* The Discovery page, in the order they appear on screen. `kind` is what
-     js/tmdb.js dispatches on; a genre id comes from TMDB's
-     /genre/movie/list and a provider id from JustWatch as TMDB exposes it. */
-  categories: [
-    { title: 'Trending this week', kind: 'trending' },
-    { title: 'Trending shows this week', kind: 'trending', media: 'tv' },
-    { title: 'On Netflix', kind: 'provider', id: 8 },
-    { title: 'New on Netflix', kind: 'provider', id: 8, minVotes: 5, newest: true },
-    { title: 'Shows on Netflix', kind: 'provider', id: 8, media: 'tv' },
-    { title: 'On Prime Video', kind: 'provider', id: 9 },
-    { title: 'New on Prime Video', kind: 'provider', id: 9, minVotes: 5, newest: true },
-    { title: 'Shows on Prime Video', kind: 'provider', id: 9, media: 'tv' },
-    { title: 'Science fiction', kind: 'genre', id: 878 },
-    { title: 'Sci-fi & fantasy shows', kind: 'genre', id: 10765, media: 'tv' },
-    { title: 'Because of what you have been watching', kind: 'recommended' },
-  ],
 
   /* The Kids page: what TMDB calls family and kids, nothing else. Films carry
      a PG_CEILING ceiling except the unreleased row, which often has no certificate yet. */

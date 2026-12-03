@@ -1,11 +1,11 @@
 /* A browse page built from its definition: every row through rowFetch, landed in the definition's order. */
-import type { PageDefinition } from '../core/pagedefs';
+import type { PageDefinition, RowDefinition } from '../core/pagedefs';
 import { debug } from '../core/ui';
 import * as cached from '../data/cached';
 import { inOrder } from '../data/discovery';
 import { rowFetch, type Fetched, type Pager } from '../data/rowsources';
 import * as rowModel from '../rules/rows';
-import { buildDeck, fetchDeck, type Page } from './pages';
+import { buildDeck, fetchDeck, serversOf, type Page } from './pages';
 
 export interface PageState extends Page {
   definition: PageDefinition;
@@ -25,24 +25,39 @@ export function rowOf(id: string, title: string, sub: string | undefined, got: F
   return row;
 }
 
+/** A defined row's rail row, from items fetched now or saved last time. */
+export function definedRow(definition: RowDefinition, title: string, got: Fetched): Row {
+  const row = rowOf(definition.id, title, definition.sub, got);
+  if (definition.tile === 'wide' && row.kind === 'list') row.wide = true;
+  return row;
+}
+
 /** The cache key a page's rows are kept under. */
 export const rowsKey = (definition: PageDefinition): string => `page:${definition.id}`;
 
+/** Puts a page's rows by as its next cold open paints them. */
+export function saveRows(definition: PageDefinition, rows: Row[]): void {
+  const kept: { id: string; title: string; items: PlexItem[] }[] = [];
+  rows.forEach((row) => {
+    if (row.kind !== 'merge') kept.push({ id: row.id, title: row.title, items: row.items });
+  });
+  void cached.rows.put(rowsKey(definition), { rows: kept });
+}
+
 async function fill(
   page: PageState,
-  reachable: PlexServer[],
+  parts: MergePart[],
   isCurrent: () => boolean,
   land: (page: PageState) => void,
 ): Promise<void> {
   try {
-    page.deckItems = buildDeck(await fetchDeck(reachable, false));
+    page.deckItems = buildDeck(await fetchDeck(serversOf(parts), false));
   } catch (error) {
     debug(`deck: ${(error as Error).message}`);
   }
   if (!isCurrent()) return;
-  const context = { deck: page.deckItems };
+  const context = { deck: page.deckItems, parts };
   const definitions = page.definition.rows;
-  const kept: { id: string; title: string; items: PlexItem[] }[] = [];
   await inOrder(
     definitions.length,
     (at) => rowFetch(definitions[at]!.source, context),
@@ -50,8 +65,7 @@ async function fill(
       const definition = definitions[at]!;
       if (!got || !isCurrent()) return;
       const title = got.title ?? definition.title;
-      page.rows.push(rowOf(definition.id, title, definition.sub, got));
-      kept.push({ id: definition.id, title, items: got.items });
+      page.rows.push(definedRow(definition, title, got));
       debug(`${title}: ${got.items.length} from ${definition.source.from}`);
       land(page);
     },
@@ -59,14 +73,14 @@ async function fill(
   );
   if (!isCurrent()) return;
   page.loadedAt = Date.now();
-  void cached.rows.put(rowsKey(page.definition), { rows: kept });
+  saveRows(page.definition, page.rows);
   land(page);
 }
 
 /** Starts loading `definition`; `land` is called as each row arrives and once more when all have. Rows only ever append, so the focus never moves. */
 export function loadPage(
   definition: PageDefinition,
-  reachable: PlexServer[],
+  parts: MergePart[],
   generation: () => number,
   land: (page: PageState) => void,
 ): PageState {
@@ -78,6 +92,6 @@ export function loadPage(
     deckItems: [],
     loadedAt: 0,
   };
-  void fill(page, reachable, () => generation() === page.generation, land);
+  void fill(page, parts, () => generation() === page.generation, land);
   return page;
 }

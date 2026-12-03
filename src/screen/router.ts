@@ -3,7 +3,7 @@ import * as cached from '../data/cached';
 
 /* The menu's pages, and what loads each. */
 
-export const IDS = ['home', 'movies', 'tv', 'kids', 'collections', 'discover'] as const;
+export const IDS = ['home', 'movies', 'tv', 'kids', 'collections'] as const;
 export type PageId = (typeof IDS)[number];
 
 type Load = (settled: boolean) => void;

@@ -665,7 +665,16 @@ window.onerror = (text, url, line) => {
 
 rail.build();
 clock.start();
-browse.init({ onOpen: openItem, onExit: exitApp });
+/* Nothing at rest uses Space Grotesk 500, and the hold menu's head is measured as it opens: with the face still
+   loading it measures 2px short, and over Home's tray that puts the menu past its edge. */
+void document.fonts.load('500 28px "Space Grotesk"');
+browse.init({
+  onOpen: openItem,
+  onExit: exitApp,
+  onTrailer: (key, title) => {
+    openRecap({ id: key, title: `${title} trailer`, thumb: '', season: null, length: '' });
+  },
+});
 document.addEventListener('keydown', onKey, false);
 document.addEventListener('keyup', onKeyUp, false);
 plexInit();

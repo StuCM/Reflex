@@ -1,7 +1,8 @@
-/* The hero: one component in each look — .hero--home (with .hero--band below
-   Home's first row) and .hero--board for Movies and TV. */
+/* The hero: one component in each look — .hero--rail (with .hero--band below
+   the first row) for the sidebar's pages, .hero--board for Movies and TV and
+   .hero--home for Home. */
 
-/* ---- home ----
+/* ---- rail ----
 
    Two states of the same markup. Tall while the focus is on the first row —
    where the rail shows Continue watching whole and nothing after it — and a
@@ -42,7 +43,7 @@
   margin-top: 18px; max-height: 68px; overflow: hidden;
   font-size: 22px; line-height: 1.45; color: var(--dim);
 }
-#masthead.hero--home #mh-service, #masthead.hero--home #mh-ok, #masthead.hero--home #mh-add { display: none; }
+#masthead.hero--rail #mh-service, #masthead.hero--rail #mh-ok, #masthead.hero--rail #mh-add { display: none; }
 #mh-avail { margin-top: 12px; font-size: 24px; color: var(--dim); }
 #mh-avail:empty { display: none; }
 #mh-cast {
@@ -90,13 +91,14 @@
 #masthead.hero--board { top: 160px; left: 96px; width: 1300px; }
 #masthead.hero--board #mh-row { font-size: 24px; }
 #masthead.hero--board #mh-title { font-size: 96px; line-height: 1; }
-#masthead.hero--board #mh-info {
+#masthead.hero--board #mh-info, #masthead.hero--home #mh-info {
   display: -webkit-flex; display: flex;
   -webkit-align-items: center; align-items: center;
   min-height: 44px; margin-top: 16px;
 }
 #masthead.hero--board #mh-meta { margin-top: 0; margin-right: 32px; }
-#masthead.hero--board #mh-service, #masthead.hero--board #mh-ok, #masthead.hero--board #mh-add {
+#masthead.hero--board #mh-service, #masthead.hero--board #mh-ok, #masthead.hero--board #mh-add,
+#masthead.hero--home #mh-ok, #masthead.hero--home #mh-add {
   display: -webkit-flex; display: flex;
   -webkit-align-items: center; align-items: center;
   margin-right: 32px;
@@ -107,7 +109,8 @@
 }
 #mh-logo-img { display: block; width: 44px; height: 44px; }
 #mh-svc-name { margin-left: 14px; font-size: 26px; font-weight: 600; }
-#masthead.hero--board #mh-ok, #masthead.hero--board #mh-add {
+#masthead.hero--board #mh-ok, #masthead.hero--board #mh-add,
+#masthead.hero--home #mh-ok, #masthead.hero--home #mh-add {
   font-size: 24px; color: rgba(255, 255, 255, .78);
 }
 .mh-chip {
@@ -121,3 +124,15 @@
 }
 #masthead.hero--board #mh-cast { display: none; }
 
+
+/* ---- Home (Combo.dc.html): the board's parts at 96,390, the meta 48 clear of the chips ---- */
+#masthead.hero--home { top: 390px; left: 96px; width: 1200px; }
+#masthead.hero--home #mh-row { font-size: 24px; }
+#masthead.hero--home #mh-title { font-size: 112px; line-height: 1; }
+#masthead.hero--home #mh-info { min-height: 0; margin-top: 14px; }
+#masthead.hero--home #mh-meta { margin-top: 0; margin-right: 48px; }
+#masthead.hero--home #mh-desc {
+  width: 780px; margin-top: 10px; max-height: 84px;
+  font-size: 30px; line-height: 1.4; color: #fff;
+}
+#masthead.hero--home #mh-service, #masthead.hero--home #mh-avail, #masthead.hero--home #mh-cast { display: none; }

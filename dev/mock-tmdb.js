@@ -390,6 +390,58 @@ function create(opts) {
     return list;
   }
 
+  /* New trailers: one already out, the rest still coming, and one (970003)
+     with no video at all, which the row must leave out. */
+  function upcoming() {
+    const out = [];
+    for (let i = 1; i <= 5; i++) {
+      const id = 970000 + i;
+      out.push({
+        id: id,
+        title: 'Trailer Film ' + i,
+        release_date: i === 1 ? '2026-11-20' : '2099-12-0' + i,
+        poster_path: '/poster/' + id + '/0.svg',
+        backdrop_path: '/backdrop/' + id + '/0.svg',
+        vote_count: 3,
+        vote_average: 0,
+      });
+    }
+    return { results: out, total_pages: 1 };
+  }
+
+  function videosFor(id) {
+    if (Number(id) === 970003) return { results: [] };
+    return {
+      results: [
+        {
+          key: 'trailer' + id,
+          name: 'Official Trailer',
+          site: 'YouTube',
+          type: 'Trailer',
+          official: true,
+        },
+      ],
+    };
+  }
+
+  /* In cinemas now: unheld films with few votes, as a week-old release has. */
+  function nowPlaying(page) {
+    const out = [];
+    for (let i = 0; i < ROW; i++) {
+      const id = 960000 + (page - 1) * ROW + i + 1;
+      out.push({
+        id: id,
+        title: 'Cinema Film ' + ((page - 1) * ROW + i + 1),
+        release_date: '2026-11-14',
+        poster_path: '/poster/' + id + '/0.svg',
+        backdrop_path: '/backdrop/' + id + '/0.svg',
+        vote_count: 40,
+        vote_average: 7,
+      });
+    }
+    return { results: out, total_pages: 2 };
+  }
+
   /* Every /discover query, so a test can read what the app asked for. */
   const discovered = [];
 
@@ -438,6 +490,19 @@ function create(opts) {
         res,
         tvResults(seedOf(query.with_genres || query.with_watch_providers), Number(query.page || 1)),
       );
+      return true;
+    }
+    if (p === '/movie/upcoming') {
+      json(res, upcoming());
+      return true;
+    }
+    if (p === '/movie/now_playing') {
+      json(res, query.region === 'GB' ? nowPlaying(Number(query.page || 1)) : { results: [] });
+      return true;
+    }
+    m = p.match(/^\/movie\/(\d+)\/videos$/);
+    if (m) {
+      json(res, videosFor(m[1]));
       return true;
     }
     m = p.match(/^\/movie\/(\d+)\/recommendations$/);

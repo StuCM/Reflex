@@ -219,6 +219,8 @@ interface ListRow {
   sub?: string;
   /** Drawn with its places numbered (078). */
   ranked?: true;
+  /** Drawn as 16:9 cards: New trailers. */
+  wide?: true;
   items: PlexItem[];
   total: number;
   focus: number;
@@ -274,6 +276,10 @@ interface TmdbFilm {
   backdrop_path: string | null;
   vote_average: number;
   media?: 'movie' | 'tv';
+  /** New trailers only: its YouTube key, release date and length as 2:31. */
+  trailer?: string;
+  released?: string;
+  length?: string;
 }
 
 /** One film of a TMDB collection, with the date it is or will be released. */
@@ -292,7 +298,16 @@ interface TmdbResponse {
 /** One row of the Discovery page, from js/core/config.js. */
 interface DiscoveryCategory {
   title: string;
-  kind: 'trending' | 'provider' | 'genre' | 'recommended' | 'because' | 'discover' | 'upcoming';
+  kind:
+    | 'trending'
+    | 'provider'
+    | 'genre'
+    | 'recommended'
+    | 'because'
+    | 'discover'
+    | 'upcoming'
+    | 'now_playing'
+    | 'trailers';
   id?: number;
   media?: 'movie' | 'tv';
   params?: Record<string, string | number>;
@@ -370,6 +385,8 @@ interface CachedSections {
 /** One of a section's own category rows. */
 interface PlexHub {
   title: string;
+  /** Plex's own name for the hub, as `movie.recentlyadded`; stable where the title is localised. */
+  id?: string;
   items: PlexItem[];
 }
 

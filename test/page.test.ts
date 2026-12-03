@@ -18,13 +18,14 @@ vi.mock('../src/data/rowsources', () => ({
 }));
 vi.mock('../src/screen/pages', () => ({
   fetchDeck: async () => [],
+  serversOf: () => [],
   buildDeck: () => [{ title: 'on deck' }],
 }));
 vi.mock('../src/data/cached', () => ({
   rows: { put: async (id: string, value: unknown) => puts.push({ id, value }) },
 }));
 
-const { loadPage } = await import('../src/screen/page');
+const { definedRow, loadPage } = await import('../src/screen/page');
 
 const definition: PageDefinition = {
   id: 'p',
@@ -81,4 +82,13 @@ test('a page left before its rows arrive lands none of them', async () => {
   assert.strictEqual(page.rows.length, 0);
   /* The control: the deck did arrive, so the page did start loading. */
   assert.deepStrictEqual(page.deckItems, [{ title: 'on deck' }]);
+});
+
+test('a wide row is marked for the rail, and a poster row is not', () => {
+  const got = { items: [{ title: 'one' } as PlexItem], pages: 1 };
+  const source = { from: 'tmdb', kind: 'trailers' } as const;
+  const wide = definedRow({ id: 'w', title: 'W', source, tile: 'wide' }, 'W', got);
+  const poster = definedRow({ id: 'p', title: 'P', source, tile: 'poster' }, 'P', got);
+  assert.strictEqual(wide.kind === 'list' && wide.wide, true);
+  assert.strictEqual(poster.kind === 'list' && poster.wide, undefined);
 });

@@ -4,6 +4,7 @@ import { tmdbId } from '../rules/library';
 import { clamp } from '../core/ui';
 import type { Look } from '../core/pagedefs';
 import * as art from '../data/art';
+import { trailerCaption } from '../data/discovery';
 import { railSub, railTitle } from '../rules/labels';
 import { itemAt } from '../rules/rows';
 import { div, put } from './dom';
@@ -17,6 +18,9 @@ export interface RailTileElement extends HTMLDivElement {
   _sub: HTMLDivElement;
   _prog: HTMLDivElement;
   _rank: HTMLDivElement;
+  _length: HTMLDivElement;
+  /** In a row of 16:9 cards, whose picture is a backdrop. */
+  _wide: boolean;
   /** Index within the row, or -1 while unused. */
   _idx: number;
   _filled: boolean;
@@ -61,6 +65,8 @@ interface Pitch {
 }
 const HOME: Pitch = { stride: STRIDE, visible: TILES_VISIBLE, offset: 0 };
 const BOARD: Pitch = { stride: TILE_W + 40, visible: 8, offset: 0 };
+/** New trailers: 560×315 cards, 40 apart, as Discover.dc.html. */
+const WIDE: Pitch = { stride: 560 + 40, visible: 3, offset: 0 };
 /** A numeral 170 wide that the poster overlaps by 20, then the poster; offset so rank 1's numeral shows. */
 const RANKED: Pitch = { stride: 170 - 20 + TILE_W + 40, visible: 5, offset: 150 };
 
@@ -83,6 +89,8 @@ const ROWS_VISIBLE = ROWS_FIT + 1;
    whole move on one transform rather than anything animating a height. */
 /* Where row 0 sits under the tall hero: low enough to clear the text, high enough that row 1's label peeks. */
 const BIG_DROP = 80;
+/* Home (Combo.dc.html): the focused row's resting posters at 775, so its art ends at 1039. */
+const HOME_DROP = 231;
 
 /* Sweeping a row used to cost a poster per tile passed, all for tiles already
    gone by. A tile's cheap parts still draw at once; its picture waits this long
@@ -173,13 +181,16 @@ export function build(): void {
       const name = div('tile-title');
       const sub = div('tile-sub');
       const rank = div('tile-rank');
-      put(inner, image, progress);
+      const length = div('tile-length');
+      put(inner, image, progress, length);
       put(tile, rank, inner, name, sub);
       tile._img = image;
       tile._name = name;
       tile._sub = sub;
       tile._prog = progress;
       tile._rank = rank;
+      tile._length = length;
+      tile._wide = false;
       tile._idx = -1;
       tile._filled = false;
       tile._item = null;
@@ -194,11 +205,15 @@ export function build(): void {
   art.onReady(repaint);
 }
 
+function picture(tile: RailTileElement): string {
+  return tile._wide ? art.card(tile._item) : art.tile(tile._item, TILE_W, TILE_H);
+}
+
 function repaint(id: string): void {
   pool.forEach((rowElement) => {
     rowElement._tiles.forEach((tile) => {
       if (!tile._item || tile._deferred || tile._wait || tmdbId(tile._item) !== id) return;
-      const url = art.tile(tile._item, TILE_W, TILE_H);
+      const url = picture(tile);
       if (url) draw(tile, url);
     });
   });
@@ -225,7 +240,7 @@ export function invalidateEmpty(): void {
    list and a Plex tile from Plex until its title has been rested on. */
 function paint(tile: RailTileElement): void {
   tile._wait = false;
-  const url = art.tile(tile._item, TILE_W, TILE_H);
+  const url = picture(tile);
   if (url) draw(tile, url);
   else tile._img.removeAttribute('src');
 }
@@ -235,7 +250,7 @@ function paint(tile: RailTileElement): void {
    anything else is left blank for the settle rather than wearing the poster of
    the film this slot was showing. Says whether the tile now has one. */
 function drawHeld(tile: RailTileElement): boolean {
-  const url = art.tile(tile._item, TILE_W, TILE_H);
+  const url = picture(tile);
   if (!drawn.has(url)) {
     tile._img.removeAttribute('src');
     return false;
@@ -269,6 +284,20 @@ function adopt(rowElement: RailRowElement, row: Row, at: number): void {
   });
 }
 
+/* A tile's text and progress: a trailer card carries its date and length where a poster has its sub. */
+function words(tile: RailTileElement, item: PlexItem, wide: boolean): void {
+  const trailer = wide ? (item as DiscoveryEntry)._tmdb : null;
+  tile._name.textContent = railTitle(item);
+  tile._sub.textContent = trailer ? trailerCaption(trailer.released, new Date()) : railSub(item);
+  tile._length.textContent = trailer?.length ?? '';
+  const started = !!(item.viewOffset && item.duration);
+  tile.classList.toggle('started', started);
+  tile._prog.style.setProperty(
+    '--progress',
+    started ? `${Math.round((100 * (item.viewOffset ?? 0)) / (item.duration ?? 1))}%` : '0',
+  );
+}
+
 function drawRow(
   rowElement: RailRowElement,
   rows: Row[],
@@ -289,8 +318,11 @@ function drawRow(
   rowElement.classList.remove('hidden');
   translate(rowElement, 0, at * rowH);
   const ranked = row.kind === 'list' && !!row.ranked;
+  const wide = row.kind === 'list' && !!row.wide;
   rowElement.classList.toggle('ranked', ranked);
-  const pitch = ranked ? RANKED : look === 'board' ? BOARD : HOME;
+  rowElement.classList.toggle('wide', wide);
+  const pitch = ranked ? RANKED : wide ? WIDE : look === 'board' ? BOARD : HOME;
+  const pushes = !wide && look !== 'rail';
   rowElement.classList.toggle('on', at === rowIndex);
 
   if (reused) adopt(rowElement, row, at);
@@ -320,7 +352,7 @@ function drawRow(
     translate(tile, index * pitch.stride, 0);
     const focused = at === rowIndex && index === row.focus;
     tile.classList.toggle('on', focused);
-    tile.classList.toggle('after', look === 'board' && at === rowIndex && index > row.focus);
+    tile.classList.toggle('after', pushes && at === rowIndex && index > row.focus);
     if (focused) moveRing(rowElement._strip, index * pitch.stride);
 
     /* A tile whose poster was skipped has to be redrawn when its row comes into
@@ -332,6 +364,7 @@ function drawRow(
       continue;
     }
     tile._idx = index;
+    tile._wide = wide;
     tile._rank.textContent = ranked ? String(index + 1) : '';
     const item = itemAt(row, index);
     tile._filled = !!item;
@@ -340,19 +373,13 @@ function drawRow(
     if (!item) {
       tile._name.textContent = '';
       tile._sub.textContent = '';
+      tile._length.textContent = '';
       tile._prog.style.setProperty('--progress', '0');
       tile._img.removeAttribute('src');
       continue;
     }
 
-    tile._name.textContent = railTitle(item);
-    tile._sub.textContent = railSub(item);
-    tile._prog.style.setProperty(
-      '--progress',
-      item.viewOffset && item.duration
-        ? `${Math.round((100 * item.viewOffset) / item.duration)}%`
-        : '0',
-    );
+    words(tile, item, wide);
 
     /* Rows below the fold get their titles but not their posters. On a first
        run every poster is generated on demand by a server we do not own, so
@@ -378,8 +405,11 @@ function drawRow(
 /** On a board the hero stays tall and the rows are laid out as the Movies board's. */
 export function render(rows: Row[], rowIndex: number, look: Look = 'rail'): void {
   container.classList.toggle('board', look === 'board');
+  container.classList.toggle('home', look === 'home');
   const rowH = look === 'board' ? BOARD_ROW_H : ROW_H;
-  const drop = look === 'board' ? BOARD_DROP : rowIndex === 0 ? BIG_DROP : 0;
+  let drop = rowIndex === 0 ? BIG_DROP : 0;
+  if (look === 'board') drop = BOARD_DROP;
+  if (look === 'home') drop = HOME_DROP;
   /* Rows of context kept above the focused one — every row that fits bar the
      focused one itself. A portrait row leaves room for exactly one, so this is
      zero and the focused row sits at the top. */

@@ -1,4 +1,5 @@
 import { onDeck as plexOnDeck } from '../api/plex/library';
+import type { PageDefinition } from '../core/pagedefs';
 import * as devices from '../data/devices';
 import * as profiles from '../data/profiles';
 import * as merge from '../data/merge';
@@ -41,9 +42,20 @@ export function clear(): void {
 
 function sameItem(one: PlexItem, two: PlexItem): boolean {
   return (
+    one.title === two.title &&
     one.ratingKey === two.ratingKey &&
     one._server === two._server &&
     one.viewOffset === two.viewOffset
+  );
+}
+
+/** Whether a row fetched again holds what the one on screen does, so the one on screen can stay. */
+export function sameRow(old: Row, fresh: Row): boolean {
+  if (old.kind !== fresh.kind || old.kind === 'merge' || fresh.kind === 'merge') return false;
+  return (
+    old.title === fresh.title &&
+    old.items.length === fresh.items.length &&
+    old.items.every((item, at) => sameItem(item, fresh.items[at]!))
   );
 }
 
@@ -100,6 +112,15 @@ export function buildDeck(perServer: PlexItem[][]): PlexItem[] {
   return deck;
 }
 
+/** Each server the parts are on, once, in first-seen order. */
+export function serversOf(parts: MergePart[]): PlexServer[] {
+  const out: PlexServer[] = [];
+  parts.forEach((part) => {
+    if (!out.some((server) => server.id === part.server.id)) out.push(part.server);
+  });
+  return out;
+}
+
 interface DeckFetch {
   ids: string;
   at: number;
@@ -130,6 +151,15 @@ export const NEXT_TITLE = 'Your next episodes';
 export const WATCHING_ID = 'watching';
 export const NEXT_ID = 'next';
 const NEXT_SUB = 'Shows you are watching';
+
+/** The part of the deck a page draws: films, episodes or both, as its deck rows ask. */
+export function pageDeck(definition: PageDefinition, deck: PlexItem[]): PlexItem[] {
+  const cuts = definition.rows.map((row) => (row.source.from === 'deck' ? row.source.cut : ''));
+  const { films, episodes } = splitDeck(deck);
+  return (cuts.indexOf('films') >= 0 ? films : []).concat(
+    cuts.indexOf('episodes') >= 0 ? episodes : [],
+  );
+}
 
 /** Whether a row is one of the two the deck is drawn as. */
 export function isDeckRow(row: { id: string }): boolean {

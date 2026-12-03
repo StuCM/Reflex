@@ -64,13 +64,10 @@ let expanded = NONE;
 let onPick: ((row: SidebarRow) => void) | null = null;
 let atMode = '';
 
-/* Kids, discovery and search are modes rather than sections; the last four are
+/* Kids and search are modes rather than sections; the last four are
    the settings the chip row used to carry. */
 function modes(): SidebarRow[] {
-  const out: SidebarRow[] = [
-    { label: 'Discovery', kind: 'discover', current: atMode === 'discover' },
-    { label: 'Kids', kind: 'kids', current: atMode === 'kids' },
-  ];
+  const out: SidebarRow[] = [{ label: 'Kids', kind: 'kids', current: atMode === 'kids' }];
   if (collections.length) {
     out.push({
       label: 'Collections',

@@ -21,8 +21,7 @@ import * as discovery from '../data/discovery';
 import * as kids from '../data/kids';
 import settings from '../core/config';
 import { menuPages, pageDefinition, type Look, type PageDefinition } from '../core/pagedefs';
-import { splitDeck } from '../data/rowsources';
-import { rowsKey, loadPage, pagers, rowOf, type PageState } from './page';
+import { definedRow, rowsKey, loadPage, pagers, rowOf, saveRows, type PageState } from './page';
 import * as saved from './pages';
 import * as router from './router';
 import * as hero from '../view/hero';
@@ -54,6 +53,7 @@ function must(id: string): HTMLElement {
 }
 
 const browseView = must('browse');
+const searchBar = must('home-search');
 
 interface BrowseSection {
   title: string;
@@ -62,12 +62,14 @@ interface BrowseSection {
   current?: boolean;
 }
 
-type Mode = 'library' | 'kids' | 'discover' | 'collection';
+type Mode = 'library' | 'kids' | 'collection';
 
 interface BrowseOptions {
   onOpen?: (item: PlexItem) => void;
   onShow?: (item: PlexItem) => void;
   onExit?: () => void;
+  /** Plays a YouTube trailer, as the film page's Trailer does. */
+  onTrailer?: (key: string, title: string) => void;
   [key: string]: unknown;
 }
 
@@ -90,6 +92,8 @@ let wantRow = 0;
 let mode: Mode = 'library';
 /** The one showing, while mode is 'collection'. */
 let collectionTitle = '';
+/** Home's search bar has the focus, above the first row. */
+let onBar = false;
 /** Bumps on any row change, kills stale paints. */
 let generation = 0;
 let pageTimer: ReturnType<typeof setTimeout> | null = null;
@@ -174,15 +178,18 @@ export function look(): Look {
 export function render() {
   browseView.classList.toggle('results', search.active());
   const shown = look();
-  /* Below the first row the hero becomes a band, except on a board. */
-  const band = shown !== 'board' && rowIndex !== 0;
+  /* Below the first row the hero becomes a band, on the rail look only. */
+  const band = shown === 'rail' && rowIndex !== 0;
   browseView.classList.toggle('dense', band);
+  browseView.classList.toggle('home', shown === 'home');
+  if (shown !== 'home') onBar = false;
+  searchBar.classList.toggle('on', onBar);
   rail.render(rows, rowIndex, shown);
   menubar.tabs(router.IDS, pageId());
   const row = focusedRow();
   setDrift(row?.focus ?? 0, rowIndex);
   const focused = focusedItem();
-  hero.show(focused, shown === 'board' ? 'board' : 'home', {
+  hero.show(focused, shown, {
     row: row ?? null,
     hasRows: rows.length > 0 && !loadingRow,
     band,
@@ -233,17 +240,6 @@ export function start(allowFetch: boolean): void {
   loadView(viewKey, allowFetch);
 }
 
-function serversOf(section: BrowseSection): PlexServer[] {
-  const out: PlexServer[] = [];
-  const seen: Record<string, true> = {};
-  section.parts.forEach((part) => {
-    if (seen[part.server.id]) return;
-    seen[part.server.id] = true;
-    out.push(part.server);
-  });
-  return out;
-}
-
 /* ---------- the sidebar ----------
 
    The Magic Remote has no colour buttons, so every action has to be reachable
@@ -281,7 +277,7 @@ function openSidebar() {
 /* ---------- the top menu ---------- */
 
 function pageId(): router.PageId {
-  if (mode === 'kids' || mode === 'discover') return mode;
+  if (mode === 'kids') return mode;
   if (mode === 'collection') return 'collections';
   if (viewKey === 'home') return 'home';
   return viewSection()?.type === 'show' ? 'tv' : 'movies';
@@ -308,7 +304,6 @@ menuPages().forEach((definition) => {
   router.register(definition.id as router.PageId, (settled) => showPage(definition.id, settled));
 });
 router.register('kids', (settled) => showMode('kids', 'kids', loadKids, settled));
-router.register('discover', (settled) => showMode('discover', 'discover', loadDiscover, settled));
 router.register('collections', (settled) => {
   const first = router.collectionEntries()[0];
   if (first)
@@ -413,7 +408,7 @@ function activate(choice: { kind: string; index?: number; row?: number; type?: s
     return;
   }
   if (choice.kind === 'watching') {
-    /* Kids and discovery have no Continue watching row, so the library comes
+    /* Kids and collections have no Continue watching row, so the library comes
        back first — it lands on row 0, which is it. */
     if (mode !== 'library') loadView(viewKey, true);
     else showWatching(choice.type ?? null);
@@ -434,10 +429,6 @@ function activate(choice: { kind: string; index?: number; row?: number; type?: s
   }
   if (choice.kind === 'kids') {
     loadKids();
-    return;
-  }
-  if (choice.kind === 'discover') {
-    loadDiscover();
     return;
   }
   if (choice.kind === 'collections') return;
@@ -658,8 +649,11 @@ function landDeck(deck: PlexItem[]) {
 }
 
 function landNext(deck: PlexItem[]) {
-  if (!rows.some((row) => row.id === saved.NEXT_ID)) return;
-  rowIndex = saved.placeDeck(rows, splitDeck(deck).episodes, rowIndex).focus;
+  const definition = pageDefinition(viewKey);
+  if (!definition || !rows.some(isDeckRow)) return;
+  rowIndex = saved.placeDeck(rows, saved.pageDeck(definition, deck), rowIndex).focus;
+  saveRows(definition, rows);
+  if (definition.id !== 'home') void deckForLaunch(deck);
   rail.invalidateEmpty();
   render();
 }
@@ -678,12 +672,16 @@ function cacheLists(section: BrowseSection, held: Row[]) {
 
 /* The next launch opens on Home, whichever page the deck landed on. */
 async function deckForLaunch(deck: PlexItem[]) {
-  const hit = await cached.rows.get(sectionRowsKey('home'));
+  const home = pageDefinition('home');
+  if (!home) return;
+  const hit = await cached.rows.get(rowsKey(home));
   if (!hit?.rows?.length) return;
   const lists = (hit.rows as { id: string; title: string; items: PlexItem[] }[]).filter(
     (row) => !isDeckRow(row),
   );
-  await cached.rows.put(sectionRowsKey('home'), { rows: saved.deckRows(deck).concat(lists) });
+  await cached.rows.put(rowsKey(home), {
+    rows: saved.deckRows(saved.pageDeck(home, deck)).concat(lists),
+  });
 }
 
 /* Ask the servers again what is on deck. Called on coming back from the
@@ -695,7 +693,7 @@ export function refreshDeck(forgetHistory?: boolean) {
   saved.clear();
   const isCurrent = generationGuard();
   saved
-    .fetchDeck(serversOf(section), true)
+    .fetchDeck(saved.serversOf(section.parts), true)
     .then((lists) => {
       if (isCurrent()) landDeck(saved.buildDeck(lists));
     })
@@ -756,7 +754,7 @@ function loadView(name: string, allowFetch: boolean, focusRow?: number) {
       /* Continue watching is per server; the category rows are per section. The
        deck is one request per server and is painted the moment it lands, rather
        than waiting behind the hubs, which are one per section part. */
-      const reachable = serversOf(section);
+      const reachable = saved.serversOf(section.parts);
       const deckLists = saved.fetchDeck(reachable, false);
       deckLists
         .then((lists) => {
@@ -802,48 +800,76 @@ function loadView(name: string, allowFetch: boolean, focusRow?: number) {
     });
 }
 
-/* A defined page: its rows from loadPage, nothing written to a section's cached rows. */
+/* A defined page: its rows from loadPage, over whatever it last showed until each lands. */
 function openPage(definition: PageDefinition, allowFetch: boolean): void {
   keepPage();
   const section = viewSection(definition.id);
   if (!section) return;
   const again = mode === 'library' && viewKey === definition.id;
   viewKey = definition.id;
-  if ((!again && restore(definition.id, 'library')) || !allowFetch) return;
+  if (!again && restore(definition.id, 'library')) return;
+  const onScreen = loadingRow || !rows.length ? undefined : { rows, rowIndex };
+  const shown = again ? onScreen : saved.recall(definition.id);
   reset('library');
-  painted = [];
-  const loading = loadPage(definition, serversOf(section), () => generation, landPage);
-  void paintSaved(definition, loading);
+  painted = shown ? shown.rows : [];
+  if (shown) {
+    rows = painted;
+    rowIndex = clamp(shown.rowIndex, 0, Math.max(0, rows.length - 1));
+  } else {
+    loadingRow = rowModel.list('loading', definition.title, []);
+    loadingRow.total = 9;
+    rows = [loadingRow];
+  }
+  render();
+  const mine = generation;
+  if (!allowFetch) {
+    if (!shown) void paintSaved(definition, () => mine === generation && !!loadingRow);
+    return;
+  }
+  const loading = loadPage(definition, section.parts, () => generation, landPage);
+  if (!shown) void paintSaved(definition, () => mine === generation && !loading.rows.length);
 }
 
-/* The rows saved last time, drawn until the page's own rows replace them one by one. */
+/* The rows on screen before the page's own land, each kept while it is what landed. */
 let painted: Row[] = [];
 
-async function paintSaved(definition: PageDefinition, loading: PageState): Promise<void> {
+async function paintSaved(definition: PageDefinition, stillEmpty: () => boolean): Promise<void> {
   const hit = await cached.rows.get(rowsKey(definition));
   const kept = (hit?.rows ?? []) as { id: string; title: string; items: PlexItem[] }[];
-  if (loading.generation !== generation || loading.rows.length || !kept.length) return;
+  if (!stillEmpty() || !kept.length) return;
   painted = kept.map((row) => {
     const made = definition.rows.find((one) => one.id === row.id);
-    const ranked = made?.source.from === 'tmdb' && made.source.ranked;
-    return ranked
-      ? rowModel.ranked(row.id, row.title, row.items, made?.sub)
-      : rowModel.list(row.id, row.title, row.items, made?.sub);
+    if (!made) return rowModel.list(row.id, row.title, row.items);
+    const ranked = made.source.from === 'tmdb' ? made.source.ranked : undefined;
+    return definedRow(made, row.title, { items: row.items, pages: 1, ranked });
   });
+  loadingRow = null;
   rows = painted;
   render();
 }
 
-/* Fresh rows in place of the saved ones with the same id; the rest of the saved rows stay until their turn. */
-function overSaved(fresh: Row[]): Row[] {
-  if (!painted.length) return fresh;
-  const merged = painted.map((old) => fresh.find((row) => row.id === old.id) ?? old);
-  return merged.concat(fresh.filter((row) => !painted.some((old) => old.id === row.id)));
+/* The page in its definition's order: a landed row, or the one shown before if that is what landed, so the rail
+   redraws only what changed; until the page has finished, a row yet to land keeps the one shown before. */
+function overSaved(page: PageState): Row[] {
+  const out: Row[] = [];
+  page.definition.rows.forEach((made) => {
+    const fresh = page.rows.find((one) => one.id === made.id);
+    const old = painted.find((one) => one.id === made.id);
+    if (fresh && old && saved.sameRow(old, fresh)) out.push(old);
+    else if (fresh) out.push(fresh);
+    else if (old && !page.loadedAt) out.push(old);
+  });
+  return out;
 }
 
+/* The focus stays on its row, wherever rows landing above it have moved that row to. */
 function landPage(page: PageState): void {
   if (page.generation !== generation) return;
-  rows = page.loadedAt ? page.rows : overSaved(page.rows);
+  const focusedId = focusedRow()?.id;
+  loadingRow = null;
+  rows = overSaved(page);
+  const at = rows.findIndex((row) => row.id === focusedId);
+  rowIndex = at >= 0 ? at : clamp(rowIndex, 0, Math.max(0, rows.length - 1));
   deckItems = page.deckItems;
   loadedAt = page.loadedAt;
   render();
@@ -1099,40 +1125,6 @@ function addDiscoveryRow(
   render();
 }
 
-function loadDiscover() {
-  reset('discover');
-  const isCurrent = generationGuard();
-
-  if (!discovery.enabled()) {
-    mode = 'library';
-    message(
-      'Discovery needs a TMDB key',
-      'Curated rows come from TMDB. Put a free v3 API key in tmdbKey in ' +
-        'js/config.js. Everything else works without it.',
-    );
-    return;
-  }
-
-  discovery
-    .load({
-      isCurrent: isCurrent,
-      seeds: deckSeeds(),
-      /* Rows appear as they arrive rather than all at the end — the first one
-       lands while the rest are still being fetched. */
-      add: addDiscoveryRow,
-    })
-    .then(() => {
-      if (!isCurrent()) return;
-      loadedAt = Date.now();
-      if (rows.length) return;
-      message(
-        'Nothing to show',
-        'TMDB returned no titles for any of the categories in js/config.js. ' +
-          'Check the debug line for which came back empty.',
-      );
-    });
-}
-
 function leaveMode() {
   if (mode === 'library') return false;
   loadView(viewKey, true);
@@ -1154,7 +1146,19 @@ const okHold = createHold(openFocused, () => {
 
 function openFocused() {
   const chosen = focusedItem();
-  if (chosen && options.onOpen) options.onOpen(chosen);
+  const trailer = (chosen as DiscoveryEntry | null)?._tmdb?.trailer;
+  if (chosen && trailer && options.onTrailer) options.onTrailer(trailer, chosen.title ?? '');
+  else if (chosen && options.onOpen) options.onOpen(chosen);
+}
+
+/* Home's search bar: OK opens search, Up the menu, Down and BACK the first row. */
+function barKey(code: number): boolean {
+  onBar = false;
+  if (code === KEY.OK) search.open();
+  else if (code === KEY.UP) menubar.open(pageId(), rows[0]?.title ?? '');
+  else if (code !== KEY.DOWN && !isBack(code)) onBar = true;
+  render();
+  return true;
 }
 
 /** OK acts on release, so a hold can open the film menu instead. */
@@ -1170,6 +1174,7 @@ export function key(code: number): boolean {
   if (menubar.isOpen()) return menuKey(code);
 
   if (deckpick.key(code)) return true;
+  if (onBar) return barKey(code);
   let row = focusedRow();
   const K = KEY;
 
@@ -1189,6 +1194,9 @@ export function key(code: number): boolean {
     case K.UP:
       if (rowIndex > 0) {
         rowIndex--;
+        render();
+      } else if (look() === 'home') {
+        onBar = true;
         render();
       } else menubar.open(pageId(), rows[0]?.title ?? '');
       break;

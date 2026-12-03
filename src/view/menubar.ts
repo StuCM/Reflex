@@ -8,7 +8,6 @@ const TILES = [
   { id: 'movies', label: 'Movies', icon: glyphs.movies },
   { id: 'tv', label: 'TV', icon: glyphs.television },
   { id: 'collections', label: 'Collections', icon: glyphs.collections },
-  { id: 'discover', label: 'Discover', icon: glyphs.discover },
   { id: 'kids', label: 'Kids', icon: glyphs.kids },
   { id: 'search', label: 'Search', icon: glyphs.search },
   { id: 'settings', label: 'Settings', icon: glyphs.settings },
