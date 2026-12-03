@@ -37,6 +37,8 @@
   --t-fade:  620ms;   /* one backdrop crossfading into the next */
   --t-menu:  300ms;
   --t-hero:  420ms;   /* the hero text fading in on a new title */
+  --t-hero-out: 400ms; /* the hero picture leaving when the focus moves */
+  --t-hero-in:  700ms; /* and the next one arriving on rest */
   --t-glow:  800ms;
   --ease:    cubic-bezier(.2, .7, .2, 1);
 

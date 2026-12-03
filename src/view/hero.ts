@@ -56,11 +56,16 @@ put(
 );
 put(masthead, rowElement, titleElement, infoElement, descriptionElement, availElement, castElement);
 
+const wrapper = must('hero-art');
 const layers = [must('hero-art-a'), must('hero-art-b')];
 const background = must('bg');
 const stage = must('browse');
+/* The build minifies 400ms to .4s, so the unit is read rather than assumed. */
+const fadeOutToken = getComputedStyle(document.documentElement).getPropertyValue('--t-hero-out');
+const fadeOut = parseFloat(fadeOutToken) * (/ms\s*$/.test(fadeOutToken) ? 1 : 1000);
 let shown = 0;
 let lastUrl = '';
+let hiddenAt = 0;
 
 let waiting = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -74,13 +79,16 @@ function settle(): void {
 
 function clearArt(): void {
   lastUrl = '';
-  settle();
   layers.forEach((layer) => layer.classList.remove('on'));
   background.classList.remove('hero-on');
+  requestAnimationFrame(settle);
 }
 
 /* The new picture is written into the hidden layer and given two frames to paint
-   and decode before the fade starts: Chrome 53's onload means fetched, not decoded. */
+   and decode before it shows: Chrome 53's onload means fetched, not decoded.
+   After a move the layers cut, once the wrapper has faded out, and the wrapper
+   returns a frame later: in the same frame the layers would crossfade from the
+   old title while it faded in. */
 function paintArt(): void {
   art.warm(wanted);
   const url = heroOn() ? art.hero(wanted) : '';
@@ -100,11 +108,27 @@ function paintArt(): void {
 
   const fade = () => {
     if (lastUrl !== url) return;
+    const cut = stage.classList.contains('moving');
+    const left = hiddenAt - performance.now();
+    if (cut && left > 0) {
+      setTimeout(fade, left);
+      return;
+    }
+    /* The fade began a frame or two after the class did, so the clock alone can land short of it. */
+    if (cut && Number(getComputedStyle(wrapper).opacity) > 0) {
+      requestAnimationFrame(fade);
+      return;
+    }
     current.classList.remove('on');
     next.classList.add('on');
     shown = shown ? 0 : 1;
     background.classList.add('hero-on');
-    settle();
+    if (!cut) {
+      settle();
+      return;
+    }
+    current.style.removeProperty('--art');
+    requestAnimationFrame(settle);
   };
   const swap = () => {
     if (lastUrl !== url) return;
@@ -227,6 +251,7 @@ export function show(item: PlexItem | null, look: HeroLook, frame: HeroFrame): v
     masthead.classList.remove('fade');
     masthead.classList.add('wait');
     stage.classList.add('moving');
+    hiddenAt = performance.now() + fadeOut;
   }
   shownText = text;
 
