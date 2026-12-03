@@ -1,6 +1,5 @@
 /* Draws rows from a fixed pool: 4 row elements, 12 tiles each, whatever the
    library size. Owns no state — everything it needs is on the row model. */
-import { tmdbId } from '../rules/library';
 import { clamp } from '../core/ui';
 import type { Look } from '../core/pagedefs';
 import * as art from '../data/art';
@@ -212,7 +211,7 @@ function picture(tile: RailTileElement): string {
 function repaint(id: string): void {
   pool.forEach((rowElement) => {
     rowElement._tiles.forEach((tile) => {
-      if (!tile._item || tile._deferred || tile._wait || tmdbId(tile._item) !== id) return;
+      if (!tile._item || tile._deferred || tile._wait || art.keyOf(tile._item) !== id) return;
       const url = picture(tile);
       if (url) draw(tile, url);
     });

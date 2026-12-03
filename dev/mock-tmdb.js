@@ -148,13 +148,19 @@ function create(opts) {
     return out;
   }
 
-  function imagesFor(id) {
-    const n = lonely[id] ? 1 : 2 + (Number(id) % 3);
+  /* A show's pictures live under their own number, so a film and a show that share
+     a TMDB id can be told apart by the file they wear. */
+  const TV_ART = 5000000;
+
+  function imagesFor(id, tv) {
+    const sparse = !tv && lonely[id];
+    const n = sparse ? 1 : 2 + (Number(id) % 3);
+    const art = tv ? Number(id) + TV_ART : id;
     return {
       id: Number(id),
-      backdrops: shots('backdrop', id, n),
+      backdrops: shots('backdrop', art, n),
       /* A sparse title has none, so the tile has to fall back to Plex. */
-      posters: lonely[id] ? [] : shots('poster', id, n),
+      posters: sparse ? [] : shots('poster', art, n),
       logos: [],
     };
   }
@@ -172,7 +178,7 @@ function create(opts) {
         'in the words of a database rather than a file name.',
       runtime: 90 + (Number(id) % 60),
       vote_average: 7.5,
-      images: imagesFor(id),
+      images: imagesFor(id, tv),
       videos: {
         results: [
           {
