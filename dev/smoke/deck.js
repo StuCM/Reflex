@@ -345,13 +345,22 @@ module.exports = function (h) {
           const hub = hit.rows.find((r) => r.title === 'Recently Added');
           assertEqual(!!(films && hub), true, 'a cached deck and a hub to keep');
           await writeRows('Home', { rows: [films, hub] });
-          const slow = async (route) => {
-            await page.waitForTimeout(2500);
+          /* Held until the focus is down, rather than for a time a slow load can outlast. */
+          let release;
+          const landed = new Promise((resolve) => {
+            release = resolve;
+          });
+          const held = async (route) => {
+            await landed;
             await route.continue();
+          };
+          const built = [];
+          const note = (message) => {
+            if (/Home: \d+ rows from \d/.test(message.text())) built.push(message.text());
           };
           const labels =
             'Array.prototype.map.call(document.querySelectorAll("#rows .row .row-label"), function (l) { return l.textContent.trim(); })';
-          await page.route(/\/library\/onDeck/, slow);
+          await page.route(/\/library\/onDeck/, held);
           try {
             await page.reload();
             await h.ready();
@@ -359,12 +368,23 @@ module.exports = function (h) {
             await press('ArrowDown');
             const on = 'document.querySelector("#rows .row.on .row-label").textContent.trim()';
             assertEqual(await page.evaluate(on), 'Recently Added', 'the row focused first');
-            await page.waitForTimeout(4000);
+            page.on('console', note);
+            release();
+            /* Home's own load waits on the deck, so its line says both have landed. The
+               labels cannot: the rail draws from the focused row down. */
+            for (let i = 0; i < 150 && !built.length; i++) await page.waitForTimeout(100);
+            assertEqual(
+              built.length > 0,
+              true,
+              'Home built from the servers once the deck answered',
+            );
             assertEqual(await page.evaluate(on), 'Recently Added', 'the row focused after');
             await press('ArrowUp');
             assertEqual(await page.evaluate(on), 'Your next episodes', 'the row that landed above');
           } finally {
-            await page.unroute(/\/library\/onDeck/, slow);
+            page.off('console', note);
+            release();
+            await page.unroute(/\/library\/onDeck/, held);
           }
         });
       })

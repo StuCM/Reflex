@@ -325,10 +325,11 @@ module.exports = function (h) {
             .then(function () {
               return page.keyboard.press('Enter');
             })
+            /* The Loading… placeholder is an .sh-episode too, and takes the focus. */
             .then(function () {
               return waitFor(
                 '!document.getElementById("show").classList.contains("hidden") &&' +
-                  ' document.querySelector(".sh-episode.on") !== null',
+                  ' document.querySelector(".sh-episode.on .sh-ep-num") !== null',
                 'the series page for the episode',
                 20000,
               );
@@ -397,7 +398,7 @@ module.exports = function (h) {
                 .then(function () {
                   return waitFor(
                     '!document.getElementById("show").classList.contains("hidden") &&' +
-                      ' document.querySelector(".sh-episode.on") !== null',
+                      ' document.querySelector(".sh-episode.on .sh-ep-num") !== null',
                     'the series page a second time',
                     20000,
                   );
@@ -668,17 +669,24 @@ module.exports = function (h) {
           await topRow();
           await page.waitForTimeout(900);
           const before = backdrops.length;
+          const lit = await page.evaluate('window.__heroLog.on.length');
           await press('ArrowRight', 3);
-          await page.waitForTimeout(1200);
+          /* What was painted, not what was fetched: a picture an earlier area already
+             loaded comes from the memory cache and never reaches the request collector. */
+          await waitFor(
+            'window.__heroLog.on.length > ' + lit,
+            'a hero layer lit after moving',
+            5000,
+          );
           const fresh = backdrops.slice(before);
-          if (fresh.length === 0)
-            throw new Error('moving focus fetched no backdrop, so this collector sees none');
+          const log = await page.evaluate('window.__heroLog');
+          const painted = log.set.map((entry) => entry.art).concat(fresh);
           if (
-            !fresh.every(function (u) {
+            !painted.every(function (u) {
               return u.indexOf('/w780/') >= 0 || u.indexOf('width=960') >= 0;
             })
           ) {
-            throw new Error('a browse backdrop is not w780: ' + fresh.join(' '));
+            throw new Error('a browse backdrop is not w780: ' + painted.join(' '));
           }
           if (
             fresh.some(function (u) {
@@ -687,8 +695,6 @@ module.exports = function (h) {
           ) {
             throw new Error('browse asked for a w1280 backdrop');
           }
-          const log = await page.evaluate('window.__heroLog');
-          if (log.on.length === 0) throw new Error('no hero layer was ever lit');
           log.on.forEach(function (on) {
             const set = log.set.find(function (s) {
               return s.id === on.id && s.art === on.art;

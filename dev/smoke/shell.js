@@ -1087,6 +1087,23 @@ module.exports = function (h) {
         });
       const drifting = () => page.evaluate('document.body.classList.contains("drift")');
       const title = () => page.evaluate('document.getElementById("mh-title").textContent');
+      /* Page-side: each key's timer falls due before the hold the one before it set, so a
+         loaded machine cannot let the pan rest part-way, as Playwright round trips can. */
+      const pan = (count) =>
+        page.evaluate(
+          (n) =>
+            new Promise((resolve) => {
+              let sent = 0;
+              const next = () => {
+                document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 39 }));
+                sent++;
+                if (sent < n) setTimeout(next, 60);
+                else resolve();
+              };
+              next();
+            }),
+          count,
+        );
       return step(
         'a pan restarts no fade and writes no #masthead or #bg style until it rests',
         async function () {
@@ -1102,11 +1119,11 @@ module.exports = function (h) {
           await page.waitForTimeout(800);
           const from = await title();
           await page.evaluate(OBSERVE);
-          await press('ArrowRight', 12);
-          const pan = await counts();
-          assertEqual(pan.keys, 12, 'keys seen');
-          assertEqual(pan.style, 0, '#masthead and #bg style writes during the pan');
-          assertEqual(pan.starts, 0, 'fades started during the pan');
+          await pan(12);
+          const during = await counts();
+          assertEqual(during.keys, 12, 'keys seen');
+          assertEqual(during.style, 0, '#masthead and #bg style writes during the pan');
+          assertEqual(during.starts, 0, 'fades started during the pan');
           await page.waitForTimeout(800);
           const rest = await counts();
           assertEqual((await title()) !== from, true, 'the pan reached another title');
