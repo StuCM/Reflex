@@ -1,11 +1,11 @@
 ---
 id: 121
 slug: the-hero-picture-is-sharp-and-calm
-status: approved
+status: done
 branch: crew/121-the-hero-picture-is-sharp-and-calm
 model: opus
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-page-component
 files:
   - src/data/art.ts
@@ -27,6 +27,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: 81121955681e131ed85f55ed6f5b0b9bfd99dc52
+gateAt: 2026-12-03T17:57:58.191Z
 ---
 
 # The hero picture is sharp, never shows the old one, and fades slowly
@@ -80,7 +83,18 @@ After 095 (it edits hero.ts and hero.css). Base `feat/v2`. Before 096 and the Ki
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+- Round 1 (8112195, gate 209/209): **PASS**. Notes, none blocking: detail page backdrop also goes w1280 via `art.hero()` (already flagged); the loosened sections.js cut check is correct; B8 frame time left to the orchestrator.
 
 ## Worker notes
+- `src/data/art.ts` — `HERO_SIZE` w1280; new `CARD_SIZE` w780 for `card()`, including its fallback (`heldAt`/`backdrop` helpers shared with `heldHero`/`hero`).
+- `src/view/hero.ts` — after a move the layers swap (a cut) only once `#hero-art` has faded out (clock from `--t-hero-out`, confirmed on computed opacity), the outgoing layer's `--art` is cleared, and `.moving` comes off a frame later; `clearArt` also settles a frame later. A non-moving swap (Plex art upgraded to TMDB's on the same title) still crossfades.
+- `css/base.css` — `--t-hero-out` 400ms, `--t-hero-in` 700ms. No hud change (spec amended by the orchestrator).
+- `css/browse.css` — wrapper and scrims fade in on `--t-hero-in` ease-out, out on `--t-hero-out` ease-out; layers have no transition while `.moving`; `#browse.menu` keeps `--t-move` so the menu still dims the picture at the UI's pace (otherwise shell's menu step read the picture at 0.15 after 400ms).
+- `dev/smoke/browse.js` — new step "the hero never fades back in on the previous title's picture": page-side rAF sampler of wrapper opacity and every drawn layer's picture; after the wrapper's lowest frame no frame may draw the old picture at opacity > 0; positive checks: ≥60 frames, wrapper reaches ≤0.05, last frame fully back on the new picture, the new picture is w1280. **Control: run against the parent's src/css (e1bb827) it FAILS** — "20 frames show the previous picture as the hero returns, at 0.17 0.48 … 1.00".
+- `dev/smoke/sections.js` — the two-frame step now expects w1280 and accepts a lit layer at opacity 1 only behind a wrapper at 0 (a cut); `dev/smoke/shell.js` — held picture expectation w1280.
+- Spec: Approach 3 still says "Expose both in the tuning panel"; the orchestrator's amendment (and DoD) say no hud change — followed the amendment.
+- Not proved here: the B8 frame time (orchestrator re-measures). `art.hero()` is also the detail page's backdrop (`src/screen/detail.ts:639`), so that goes w1280 too. While the wrapper is `visibility: hidden` the hidden layer is not actually painted before it shows, as before this task — the two-frame decode only helps a same-title crossfade.
 
 ## Graph writes proposed
+- Pattern: a class that changes both a wrapper's transition and its children's in the same frame lets the children take their *after* style's transition — swap the children while the wrapper still holds `transition: none` on them, and lift the wrapper's class a frame later (`hero.ts` `fade`).
+- Pattern: a CSS duration token read in JS must parse its unit — the build minifies `400ms` to `.4s` (already true of `--t-move` in sections.js).
