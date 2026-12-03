@@ -120,7 +120,7 @@ each by rect and lists them here before building.
 
 ## Review rounds
 
-- Orchestrator, after block: files gaps fixed (src/pages/home.json, core/pagedefs.ts, data/rowsources.ts, view/hero.ts, css/hero.css added; view/masthead.ts gone). browse.ts is ~1216 lines now, not at the limit. "The trending rows Discover had" = the two `kind: 'trending'` rows (films and shows). Search-bar focus: awaiting Stuart.
+- Orchestrator, after block: files gaps fixed (src/pages/home.json, core/pagedefs.ts, data/rowsources.ts, view/hero.ts, css/hero.css added; view/masthead.ts gone). browse.ts is ~1216 lines now, not at the limit. "The trending rows Discover had" = the two `kind: 'trending'` rows (films and shows). Search-bar focus — Stuart, 2026-12-03 ("happy with the suggestions"): the bar is a focus stop. Up from the first row moves focus to the search bar; OK opens search (system keyboard, today's search view); Up again from the bar opens the menu; Down returns to the first row. Board values from Discover.dc.html for the bar.
 
 ## Worker notes
 
