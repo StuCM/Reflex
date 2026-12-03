@@ -221,7 +221,7 @@ export function invalidateEmpty(): void {
 }
 
 /* The expensive half of a tile: its picture. It never looks a title up — that
-   is the masthead's, for the one title rested on — so a TMDB tile draws from its
+   is the hero's, for the one title rested on — so a TMDB tile draws from its
    list and a Plex tile from Plex until its title has been rested on. */
 function paint(tile: RailTileElement): void {
   tile._wait = false;

@@ -8,6 +8,7 @@
      screens' own rules, as it did when they were one file. -->
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/browse.css">
+<link rel="stylesheet" href="css/hero.css">
 <link rel="stylesheet" href="css/detail.css">
 <link rel="stylesheet" href="css/show.css">
 <link rel="stylesheet" href="css/player.css">
@@ -35,19 +36,8 @@
   </div>
   <div id="hero-scrim-x"></div>
   <div id="hero-scrim-y"></div>
-  <div id="masthead">
-    <div id="mh-row">&nbsp;</div>
-    <div id="mh-title">&nbsp;</div>
-    <div id="mh-info">
-      <div id="mh-service"><span id="mh-logo"><img id="mh-logo-img" alt=""></span><span id="mh-svc-name"></span></div>
-      <div id="mh-meta"></div>
-      <div id="mh-ok"><span class="mh-chip">OK</span>Details</div>
-      <div id="mh-add"><span class="mh-dot"></span>Add to list</div>
-    </div>
-    <div id="mh-desc"></div>
-    <div id="mh-avail"></div>
-    <div id="mh-cast"></div>
-  </div>
+  <!-- Filled by src/view/hero.ts. -->
+  <div id="masthead" class="hero--home"></div>
   <!-- Phosphor's magnifying glass, inlined: the app runs from file:// on the
        TV, so there is no CDN to fetch an icon font from. -->
   <div id="top-right">

@@ -1,7 +1,7 @@
 'use strict';
 /* the v2 background and the tuning panel */
 module.exports = function (h) {
-  const { press, waitFor, step, page, tilePosters, backdrops } = h;
+  const { press, waitFor, step, page, tilePosters, backdrops, detailLookups } = h;
 
   const hudText = () => page.evaluate('document.getElementById("hud").textContent');
   const glowX = () => page.evaluate('document.getElementById("g1").style.getPropertyValue("--gx")');
@@ -446,6 +446,75 @@ module.exports = function (h) {
             5000,
           );
           assertEqual(backdrops.length > before, true, 'backdrop asked for again with the hero on');
+        },
+      );
+    })
+
+    .then(function () {
+      /* With the hero off a rest still looks the title up, so A ends up held with
+         its picture never asked for: exactly the neighbour the preload is for. */
+      const heldAt = (offsets) =>
+        page.evaluate(function (wanted) {
+          const on = document.querySelector('#rows .row.on .tile.on');
+          const tiles = Array.prototype.slice.call(on.parentNode.children);
+          return wanted.map(function (offset) {
+            const tile = tiles.find((t) => t._idx === on._idx + offset);
+            return tile && tile._item ? window.Art.heldHero(tile._item) : null;
+          });
+        }, offsets);
+      const focused = async (offset) => (await heldAt([offset]))[0];
+      const HERO = ['off', '0', '150', '280', '420'];
+      const heroAt = async (setting) => {
+        const now = HERO.indexOf((await hudText()).match(/1 hero (\S+)/)[1]);
+        await press('1', (HERO.indexOf(setting) - now + HERO.length) % HERO.length);
+        assertEqual(new RegExp('1 hero ' + setting).test(await hudText()), true, 'hero ' + setting);
+      };
+      return step(
+        'a rest preloads a held neighbour and never looks an unheld one up',
+        async function () {
+          /* Earlier areas rest along this row: start short of two tiles nothing has held. */
+          const ahead = await heldAt([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+          let gap = 0;
+          for (let k = 1; k <= 8 && !gap; k++) {
+            if (ahead[k - 1] === '' && ahead[k] === '') gap = k;
+          }
+          assertEqual(gap > 0, true, 'two unheld tiles side by side ahead');
+          await press('ArrowRight', gap - 1);
+          await page.waitForTimeout(1000);
+          try {
+            await heroAt('off');
+            const pictures = backdrops.length;
+            await press('ArrowRight');
+            await waitFor(
+              'Art.heldHero(document.querySelector("#rows .row.on .tile.on")._item) !== ""',
+              'the title rested on with the hero off to be held',
+              5000,
+            );
+            const a = await focused(0);
+            assertEqual(/\/__tmdbimg\/w780\//.test(a), true, 'the held picture ' + a);
+            /* A reload earlier in the run can leave it fetched before: count from here. */
+            const askedFor = () => backdrops.slice(pictures).filter((u) => u.endsWith(a)).length;
+            assertEqual(askedFor(), 0, 'its picture asked for with the hero off');
+            await heroAt('150');
+            await press('ArrowLeft');
+            await page.waitForTimeout(1000);
+            assertEqual(askedFor(), 1, 'the held neighbour preloaded on rest');
+            await press('ArrowRight');
+            assertEqual(await focused(1), '', 'the next tile along is not held');
+            const restLookups = detailLookups.length;
+            await page.waitForTimeout(1000);
+            assertEqual(detailLookups.length, restLookups, 'TMDB lookups on a held rest');
+            assertEqual(await focused(1), '', 'the unheld neighbour looked up');
+            /* The control: resting on it is what makes it held, from the cache or TMDB. */
+            await press('ArrowRight');
+            await waitFor(
+              'Art.heldHero(document.querySelector("#rows .row.on .tile.on")._item) !== ""',
+              'the neighbour to be held once rested on',
+              5000,
+            );
+          } finally {
+            await heroAt('150');
+          }
         },
       );
     })
