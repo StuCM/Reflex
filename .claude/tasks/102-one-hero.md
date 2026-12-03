@@ -1,11 +1,11 @@
 ---
 id: 102
 slug: one-hero
-status: approved
+status: done
 branch: crew/102-one-hero
 model: opus
 env: laptop
-rounds: 0
+rounds: 1
 work: v2-page-component
 files:
   - src/view/hero.ts
@@ -36,6 +36,9 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+gate: pass
+gateSha: 754cf40b16f28df5e13de394bba8eef0f602de37
+gateAt: 2026-12-03T14:36:04.455Z
 ---
 
 # One hero component with a picture cache, on Home first
@@ -75,14 +78,29 @@ After 094 (look comes from the page def) and 101 (`heroMeta`). Base `feat/v2`.
 - Commits: conventional, no Co-Authored-By or attribution footer (the hook rejects them). Format only the files you changed.
 
 ## Definition of done
-- [ ] Home and Movies/TV draw through `view/hero.ts`; board and Combo values unchanged (existing smoke).
-- [ ] After a rest, a held neighbour's picture is already in the network log when the focus moves to it, and an unheld neighbour causes no TMDB request (smoke, network collector; this step fails on feat/v2 today).
-- [ ] the gate passes (`crew gate .claude/tasks/102-one-hero.md`)
-- [ ] no file outside `files:` is touched
-- [ ] commits follow the convention (the hook enforces it)
+- [x] Home and Movies/TV draw through `view/hero.ts`; board and Combo values unchanged (existing smoke).
+- [x] After a rest, a held neighbour's picture is already in the network log when the focus moves to it, and an unheld neighbour causes no TMDB request (smoke, network collector; this step fails on feat/v2 today).
+- [x] the gate passes (`crew gate .claude/tasks/102-one-hero.md`)
+- [x] no file outside `files:` is touched
+- [x] commits follow the convention (the hook enforces it)
 
 ## Review rounds
 
+- Round 1 (754cf40): PASS. Not blocking: docs/layering-debt.md:33 and docs/refactor-plan.md:219 still name view/masthead (outside files:).
+
 ## Worker notes
 
+- src/view/masthead.ts -> src/view/hero.ts: `show(item, look, frame)` replaces render + showFacts; DOM built once in JS with the same #mh-* ids the smoke reads; after rest, `preloadNeighbours` warms prev/next pictures via `art.heldHero` only, gated on heroOn().
+- src/data/art.ts: `heldHero` (held TMDB backdrop or '', never a lookup); `hero` reuses it.
+- src/screen/browse.ts: one `hero.show` call with look home/board, band flag and the two neighbours; #browse.dense kept for the picture dimming.
+- index.html: empty `#masthead.hero--home`, links css/hero.css.
+- css/hero.css: masthead rules from browse.css and the board hero from v2.css, as `#masthead.hero--home/--board/--band` with unchanged specificity, so board and Combo values are as merged.
+- src/view/rail.ts: comment names the hero.
+- dev/smoke/shell.js: new step — held neighbour preloaded before the focus reaches it, unheld neighbour never looked up; fails with the preload stubbed (got 0, wanted 1).
+- dev/smoke/deck.js: "a deck half landing above the focus" raced Home's cache write from the prior reload (failed once in a full gate run); now polls the cache. Unrelated to the hero.
+- Spec note: hero CSS is loaded after browse.css rather than last; nothing else in v2.css competes on the moved properties.
+
 ## Graph writes proposed
+
+- Pattern: smoke a "held but never painted" art entry by resting with the hero tuning off — paintArt still warms, so the title is held with no backdrop requested. Art can come from IndexedDB, so a TMDB-request count is not a control for "held"; assert on `Art.heldHero` instead.
+- Gotcha: dev config makes tmdbImageBase relative (/__tmdbimg/), so match collector URLs with endsWith, not indexOf of the full URL.
