@@ -669,5 +669,64 @@ module.exports = function (h) {
           });
         },
       );
+    })
+
+    .then(function () {
+      return step(
+        "a cold open of Movies draws last time's rows before TMDB answers, and nothing moves when they land",
+        async function () {
+          await page.reload();
+          await h.ready();
+          const primed = trace.length;
+          await openTile('Movies');
+          await landed('Top documentaries', primed);
+          await page.waitForTimeout(300);
+          const slow = (route) => setTimeout(() => route.continue(), 8000);
+          await page.route(/\/library\/onDeck/, slow);
+          await page.reload();
+          await page.waitForSelector('#rows .row-label');
+          try {
+            const from = trace.length;
+            await openTile('Movies');
+            await waitForRows('Top 10 today');
+            await page.waitForTimeout(800);
+            const spots = () =>
+              page.evaluate(function () {
+                const at = {};
+                Array.prototype.forEach.call(
+                  document.querySelectorAll('#rows .row:not(.hidden) .row-label'),
+                  function (label) {
+                    const r = label.getBoundingClientRect();
+                    at[label.textContent] = [Math.round(r.left), Math.round(r.top)];
+                  },
+                );
+                const t = document.getElementById('mh-title').getBoundingClientRect();
+                at['hero title'] = [Math.round(t.left), Math.round(t.top)];
+                return at;
+              });
+            const before = await spots();
+            assertEqual(
+              trace.slice(from).some((line) => /: \d+ from tmdb/.test(line)),
+              false,
+              'landed before the saved ones were checked: ' + trace.slice(from).join('; '),
+            );
+            const labels = Object.keys(before);
+            if (labels.length < 3) throw new Error('only ' + labels.join(', ') + ' drew first');
+            await landed('Top documentaries', from);
+            await page.waitForTimeout(800);
+            const after = await spots();
+            labels.forEach((label) => {
+              if (!after[label]) throw new Error(label + ' went when the rows landed');
+              assertEqual(
+                after[label],
+                before[label],
+                label + ' moved: ' + JSON.stringify([before, after]),
+              );
+            });
+          } finally {
+            await page.unroute(/\/library\/onDeck/, slow);
+          }
+        },
+      );
     });
 };

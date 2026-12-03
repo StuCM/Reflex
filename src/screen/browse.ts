@@ -803,12 +803,39 @@ function openPage(definition: PageDefinition, allowFetch: boolean): void {
   viewKey = definition.id;
   if ((!again && restore(definition.id, 'library')) || !allowFetch) return;
   reset('library');
-  loadPage(definition, serversOf(section), () => generation, landPage);
+  painted = [];
+  const loading = loadPage(definition, serversOf(section), () => generation, landPage);
+  void paintSaved(definition, loading);
+}
+
+/* The rows saved last time, drawn until the page's own rows replace them one by one. */
+let painted: Row[] = [];
+
+async function paintSaved(definition: PageDefinition, loading: PageState): Promise<void> {
+  const hit = await cached.rows.get(rowsKey(definition));
+  const kept = (hit?.rows ?? []) as { id: string; title: string; items: PlexItem[] }[];
+  if (loading.generation !== generation || loading.rows.length || !kept.length) return;
+  painted = kept.map((row) => {
+    const made = definition.rows.find((one) => one.id === row.id);
+    const ranked = made?.source.from === 'tmdb' && made.source.ranked;
+    return ranked
+      ? rowModel.ranked(row.id, row.title, row.items, made?.sub)
+      : rowModel.list(row.id, row.title, row.items, made?.sub);
+  });
+  rows = painted;
+  render();
+}
+
+/* Fresh rows in place of the saved ones with the same id; the rest of the saved rows stay until their turn. */
+function overSaved(fresh: Row[]): Row[] {
+  if (!painted.length) return fresh;
+  const merged = painted.map((old) => fresh.find((row) => row.id === old.id) ?? old);
+  return merged.concat(fresh.filter((row) => !painted.some((old) => old.id === row.id)));
 }
 
 function landPage(page: PageState): void {
   if (page.generation !== generation) return;
-  rows = page.rows;
+  rows = page.loadedAt ? page.rows : overSaved(page.rows);
   deckItems = page.deckItems;
   loadedAt = page.loadedAt;
   render();
