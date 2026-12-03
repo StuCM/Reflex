@@ -60,6 +60,12 @@ After 095 (shares hero.ts and browse.ts). Before 121. Base `feat/v2`.
 - Discovery entries are already `tmdb://tv/<id>`; unchecked: whether `askServers` (discovery.ts:46-55) compares a
   `tv/`-prefixed entry id with a show's bare `tmdbId(hit)` — if so a held show is never matched.
 
+## Reported titles (Stuart, 2026-12-03)
+"bluey was wrong and cat in the hat wrong hero". Bluey is a show and fits the cause above. The Cat in the Hat may be
+the 2003 film or the *Knows a Lot About That* series: check both against the mock and the real lookup path (which TMDB
+kind and id each resolves to) and say in Worker notes whether the fix covers it. If a film is still wrong, name the
+second cause (title/year match, remake) in Worker notes rather than widening this task.
+
 ## Approach
 1. One exported `art.keyOf(item)`: `tv/<id>` for a show (a bare id from a show's Guid), the bare id for a film; `idOf`,
    `rail.ts:200` and `hero.ts:185` use it; lookups for a `tv/` key ask `/tv/<id>`.
@@ -80,6 +86,7 @@ After 095 (shares hero.ts and browse.ts). Before 121. Base `feat/v2`.
 
 ## Definition of done
 - [ ] A show and a film sharing a TMDB number each show their own tile, hero and facts (unit + smoke, failing on the old code).
+- [ ] Worker notes say what Bluey and The Cat in the Hat resolved to before and after.
 - [ ] A held show is matched from a TMDB TV row (smoke, or Worker notes show it already was).
 - [ ] the gate passes (`crew gate .claude/tasks/122-a-show-never-wears-a-films-picture.md`)
 - [ ] no file outside `files:` is touched
