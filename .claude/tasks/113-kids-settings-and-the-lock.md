@@ -10,7 +10,6 @@ work: v2-kids-profiles
 files:
   - src/data/kidssettings.ts
   - src/screen/kidssettings.ts
-  - src/screen/kidslock.ts
   - src/screen/settings.ts
   - src/app.ts
   - src/screen/browse.ts
@@ -40,19 +39,18 @@ files:
   - dev/smoke/show.js
 ---
 
-# Kids settings, its look picker, and the PIN that guards leaving Kids
+# Kids settings and its look picker
 
 ## Goal
 Settings › Kids is the KidsSettings board (ages, highest rating, search inside Kids, lists on the Kids page in order with
 On/Off and "+ Add a TMDB list", PIN on/off and change) and its "Greeting and look" page is KidsLook (names, greeting
-template, fun font, four backgrounds). With a PIN set, every way out of Kids — Back, the menu, yellow, Ch± — asks for it
-in the KidsLock modal; the lock glyph shows beside the clock only while a PIN is on.
+template, fun font, four backgrounds). The PIN rows store the setting; the lock itself is 120.
 
 ## Why now
 Stuart, 2026-12-03: "the kids sections is quite important"; decisions "happy with the suggestions" (2026-12-03). Scout report recorded in the session; boards `designs/v2/Kids*.dc.html`, approved by Stuart 2026-11-16 ("I'm happy with the kids page"). Decisions: the PIN gates every exit (Back, menu, yellow, Ch±); stored hashed; glyph only when on.
 
 ## Existing work
-After 111 (Settings page) and 112 (Kids look). Base `feat/v2`.
+After 111 (Settings page), 112 (Kids look) and 116. Base `feat/v2`.
 
 ## Board values
 - KidsSettings: app ground and accent; heading "KIDS" 84/700 uppercase under "Settings"; left column x96 (820 wide):
@@ -60,23 +58,17 @@ After 111 (Settings page) and 112 (Kids look). Base `feat/v2`.
   list rows 80 high (name, "N films", On/Off), "+ Add a TMDB list" in accent, LOCK rows. Worker measures the rest.
 - KidsLook: Kids' own look; GREETING rows (Names, Greeting, Fun font) and Fredoka 64 preview; BACKGROUND 2×2 swatches
   388×218 radius 24, focused 4px ring.
-- KidsLock: scrim rgba(8,5,18,.78); modal 720 wide at 600,270, radius 36, padding 48/56, glass (gradient .14→.04 over
-  rgba(24,16,46,.96), 1px .26 border, inset .4 highlight, 0 40px 100px .55 shadow); "Leave Kids?" Space Grotesk 44/700;
-  "Enter the PIN with the number buttons" Inter 26 .7; four 36px dots, 3px .7 border, 28 apart; footer Inter 24 .55.
 
 ## Differs from board, because
-- A wrong PIN shakes the dots and clears them (the board draws no wrong-PIN state) — needs Stuart's yes in review.
 - The list reorder control is not drawn on the board ("in this order"): reorder by OK-to-lift, Up/Down, OK-to-drop —
   needs Stuart's yes in review.
 
 ## Approach
 1. `src/data/kidssettings.ts`: one versioned kv record (names, greeting, funFont, theme, ages, maxRating, searchInKids,
-   lists [{id,title,on}], pinHash). PIN hashed (SHA-256 is unavailable on Chromium 53's insecure origins? check
-   `crypto.subtle` on file:// — if absent, a small pure JS hash in `rules/`); unit tested.
+   lists [{id,title,on}], pinHash), unit tested; setting the PIN hashes it with 120's `rules/pin.ts` (built here if 120
+   is not in yet — a pure synchronous hash, no `crypto.subtle`).
 2. Text entry for Names: the system keyboard on an `<input>` at the top of the page (spec: search fields stay at the top
    for the same reason).
-3. `kidslock.ts`: the modal; exits from Kids route through it when a PIN is on (Back from Kids, menu tile to another
-   page, yellow, Ch±).
 4. Backgrounds Dusk/Mint/Berry from `KidsLook.dc.html`'s `defs`.
 
 ## Constraints that bite here
@@ -89,7 +81,6 @@ After 111 (Settings page) and 112 (Kids look). Base `feat/v2`.
 
 ## Definition of done
 - [ ] Kids settings and the look page persist and drive the Kids page (smoke).
-- [ ] With a PIN on, Back, menu, yellow and Ch± out of Kids all ask for it; the right PIN leaves, Back stays (smoke).
 - [ ] Every value under **Board values** is asserted in the smoke by rect or computed style. Every difference is under **Differs from board, because**, with Stuart's call or what the board itself forces as the reason. A worker may not add its own; if something cannot match, stop and ask.
 - [ ] the gate passes (`crew gate .claude/tasks/113-kids-settings-and-the-lock.md`)
 - [ ] no file outside `files:` is touched

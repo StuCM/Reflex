@@ -9,6 +9,7 @@ rounds: 0
 work: v2-kids-profiles
 files:
   - src/data/profiles.ts
+  - src/app.ts
   - test/profiles.test.ts
   - src/seam.ts
   - types/seam.d.ts
@@ -40,7 +41,7 @@ Stuart, 2026-12-03: "I would like to have the profiles in"; decisions "happy wit
 profile when "ask on startup" is off.
 
 ## Existing work
-After 111. Base `feat/v2`.
+After 103. Base `feat/v2`. Before 111.
 
 ## Background (scout)
 - Today: three fixed profiles, `{v:1,id}` stored under kv `profile`; `--ac`, `--ac-soft`, `--ac-tint` set on `:root`
@@ -51,7 +52,9 @@ After 111. Base `feat/v2`.
 ## Approach
 1. A v2 record `{v:2, id, accents, askAtStart, defaultProfile, tint}`; an old `{v:1,id}` loads into it.
 2. `changed(fn)` subscription; `seam.ts` names used by `dev/smoke/shell.js:1622` keep working.
-3. Unit: version migration, defaults, accent override, the changed event.
+3. Ch± moves out of `profiles.ts`' own document listener (`:121-137`, browse only) into `app.ts` before dispatch, so
+   it works from any screen and later tasks (113's Kids gate) hook one key path.
+4. Unit: version migration, defaults, accent override, the changed event.
 
 ## Constraints that bite here
 - Chromium 53: no grid, no flex `gap` (use margins), no `backdrop-filter`; animate only transform and opacity; never write custom properties on `:root` per key.

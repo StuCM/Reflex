@@ -11,6 +11,7 @@ files:
   - src/screen/page.ts
   - src/api/plex/library.ts
   - src/app.ts
+  - src/api/youtube.ts
   - src/pages/home.json
   - src/core/pagedefs.ts
   - src/data/rowsources.ts
@@ -125,6 +126,13 @@ each by rect and lists them here before building.
 - Orchestrator, after block: files gaps fixed (src/pages/home.json, core/pagedefs.ts, data/rowsources.ts, view/hero.ts, css/hero.css added; view/masthead.ts gone). browse.ts is ~1216 lines now, not at the limit. "The trending rows Discover had" = the two `kind: 'trending'` rows (films and shows). Search-bar focus — Stuart, 2026-12-03 ("happy with the suggestions"): the bar is a focus stop. Up from the first row moves focus to the search bar; OK opens search (system keyboard, today's search view); Up again from the bar opens the menu; Down returns to the first row. Board values from Discover.dc.html for the bar.
 
 - Orchestrator, after second block: `src/app.ts` (onTrailer → openRecap passed to browse.init) and `src/api/plex/library.ts` (keep `hubIdentifier` on PlexHub so Recently added is matched by id, not title) added to `files:`. Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes). Accepted: `home` becomes its own page look carrying the Combo hero values (112px at 96,390, OK/Add chips, tray, no band); the current rail-page hero look is renamed `.hero--rail` — still one hero component.
+
+- Orchestrator, after third block: `src/api/youtube.ts` added. All seven defaults accepted as differences the merge of
+  Combo and Discover forces (Stuart's call to merge the pages): duration chip only when YouTube returns a length; wide-row
+  title and date inside the card, art bottom-aligned at 1039; no Ceist hint under the search bar (Ceist not built); In
+  cinemas now uses Combo's 176×264 tiles at 202 stride; no row labels on Home, the eyebrow carries the row title; OK chip
+  "Resume" with a resume point, else "Details"; eyebrow = row title plus "· S2 · E4" for an episode. List them under
+  "Differs from board, because" with that reason. Stuart may overrule after seeing it on the TV.
 
 ## Worker notes
 

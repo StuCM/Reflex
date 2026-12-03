@@ -3,15 +3,92 @@
   "summary": "Fix the vanishing Kids rows, build Kids to its boards (look, greeting, tabs, cards, settings, PIN lock, Collections tab, ages), a Settings page shared with profiles, and the profile screens (chip, Who's watching, colours, profile page) on top of 075's profile data.",
   "stage": "approve",
   "questions": [],
-  "gaps": [{"id":"g-ch","text":"Whether Ch± (427/428) reaches the app on the B8 is unverified.","next":"press it on the TV and read the debug line"}],
+  "gaps": [
+    {
+      "id": "g-ch",
+      "text": "Whether Ch\u00b1 (427/428) reaches the app on the B8 is unverified.",
+      "next": "press it on the TV and read the debug line"
+    }
+  ],
   "findings": [],
   "brief": {
     "shape": "extend",
-    "target": [{"path":"src/data/kids.ts","name":"kids index"},{"path":"src/data/profiles.ts","name":"profiles (data only)"},{"path":"src/screen/browse.ts","line":334,"name":"Settings tile opens the sidebar"}],
-    "direction": "Fix the kids index first, then build Kids and the profile screens to their boards on the new page structure, with one Settings page holding both groups' settings.",
-    "rejected": [{"option":"Kids as a profile","why":"v2-decisions makes Kids a menu page; the boards treat it as a page"},{"option":"Settings in the v1 sidebar","why":"Stuart: build a proper Settings page now"}],
-    "decided": ["the kids sections is quite important","I would like to have the profiles in","yeh happy with the suggestions (the 11 Kids and Profiles decisions, 2026-12-03)"],
-    "exploring": ["wrong-PIN feedback and list reordering are not drawn on the boards"]
+    "target": [
+      {
+        "path": "src/data/kids.ts",
+        "name": "kids index"
+      },
+      {
+        "path": "src/data/profiles.ts",
+        "name": "profiles (data only)"
+      },
+      {
+        "path": "src/screen/browse.ts",
+        "line": 334,
+        "name": "Settings tile opens the sidebar"
+      }
+    ],
+    "direction": "Fix the kids index first, then build Kids and the profile screens to their boards on the new page structure \u2014 with the nav stack (103) and profile settings (116, Ch\u00b1 in app.ts) under them first \u2014 and one Settings page holding both groups' settings.",
+    "rejected": [
+      {
+        "option": "Kids as a profile",
+        "why": "v2-decisions makes Kids a menu page; the boards treat it as a page"
+      },
+      {
+        "option": "Settings in the v1 sidebar",
+        "why": "Stuart: build a proper Settings page now"
+      }
+    ],
+    "decided": [
+      "the kids sections is quite important",
+      "I would like to have the profiles in",
+      "yeh happy with the suggestions (the 11 Kids and Profiles decisions, 2026-12-03)"
+    ],
+    "exploring": [
+      "wrong-PIN feedback and list reordering are not drawn on the boards"
+    ]
   },
-  "order": ["110","112","111","113","115","116","117","119","118","114"]
+  "order": [
+    "110",
+    "112",
+    "103",
+    "116",
+    "111",
+    "113",
+    "120",
+    "115",
+    "117",
+    "119",
+    "118",
+    "114"
+  ],
+  "challenge": {
+    "verdict": "QUESTION",
+    "points": [
+      {
+        "q": "Build 103 (nav stack) before 111/113 rather than after?",
+        "evidence": "103 approved, needed before 097 (and 114); app.ts:466 fake-BACK loop",
+        "if": "order",
+        "answer": "Orchestrator: yes \u2014 order 110,112,103,116,111,113,120,115,117,119,118,114; 111 is a nav command, the Kids PIN gates the Kids command's back/leave."
+      },
+      {
+        "q": "116 before 111, Ch\u00b1 to app.ts in 116",
+        "evidence": "profiles.ts:121-137",
+        "if": "order, 116/117",
+        "answer": "Orchestrator: applied."
+      },
+      {
+        "q": "Split 113; settle the hash, the two Differs and TMDB list-id entry",
+        "evidence": "113 scope; no crypto in src",
+        "if": "113 + new 120 (lock, rules/pin.ts pure hash)",
+        "answer": "Orchestrator: split into 113 (settings + look + lists) and 120 (lock); pure synchronous hash in rules/pin.ts. Wrong-PIN feedback, list reorder and list-id entry put to Stuart."
+      },
+      {
+        "q": "files gaps: showpage.ts in 111; smoke + mock in 115",
+        "evidence": "showpage.ts:71 HIDE_TITLES",
+        "if": "files",
+        "answer": "Orchestrator: added."
+      }
+    ]
+  }
 }
