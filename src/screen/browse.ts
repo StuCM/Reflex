@@ -53,7 +53,6 @@ function must(id: string): HTMLElement {
 }
 
 const browseView = must('browse');
-const searchBar = must('home-search');
 
 interface BrowseSection {
   title: string;
@@ -92,8 +91,6 @@ let wantRow = 0;
 let mode: Mode = 'library';
 /** The one showing, while mode is 'collection'. */
 let collectionTitle = '';
-/** Home's search bar has the focus, above the first row. */
-let onBar = false;
 /** Bumps on any row change, kills stale paints. */
 let generation = 0;
 let pageTimer: ReturnType<typeof setTimeout> | null = null;
@@ -182,8 +179,6 @@ export function render() {
   const band = shown === 'rail' && rowIndex !== 0;
   browseView.classList.toggle('dense', band);
   browseView.classList.toggle('home', shown === 'home');
-  if (shown !== 'home') onBar = false;
-  searchBar.classList.toggle('on', onBar);
   rail.render(rows, rowIndex, shown);
   menubar.tabs(router.IDS, pageId());
   const row = focusedRow();
@@ -1151,16 +1146,6 @@ function openFocused() {
   else if (chosen && options.onOpen) options.onOpen(chosen);
 }
 
-/* Home's search bar: OK opens search, Up the menu, Down and BACK the first row. */
-function barKey(code: number): boolean {
-  onBar = false;
-  if (code === KEY.OK) search.open();
-  else if (code === KEY.UP) menubar.open(pageId(), rows[0]?.title ?? '');
-  else if (code !== KEY.DOWN && !isBack(code)) onBar = true;
-  render();
-  return true;
-}
-
 /** OK acts on release, so a hold can open the film menu instead. */
 export function keyUp(code: number): void {
   if (code === KEY.OK) okHold.up();
@@ -1174,7 +1159,6 @@ export function key(code: number): boolean {
   if (menubar.isOpen()) return menuKey(code);
 
   if (deckpick.key(code)) return true;
-  if (onBar) return barKey(code);
   let row = focusedRow();
   const K = KEY;
 
@@ -1194,9 +1178,6 @@ export function key(code: number): boolean {
     case K.UP:
       if (rowIndex > 0) {
         rowIndex--;
-        render();
-      } else if (look() === 'home') {
-        onBar = true;
         render();
       } else menubar.open(pageId(), rows[0]?.title ?? '');
       break;
