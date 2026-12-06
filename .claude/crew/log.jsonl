@@ -217,3 +217,12 @@
 {"at":"2026-12-03T15:30:46.619Z","event":"spec","id":"114","slug":"the-kids-collections-tab","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":27,"commits":null}
 {"at":"2026-12-03T15:31:05.089Z","event":"spec","id":"121","slug":"the-hero-picture-is-sharp-and-calm","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":20,"commits":null}
 {"at":"2026-12-03T15:39:00.432Z","event":"spec","id":"122","slug":"a-show-never-wears-a-films-picture","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":26,"commits":null}
+{"at":"2026-12-03T17:08:22.664Z","event":"close","id":"095","slug":"home-is-home-and-discover","status":"done","env":"laptop","model":"opus","rounds":1,"session":null,"declared":41,"commits":"3"}
+{"at":"2026-12-03T17:08:23.012Z","event":"dispatch","id":"122","slug":"a-show-never-wears-a-films-picture","status":"building","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":26,"commits":null}
+{"at":"2026-12-03T17:33:50.579Z","event":"close","id":"122","slug":"a-show-never-wears-a-films-picture","status":"done","env":"laptop","model":"sonnet","rounds":2,"session":null,"declared":26,"commits":"3"}
+{"at":"2026-12-03T17:33:50.792Z","event":"dispatch","id":"121","slug":"the-hero-picture-is-sharp-and-calm","status":"building","env":"laptop","model":"opus","rounds":0,"session":null,"declared":20,"commits":null}
+{"at":"2026-12-03T18:08:48.147Z","event":"close","id":"121","slug":"the-hero-picture-is-sharp-and-calm","status":"done","env":"laptop","model":"opus","rounds":1,"session":null,"declared":19,"commits":"5"}
+{"at":"2026-12-06T10:29:49.107Z","event":"spec","id":"123","slug":"home-matches-its-board","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":23,"commits":null}
+{"at":"2026-12-06T10:29:57.722Z","event":"dispatch","id":"123","slug":"home-matches-its-board","status":"building","env":"laptop","model":"opus","rounds":0,"session":null,"declared":23,"commits":null}
+{"at":"2026-12-06T10:39:49.872Z","event":"spec","id":"124","slug":"season-n-and-a-full-top-10","status":"approved","env":"laptop","model":"sonnet","rounds":0,"session":null,"declared":23,"commits":null}
+{"at":"2026-12-06T10:45:01.814Z","event":"spec","id":"125","slug":"every-page-matches-its-board","status":"approved","env":"laptop","model":"opus","rounds":0,"session":null,"declared":23,"commits":null}

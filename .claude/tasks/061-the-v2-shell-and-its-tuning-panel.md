@@ -1,7 +1,7 @@
 ---
 id: 061
 slug: the-v2-shell-and-its-tuning-panel
-status: review
+status: done
 branch: crew/061-the-v2-shell-and-its-tuning-panel
 model: sonnet
 env: laptop

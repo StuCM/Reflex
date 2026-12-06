@@ -1,7 +1,7 @@
 ---
 id: 065
 slug: v2-pans-as-cheaply-as-v1
-status: review
+status: done
 branch: crew/065-v2-pans-as-cheaply-as-v1
 model: sonnet
 env: laptop

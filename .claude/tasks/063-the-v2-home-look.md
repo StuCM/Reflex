@@ -1,7 +1,7 @@
 ---
 id: 063
 slug: the-v2-home-look
-status: review
+status: done
 branch: crew/063-the-v2-home-look
 model: sonnet
 env: laptop

@@ -6,7 +6,7 @@
   "gaps": [
     {
       "id": "g-ch",
-      "text": "Whether Ch± (427/428) reaches the app on the B8 is unverified.",
+      "text": "Whether Ch\u00b1 (427/428) reaches the app on the B8 is unverified.",
       "next": "press it on the TV and read the debug line"
     }
   ],
@@ -28,7 +28,7 @@
         "name": "Settings tile opens the sidebar"
       }
     ],
-    "direction": "Fix the kids index first, then build Kids and the profile screens to their boards on the new page structure — with the nav stack (103) and profile settings (116, Ch± in app.ts) under them first — and one Settings page holding both groups' settings.",
+    "direction": "Fix the kids index first, then build Kids and the profile screens to their boards on the new page structure \u2014 with the nav stack (103) and profile settings (116, Ch\u00b1 in app.ts) under them first \u2014 and one Settings page holding both groups' settings.",
     "rejected": [
       {
         "option": "Kids as a profile",
@@ -53,7 +53,6 @@
   "order": [
     "110",
     "112",
-    "103",
     "116",
     "111",
     "113",
@@ -71,10 +70,10 @@
         "q": "Build 103 (nav stack) before 111/113 rather than after?",
         "evidence": "103 approved, needed before 097 (and 114); app.ts:466 fake-BACK loop",
         "if": "order",
-        "answer": "Orchestrator: yes — order 110,112,103,116,111,113,120,115,117,119,118,114; 111 is a nav command, the Kids PIN gates the Kids command's back/leave."
+        "answer": "Orchestrator: yes \u2014 order 110,112,103,116,111,113,120,115,117,119,118,114; 111 is a nav command, the Kids PIN gates the Kids command's back/leave."
       },
       {
-        "q": "116 before 111, Ch± to app.ts in 116",
+        "q": "116 before 111, Ch\u00b1 to app.ts in 116",
         "evidence": "profiles.ts:121-137",
         "if": "order, 116/117",
         "answer": "Orchestrator: applied."

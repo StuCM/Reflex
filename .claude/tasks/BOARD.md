@@ -19,7 +19,6 @@ Task files are the source of truth; this is the glance view.
 | 088 | The film page shows "Part of <franchise>" with what you have seen and what the servers lack | `review` | laptop | crew/088-part-of-a-franchise *(gone)* |
 | 089 | The film page's Server button opens the board's glass server picker | `review` | laptop | crew/089-the-server-picker *(gone)* |
 | 092 | Blue on a show opens the board's recap picker | `review` | laptop | crew/092-the-recap-picker *(gone)* |
-| 095 | Home is Home and Discover in one page, built from config | `building` | laptop | crew/095-home-is-home-and-discover |
 | 100 | browse.ts splits out search and Continue watching select mode, with no change in behaviour | `review` | laptop | crew/100-browse-splits-search-and-deck-select *(gone)* |
 | 108 | Movies and TV draw their saved rows first on a cold start, with nothing popping in | `review` | laptop | crew/108-movies-and-tv-start-without-a-pop *(gone)* |
 | 054 | The yellow key goes straight to Kids | `approved` | laptop | crew/054-yellow-goes-to-kids *(gone)* |
@@ -41,6 +40,7 @@ Task files are the source of truth; this is the glance view.
 | 118 | Each person's profile page: Your shows and Picked for you | `approved` | laptop | crew/118-a-profile-page *(gone)* |
 | 119 | The Profile colours page, from its board | `approved` | laptop | crew/119-profile-colours *(gone)* |
 | 120 | With a PIN set, leaving Kids asks for it | `approved` | laptop | crew/120-the-kids-lock *(gone)* |
+| 123 | Home matches its board: no search bar, and a test that fails on any difference | `approved` | laptop | — |
 | 001 | Make a fresh clone verify green | `done` | laptop | crew/001-verify-fixture *(gone)* |
 | 002 | Make the collision check see unmerged branches | `done` | laptop | crew/002-branch-collision *(gone)* |
 | 003 | Land the audio-switch fix stranded on claude/player-features | `done` | laptop | crew/003-land-audio-switch *(gone)* |
@@ -118,11 +118,14 @@ Task files are the source of truth; this is the glance view.
 | 091 | The series page's cast, an actor's titles and More like this, as the boards draw them | `done` | laptop | crew/091-series-cast-and-their-titles *(gone)* |
 | 093 | The hero picture fades out while the focus moves and back in when it rests | `done` | laptop | crew/093-the-hero-picture-steps-aside-while-moving *(gone)* |
 | 094 | One page component: pages are JSON, one rowFetch, and Movies and TV are the first two | `done` | laptop | crew/094-one-page-component *(gone)* |
+| 095 | Home is Home and Discover in one page, built from config | `done` | laptop | crew/095-home-is-home-and-discover *(gone)* |
 | 099 | Tiles draw from the list they came in, and only the title you rest on fetches its details | `done` | laptop | crew/099-tiles-draw-without-a-lookup *(gone)* |
 | 101 | One mark-watched for every screen, and one pure function for the hero meta line | `done` | laptop | crew/101-one-mark-watched-and-one-meta-line *(gone)* |
 | 102 | One hero component with a picture cache, on Home first | `done` | laptop | crew/102-one-hero *(gone)* |
 | 107 | Rows have stable ids, and everything that found a row by its title uses the id | `done` | laptop | crew/107-rows-have-ids *(gone)* |
 | 109 | The smoke suite stops flaking: five steps pass every run | `done` | laptop | crew/109-the-smoke-stops-flaking *(gone)* |
+| 121 | The hero picture is sharp, never shows the old one, and fades slowly | `done` | laptop | crew/121-the-hero-picture-is-sharp-and-calm *(gone)* |
+| 122 | A show never wears a film's picture: art keys shows apart from films | `done` | laptop | crew/122-a-show-never-wears-a-films-picture *(gone)* |
 
 ## Waiting on you
 
@@ -143,7 +146,6 @@ Task files are the source of truth; this is the glance view.
 - **088 The film page shows "Part of <franchise>" with what you have seen and what the servers lack** — `review` on `crew/088-part-of-a-franchise`, round 1/2
 - **089 The film page's Server button opens the board's glass server picker** — `review` on `crew/089-the-server-picker`, round 1/2
 - **092 Blue on a show opens the board's recap picker** — `review` on `crew/092-the-recap-picker`, round 1/2
-- **095 Home is Home and Discover in one page, built from config** — `building` on `crew/095-home-is-home-and-discover`
 - **100 browse.ts splits out search and Continue watching select mode, with no change in behaviour** — `review` on `crew/100-browse-splits-search-and-deck-select`, round 1/2
 - **108 Movies and TV draw their saved rows first on a cold start, with nothing popping in** — `review` on `crew/108-movies-and-tv-start-without-a-pop`, round 1/2
 - **054 The yellow key goes straight to Kids** — `approved` on `crew/054-yellow-goes-to-kids`, round 1/2
@@ -165,3 +167,4 @@ Task files are the source of truth; this is the glance view.
 - **118 Each person's profile page: Your shows and Picked for you** — `approved` on `crew/118-a-profile-page`
 - **119 The Profile colours page, from its board** — `approved` on `crew/119-profile-colours`
 - **120 With a PIN set, leaving Kids asks for it** — `approved` on `crew/120-the-kids-lock`
+- **123 Home matches its board: no search bar, and a test that fails on any difference** — `approved`

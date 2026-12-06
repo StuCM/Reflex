@@ -1,7 +1,7 @@
 ---
 id: 108
 slug: movies-and-tv-start-without-a-pop
-status: review
+status: done
 branch: crew/108-movies-and-tv-start-without-a-pop
 model: sonnet
 env: laptop

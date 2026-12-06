@@ -56,7 +56,8 @@
       "Hero - This should contain a cache so that images are drawn quicker",
       "The cold start causes a delay and a pop of the titles which is not ideal",
       "Yes, JSON per page",
-      "Yes, preload known ones"
+      "Yes, preload known ones",
+      "Yes, architecture first (2026-12-06: nav stack, shared hero on film and series pages, Kids/Collections/Servers from config, before the Kids and Profiles group)"
     ],
     "exploring": [
       "make this configurable for a user so they can move stuff round add rows etc. Not for now"
@@ -71,13 +72,18 @@
     "108",
     "102",
     "095",
-    "096",
+    "122",
+    "121",
+    "123",
+    "124",
+    "125",
     "103",
+    "105",
+    "106",
+    "096",
     "097",
     "098",
-    "104",
-    "105",
-    "106"
+    "104"
   ],
   "challenge": {
     "verdict": "QUESTION",
@@ -86,13 +92,13 @@
         "q": "102: drop the 6-Image LRU (Chromium 53 holds bytes not decoded bitmaps; the browser cache already covers returns) and preload only neighbours whose art is already held?",
         "evidence": "masthead.ts:46-47,56,76,79-82; art.ts:171-174",
         "if": "102 step 2 and DoD change",
-        "answer": "Stuart: \"Yes, preload known ones\" — no cache class; preload held neighbours after rest."
+        "answer": "Stuart: \"Yes, preload known ones\" \u2014 no cache class; preload held neighbours after rest."
       },
       {
         "q": "Split 094 (pagedefs+rowFetch / row ids / cold start); sources added when first used",
         "evidence": "094 scope; browse.ts:1048,1144,1260",
         "if": "094, 107, 108",
-        "answer": "Orchestrator: split — 094, 107 (row ids), 108 (cold start); rowFetch grows per task, 098 retires the last loader."
+        "answer": "Orchestrator: split \u2014 094, 107 (row ids), 108 (cold start); rowFetch grows per task, 098 retires the last loader."
       },
       {
         "q": "103: screens only, with leave() and refresh on return",

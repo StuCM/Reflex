@@ -1,7 +1,7 @@
 ---
 id: 086
 slug: the-film-and-series-pages-wear-v2
-status: review
+status: done
 branch: crew/086-the-film-and-series-pages-wear-v2
 model: sonnet
 env: laptop
