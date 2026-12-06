@@ -37,6 +37,7 @@ const FILMS = 400;
    several areas depend on the app being left where the one before it left it. */
 const AREAS = [
   'link',
+  'boards',
   'browse',
   'show',
   'recaps',
