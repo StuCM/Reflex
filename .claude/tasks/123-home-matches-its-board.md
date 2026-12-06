@@ -15,6 +15,9 @@ files:
   - src/app.ts
   - dev/smoke/boards.js
   - dev/boards/allowed.json
+  - css/screens.css
+  - src/core/ui.ts
+  - src/view/hud.ts
   - dev/smoke.js
   - dev/smoke/browse.js
   - dev/smoke/deck.js
@@ -79,6 +82,13 @@ differences with reasons — those, and only those, may be allowed.
   rather than blocking.
 - Commits: conventional, no Co-Authored-By or attribution footer (the hook rejects them). Format only the hunks you
   changed. The naming lint bans `def`/`ctx`.
+
+## Orchestrator, after block (2026-12-06)
+`#debug` is a diagnostic, not part of any board: it is hidden unless the tuning panel is open (a class toggled by the
+panel, the rule in `css/screens.css`), so it is still there for measuring on the TV. No `allowed.json` entry for it.
+The full-screen backdrop is Stuart's earlier call (the hero picture came back, glows hidden behind it) — leave it, and
+say in the area's table that the collector cannot tell it from the board's gradient. The tab-bar entry quoting 095's
+second-block acceptance stands.
 
 ## Definition of done
 - [ ] Home shows no search bar; Up from the first row opens the menu; search still opens from the menu tile and RED (smoke).
