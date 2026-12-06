@@ -1,7 +1,7 @@
 ---
 id: 066
 slug: a-key-press-restyles-only-what-moved
-status: review
+status: done
 branch: crew/066-a-key-press-restyles-only-what-moved
 model: sonnet
 env: laptop

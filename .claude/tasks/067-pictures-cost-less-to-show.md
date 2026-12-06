@@ -1,7 +1,7 @@
 ---
 id: 067
 slug: pictures-cost-less-to-show
-status: review
+status: done
 branch: crew/067-pictures-cost-less-to-show
 model: sonnet
 env: laptop

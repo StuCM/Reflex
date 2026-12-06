@@ -1,7 +1,7 @@
 ---
 id: 088
 slug: part-of-a-franchise
-status: review
+status: done
 branch: crew/088-part-of-a-franchise
 model: sonnet
 env: laptop
