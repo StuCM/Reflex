@@ -15,6 +15,7 @@ files:
   - src/data/rowsources.ts
   - src/data/discovery.ts
   - src/api/tmdb.ts
+  - test/tmdb.test.ts
   - dev/mock-tmdb.js
   - dev/smoke.js
   - dev/smoke/browse.js
