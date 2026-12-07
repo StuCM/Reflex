@@ -338,6 +338,14 @@ function create(opts) {
      film 0's. Both are on every TV list, then shows nobody holds. */
   const held = [library.makeShow(0), library.makeShow(1)];
 
+  /* Today's trending is mostly new releases: two in three have too few votes for any floor. */
+  function fresh(page) {
+    page.results.forEach(function (r, i) {
+      if (i % 3) r.vote_count = 3;
+    });
+    return page;
+  }
+
   function tvResults(seed, page) {
     const p = page || 1;
     const out = [];
@@ -475,7 +483,7 @@ function create(opts) {
     if (p === '/trending/tv/day') {
       const day = tvResults(0, Number(query.page || 1));
       day.results.reverse();
-      json(res, day);
+      json(res, fresh(day));
       return true;
     }
     m = p.match(/^\/tv\/(\d+)\/recommendations$/);
@@ -522,7 +530,7 @@ function create(opts) {
       return true;
     }
     if (p === '/trending/movie/day') {
-      json(res, results(1, Number(query.page || 1)));
+      json(res, fresh(results(1, Number(query.page || 1))));
       return true;
     }
     if (p === '/trending/movie/week') {

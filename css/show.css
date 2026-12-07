@@ -51,7 +51,7 @@
 }
 
 /* ---- the season bar ----
-   "Season N" while they fit, bare numbers once there are many. The row slides
+   "Season N", however many there are. The row slides
    inside its window so the shown season is always in the bar. */
 
 #sh-seasons {
@@ -69,16 +69,13 @@
   -webkit-transition: -webkit-transform var(--t-quick) var(--ease);
   transition: transform var(--t-quick) var(--ease);
 }
-.sh-season, .sh-season-word, .sh-season-arrow { -webkit-flex: none; flex: none; margin-right: 36px; }
+.sh-season, .sh-season-arrow { -webkit-flex: none; flex: none; margin-right: 36px; }
 .sh-season {
   padding-bottom: 6px; border-bottom: 3px solid transparent;
   font-family: var(--font-title); font-size: 32px; font-weight: 600; line-height: normal;
   color: rgba(255, 255, 255, .42);
 }
 .sh-season.cur { font-size: 40px; color: #fff; border-bottom: 4px solid var(--ac); }
-#sh-seasons.many .sh-season { font-size: 30px; }
-#sh-seasons.many .sh-season.cur { font-size: 40px; border-bottom-width: 3px; }
-.sh-season-word { font-size: 26px; color: rgba(255, 255, 255, .6); }
 .sh-season-arrow { display: none; width: 30px; height: 30px; color: rgba(255, 255, 255, .7); }
 .sh-season-arrow svg { display: block; width: 30px; height: 30px; }
 #show.at-seasons .sh-season-arrow { display: block; }
