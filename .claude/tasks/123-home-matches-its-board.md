@@ -1,7 +1,7 @@
 ---
 id: 123
 slug: home-matches-its-board
-status: approved
+status: done
 model: opus
 env: laptop
 work: v2-page-component
@@ -32,6 +32,11 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+blocked-by: worker
+gate: pass
+gateSha: 174e0807e1c59d0fe3b6fecb3c67e3c5f752cc64
+gateAt: 2026-12-07T17:07:12.840Z
+rounds: 2
 ---
 
 # Home matches its board: no search bar, and a test that fails on any difference
@@ -99,7 +104,66 @@ second-block acceptance stands.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+- Round 1 (gate on 690ac84, smoke 210/210): **CHANGES** from crew-reviewer. (1) matching was not one-to-one, so a
+  stacked duplicate passed; (2) everything non-text inside a poster was dropped on both sides, so an extra badge
+  passed; (3) the tab allowance excused any box in its band. Advice: cap the continuation. All four taken, folded into
+  the test commit: one-to-one pairing (a continuation matches the run's last without consuming it; screen-sized
+  pictures fold to one backdrop); inside a poster only the board's boxes are placeholder art — the app's are
+  compared, bar a ≤8px bar on the bottom edge (progress, which is data); the allowance now names the app labels
+  (`.tab`, `.tab.on`) and a count of 6; a continuation is one stride only. Proved with temporary injections
+  (reverted): a duplicate poster img stacked on the focused tile, a 48px badge inside it, and a chip in the tab band
+  each fail (`123-twin.log`, `123-inject.log`). Parent and 10px-shift proofs re-run on the revised area and still
+  fail as before.
+- Round 2 (gate on 174e080, smoke 210/210): **PASS** from crew-reviewer. Advice, not taken (each reopens the gate
+  for a narrow case): a continuation matches without consuming, so a second picture stacked on the edge-of-screen 9th
+  poster would pass; `count` limits only the app side of an allowance.
 
 ## Worker notes
+Built (2026-12-06), one line per file:
+- `index.html`, `css/browse.css` — `#home-search` and its styles gone.
+- `src/screen/browse.ts` — the bar's focus stop gone (`onBar`, `barKey`); Up from Home's first row opens the menu again.
+- `dev/smoke/discovery.js` — the bar step replaced by "Up from the first row opens the menu, and Down comes back to it".
+  Search from the menu tile and RED is already covered by `shell` ("Search opens search") and `search` (F1), unchanged.
+- `dev/smoke.js` — `openMenu` is one Up again; `boards` registered after `link`.
+- `dev/smoke/boards.js` — new area. Board and app each opened in their own page of the smoke's browser at 1920×1080
+  (so the area neither needs nor disturbs the main page's state); boxes collected page-side (text / picture / fill),
+  clipped to overflow ancestors and the screen. Rules, each in the file: the app's texts take the board's words where
+  a board text sits at the same left/right and top/bottom, so flow after a title is placed after the same title; a
+  text's lines its own overflow hides are dropped (the 2-line synopsis clamp); inside a sub-screen picture only text
+  counts (board posters are drawn shapes, the app's are photos; this also drops the progress bar — 095's discovery
+  step still measures it); a picture past the end of an equal-stride run continues it (the board samples 8 posters,
+  the app draws a 9th at the edge). Board's React comes from unpkg once, cached in `$TMPDIR/reflex-boards`; Google
+  Fonts are answered with the app's own `css/base.css` faces. Counts printed and asserted non-trivial (board ≥ 20
+  boxes and ≥ 10 texts, app ≥ 20). `PAGES` is the one list a second page joins.
+- `dev/boards/allowed.json` — one entry: the tab bar band (Discover gone, so the bar recentres), reason quoted from
+  095's "Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes)". None of 095's seven
+  "defaults" needed an entry: none of them shows on Home's first screen at rest except the eyebrow/OK chip text, which
+  are words, not geometry.
+
+Proofs (logs in the scratchpad, `123-parent.log`, `123-shift.log`):
+- Parent code (index.html, css/browse.css, src/screen/browse.ts restored from 679dc4b): FAIL, naming
+  `extra: app fill #home-search at [96, 150, 1100, 63]`, its svg at [96, 152, 40, 40] and
+  `#home-search-text "Search, or describe what you fancy"` at [158, 150, 609, 44].
+- Deliberate 10px shift (`margin-top: 10px` on the third tray tile's `.tile-inner`, reverted): FAIL,
+  `misplaced: app picture img at [534, 785, 176, 264], board picture div at [534, 775, 176, 264]`.
+
+Differences the comparison found that are NOT excused and not mine to fix:
+1. `#debug` — the app's debug line (`src/core/ui.ts`, styled in `css/screens.css`), drawn at [96, 1050, ~330, 21]
+   under the tray on Home, on the TV as well as the laptop. Combo has nothing there. `css/screens.css` is not in
+   `files:`, and hiding the debug line is a decision, so the area fails on it today — the only difference left.
+Gate (2026-12-06, on 5a1f41c): verify fails 209/210 — every other check and smoke step green; the one failure is
+the boards step, on `extra: app text #debug` alone. Blocked rather than excuse it or hide it outside `files:`.
+After the orchestrator's unblock: `src/view/hud.ts` toggles `body.tuning` with the panel and `css/screens.css` hides
+`#debug` without it (`690ac84`); `dev/smoke/shell.js`'s Blue step now asserts the line is 0 tall before F6 and 22
+tall after. No allowed.json entry added. The backdrop limit is a comment on Home's entry in `PAGES`.
+`npm run smoke -- boards shell`: 38/38.
+2. Not caught by geometry, observed: the app draws the focused title's backdrop full screen; Combo has no backdrop
+   picture, only its theme gradient. Both are full-screen pictures, so the comparison treats them as the same box.
 
 ## Graph writes proposed
+- Pattern: comparing a running page with a design board by geometry needs the board's words copied into the app's
+  text first (anything placed after a title moves with the title's width), text lines clipped by their own overflow
+  (clamps), and one-to-one pairing — otherwise a stacked duplicate passes. Board posters are drawn shapes, so their
+  inner boxes are placeholder art; the app's must still be compared.
+- Gotcha: the dc boards' support.js loads React from unpkg; a smoke step can cache it once via Playwright `route`
+  and answer Google Fonts with the app's own @font-face so both sides are set in the same faces.
