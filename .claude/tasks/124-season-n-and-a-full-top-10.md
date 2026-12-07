@@ -14,6 +14,7 @@ files:
   - src/screen/browse.ts
   - src/data/rowsources.ts
   - src/data/discovery.ts
+  - src/api/tmdb.ts
   - dev/mock-tmdb.js
   - dev/smoke.js
   - dev/smoke/browse.js
@@ -70,6 +71,13 @@ Base `feat/v2`, after 123 (shares smoke files and browse.ts).
 - Any new TMDB path must be answered by `dev/mock-tmdb.js`.
 - Smoke areas find rows, buttons and labels by position or text; every `dev/smoke*.js` is in `files:` — fix such steps rather than blocking.
 - Commits: conventional, no Co-Authored-By or attribution footer (the hook rejects them). Format only the hunks you changed. The naming lint bans `def`/`ctx`.
+
+## Orchestrator, after block (2026-12-07)
+Cause found by the worker: `api/tmdb.ts` `trending()` → `paged()`/`films()` drops results under `MIN_VOTES` (500)
+via `goodEnough`; today's trending is mostly new releases, so ~6 of 20 survive. Fix: trending takes no vote floor
+(it is TMDB's own ranking). Other rows keep theirs. `src/api/tmdb.ts` added to `files:`. The smoke step must make
+`dev/mock-tmdb.js` answer `/trending/{movie,tv}/day` with a mix of low-vote titles so it fails on the old code, and
+must leave focus where later steps expect it.
 
 ## Definition of done
 - [ ] Every season on the series page reads "Season N", including shows with more than 6 seasons (smoke, failing on the old code).
