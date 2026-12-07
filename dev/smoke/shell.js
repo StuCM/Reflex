@@ -255,20 +255,33 @@ module.exports = function (h) {
     })
 
     .then(function () {
-      return step('Blue shows the panel with live numbers', function () {
-        return press('F6')
-          .then(function () {
-            return waitFor(
-              '/fps [1-9]/.test(document.getElementById("hud").textContent)',
-              'a non-zero fps',
-              5000,
-            );
-          })
-          .then(hudText)
-          .then(function (text) {
-            assertEqual(/1 hero 150/.test(text), true, 'hero default 150 ms in in ' + text);
-          });
-      });
+      const debugHeight = () =>
+        page.evaluate('document.getElementById("debug").getBoundingClientRect().height');
+      return step(
+        'Blue shows the panel with live numbers, and the debug line with it',
+        function () {
+          return debugHeight()
+            .then(function (height) {
+              assertEqual(height, 0, 'the debug line hidden without the panel');
+              return press('F6');
+            })
+            .then(debugHeight)
+            .then(function (height) {
+              assertEqual(height, 22, 'the debug line shown with the panel');
+            })
+            .then(function () {
+              return waitFor(
+                '/fps [1-9]/.test(document.getElementById("hud").textContent)',
+                'a non-zero fps',
+                5000,
+              );
+            })
+            .then(hudText)
+            .then(function (text) {
+              assertEqual(/1 hero 150/.test(text), true, 'hero default 150 ms in in ' + text);
+            });
+        },
+      );
     })
 
     .then(function () {

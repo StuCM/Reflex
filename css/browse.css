@@ -301,19 +301,3 @@
 .pp-name { font-size: 44px; font-weight: 300; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pp-bio, .pp-count { margin-top: 6px; font-size: 26px; line-height: 1.4; color: var(--dim); }
 .pp-bio { max-height: 110px; overflow: hidden; }
-
-/* ---- Home's search bar (Discover.dc.html): a focus stop above the first row ---- */
-#home-search {
-  display: none; position: absolute; top: 150px; left: 96px; width: 1100px;
-  -webkit-align-items: center; align-items: center;
-  padding-bottom: 16px; border-bottom: 3px solid rgba(255, 255, 255, .22);
-  color: rgba(255, 255, 255, .45);
-  -webkit-transition: opacity var(--t-menu) var(--ease);
-  transition: opacity var(--t-menu) var(--ease);
-}
-#browse.home #home-search { display: -webkit-flex; display: flex; }
-#browse.menu #home-search { opacity: 0; }
-#home-search svg { -webkit-flex: none; flex: none; margin-right: 22px; }
-#home-search-text { font-size: 36px; font-weight: 600; }
-#home-search.on { border-bottom-color: var(--ac); }
-#home-search.on svg { color: #fff; }

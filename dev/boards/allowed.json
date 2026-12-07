@@ -1,0 +1,10 @@
+[
+  {
+    "board": "Combo.dc.html",
+    "what": "the tab labels and the underline under Home",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  }
+]

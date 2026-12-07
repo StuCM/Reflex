@@ -37,6 +37,7 @@ const FILMS = 400;
    several areas depend on the app being left where the one before it left it. */
 const AREAS = [
   'link',
+  'boards',
   'browse',
   'show',
   'recaps',
@@ -654,14 +655,8 @@ function drive(page, titles, port) {
     );
   }
 
-  /* Up into the top menu from a first row; Home's search bar is one stop on the way (095). */
-  async function openMenu() {
-    await press('ArrowUp');
-    if (await menuIsOpen()) return;
-    const onBar = await page.evaluate(
-      'document.getElementById("home-search").classList.contains("on")',
-    );
-    if (onBar) await press('ArrowUp');
+  function openMenu() {
+    return press('ArrowUp');
   }
 
   /* Up to the first row. Up on the first row opens the top menu, so shut it. */

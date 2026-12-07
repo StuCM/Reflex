@@ -1,8 +1,8 @@
 'use strict';
 /* Home: Discover's rows folded into it (095). Its rows in Stuart's order from
-   src/pages/home.json, the Combo hero over one tray, the search bar as a focus
-   stop, New trailers as 16:9 cards that play, and TMDB titles asking the
-   servers only when one is actually rested on or opened. */
+   src/pages/home.json, the Combo hero over one tray, New trailers as 16:9
+   cards that play, and TMDB titles asking the servers only when one is
+   actually rested on or opened. */
 module.exports = function (h) {
   const makeShow = require('../library').makeShow;
   const { shot, press, waitFor, step, backToLibrary, page, pictures, actionRow, trailerLengths } =
@@ -321,78 +321,14 @@ module.exports = function (h) {
 
     .then(function () {
       return step(
-        "the search bar is Discover's, and a focus stop between the first row and the menu",
+        'Up from the first row opens the menu, and Down comes back to it',
         async function () {
           await h.topRow();
-          const bar = function () {
-            return page.evaluate(function () {
-              const el = document.getElementById('home-search');
-              const b = el.getBoundingClientRect();
-              const icon = el.querySelector('svg').getBoundingClientRect();
-              const text = document.getElementById('home-search-text');
-              const t = text.getBoundingClientRect();
-              const s = getComputedStyle(el);
-              return {
-                on: el.classList.contains('on'),
-                box: [b.left, b.top, b.width, b.height].map(Math.round),
-                line: s.borderBottomWidth + ' ' + s.borderBottomStyle + ' ' + s.borderBottomColor,
-                icon: [icon.left, icon.top, icon.width, icon.height].map(Math.round),
-                iconColor: getComputedStyle(el.querySelector('svg')).color,
-                text: [Math.round(t.left), Math.round(t.top)].concat(
-                  getComputedStyle(text).fontSize,
-                  getComputedStyle(text).fontWeight,
-                  getComputedStyle(text).color,
-                  text.textContent,
-                ),
-              };
-            });
-          };
-          const rest = await bar();
-          same(rest.on, false, 'the bar at rest');
-          same(rest.box, [96, 150, 1100, 63], 'bar rect');
-          same(rest.line, '3px solid rgba(255, 255, 255, 0.22)', 'bar line');
-          same(rest.icon, [96, 152, 40, 40], 'bar icon');
-          same(
-            rest.text,
-            [
-              158,
-              150,
-              '36px',
-              '600',
-              'rgba(255, 255, 255, 0.45)',
-              'Search, or describe what you fancy',
-            ],
-            'bar text',
-          );
-
+          same(await h.menuIsOpen(), false, 'the menu at rest');
           await press('ArrowUp');
-          const focused = await bar();
-          same(focused.on, true, 'Up from the first row focuses the bar');
-          same(focused.line, '3px solid rgb(244, 200, 182)', 'the focused line');
-          same(focused.iconColor, 'rgb(255, 255, 255)', 'the focused icon');
-          same(await h.menuIsOpen(), false, 'the menu stays shut');
-
-          await press('Enter');
-          await waitFor(
-            '!document.getElementById("search").classList.contains("hidden")',
-            'OK on the bar to open search',
-          );
-          await press('Escape');
-          await waitFor(
-            '!document.getElementById("browse").classList.contains("hidden")',
-            'back on Home',
-          );
-
-          await h.topRow();
-          await press('ArrowUp');
-          await press('ArrowUp');
-          same(await h.menuIsOpen(), true, 'Up from the bar opens the menu');
+          same(await h.menuIsOpen(), true, 'Up from the first row opens the menu');
           await press('ArrowDown');
           same(await h.menuIsOpen(), false, 'Down closes it');
-
-          await press('ArrowUp');
-          await press('ArrowDown');
-          same((await bar()).on, false, 'Down from the bar leaves it');
           same(await focusedRow(), 'watching', 'and lands on the first row');
         },
       );
