@@ -1,7 +1,7 @@
 ---
 id: 124
 slug: season-n-and-a-full-top-10
-status: approved
+status: done
 model: sonnet
 env: laptop
 work: v2-page-component
@@ -15,7 +15,6 @@ files:
   - src/data/rowsources.ts
   - src/data/discovery.ts
   - src/api/tmdb.ts
-  - test/tmdb.test.ts
   - dev/mock-tmdb.js
   - dev/smoke.js
   - dev/smoke/browse.js
@@ -31,6 +30,12 @@ files:
   - dev/smoke/sections.js
   - dev/smoke/shell.js
   - dev/smoke/show.js
+  - test/tmdb.test.ts
+blocked-by: worker
+gate: pass
+gateSha: a7b55602ec355a2f1c2cd7dcc4fb7c3bd8080fa6
+gateAt: 2026-12-07T17:42:45.726Z
+rounds: 1
 ---
 
 # Seasons read "Season N" always, and the Top 10 shows ten
@@ -88,7 +93,12 @@ must leave focus where later steps expect it.
 - [ ] commits follow the convention (the hook enforces it)
 
 ## Review rounds
+Round 1 (a7b5560): PASS, no advice.
 
 ## Worker notes
+Top 10 cause: `tmdb.trending()` went through `paged()`/`films()`, which drop results under `MIN_VOTES` (500). Today's trending is mostly new releases, so about 6 of 20 survived. Fix: trending passes minVotes 0; other rows keep the floor.
+Seasons: every label is `seasonName()`; the `many` class, `MANY_SEASONS`, the Season word and its CSS are removed.
+Smoke: the mock's trending/day gives two in three titles 3 votes; new Movies and TV steps walk to rank 10 and restore focus. With tmdb.ts reverted they fail (numeral "4"). The 14-season step in show.js asserts "Season 1".."Season 14" and fails on the old bare numbers.
+Spec: files: lacked src/api/tmdb.ts and test/tmdb.test.ts; both added by the orchestrator.
 
 ## Graph writes proposed
