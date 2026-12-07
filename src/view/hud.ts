@@ -164,6 +164,7 @@ export function toggle(): void {
   if (!panel) return;
   running = !running;
   panel.classList.toggle('hidden', !running);
+  document.body.classList.toggle('tuning', running);
   if (!running) return;
   resetStats();
   lastFrame = 0;
