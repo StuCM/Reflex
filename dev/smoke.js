@@ -37,7 +37,6 @@ const FILMS = 400;
    several areas depend on the app being left where the one before it left it. */
 const AREAS = [
   'link',
-  'boards',
   'browse',
   'show',
   'recaps',
@@ -50,6 +49,8 @@ const AREAS = [
   'deck',
   'shell',
   'movies',
+  /* Last: it walks every page, and the areas above count first visits and cold caches. */
+  'boards',
 ];
 
 const args = process.argv.slice(2);
