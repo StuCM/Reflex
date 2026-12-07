@@ -35,7 +35,6 @@ const metaElement = must('sh-meta');
 const pillElement = must('sh-pill');
 const summaryElement = must('sh-summary');
 const legendElement = must('sh-legend');
-const seasonsBar = must('sh-seasons');
 const seasonsWindow = must('sh-seasons-window');
 const seasonsElement = must('sh-seasons-row');
 const countAtElement = must('sh-count-at');
@@ -65,8 +64,6 @@ const CARD_STRIDE = 412;
 const FOCUS_SLOT = 3;
 /** Whole cards on screen with the focused one at 440. */
 const CARDS_VISIBLE = 4;
-/** More seasons than this and the bar names them by number alone. */
-const MANY_SEASONS = 6;
 /** Unstarted episodes past the next one hide their titles. Settings will own it. */
 const HIDE_TITLES = true;
 /** A returning show that aired within this many days wears "New season". */
@@ -325,12 +322,9 @@ function paintCount(): void {
 /* ---------- the season bar ---------- */
 
 function renderSeasons(): void {
-  const many = seasons.length > MANY_SEASONS;
-  seasonsBar.classList.toggle('many', many);
   viewElement.classList.toggle('at-seasons', zone === 'seasons');
   const items = seasons.map((season, at) => {
-    const label = many ? String(season.index ?? at + 1) : seasonName(season, at);
-    const item = span(`sh-season${at === seasonIndex ? ' cur' : ''}`, label);
+    const item = span(`sh-season${at === seasonIndex ? ' cur' : ''}`, seasonName(season, at));
     item.classList.toggle('on', zone === 'seasons' && at === seasonIndex);
     return item;
   });
@@ -338,7 +332,7 @@ function renderSeasons(): void {
   const right = span('sh-season-arrow');
   put(left, arrowLeft.cloneNode(true));
   put(right, arrowRight.cloneNode(true));
-  fill(seasonsElement, many ? span('sh-season-word', 'Season') : null, left, ...items, right);
+  fill(seasonsElement, left, ...items, right);
   slideSeasons();
 }
 

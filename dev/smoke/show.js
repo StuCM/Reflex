@@ -1273,6 +1273,12 @@ module.exports = function (h) {
                 );
               })
               .then(function () {
+                return waitFor(
+                  'Array.prototype.every.call(document.querySelectorAll(".sh-season"), function (c, i) { return c.textContent === "Season " + (i + 1); })',
+                  'fourteen seasons each named Season N',
+                );
+              })
+              .then(function () {
                 return page.evaluate(function () {
                   const chips = document.querySelectorAll('.sh-season');
                   /* By the middle: the shown one is larger, and the bar centres them. */
@@ -1623,7 +1629,7 @@ module.exports = function (h) {
       })
 
       .then(function () {
-        return step('many seasons are bare numbers, and asked for once they settle', function () {
+        return step('many seasons all read Season N, and asked for once they settle', function () {
           const long = buildLibrary({ films: h.FILMS }).shows.find(
             (show) => show.seasons.length === 14,
           );
@@ -1639,27 +1645,20 @@ module.exports = function (h) {
             .then(settle)
             .then(board)
             .then(function (b) {
-              same(b.many, true, 'the bar in its many state');
-              same(b.word.text, 'Season', "the bar's word");
-              same(b.word.size, '26px', 'word size');
-              same(b.word.color, 'rgba(255, 255, 255, 0.6)', 'word colour');
-              same(b.word.box.left, 96, 'word left');
               const arrow = b.arrows.find((one) => one.shown);
-              same(arrow.box.left - b.word.box.right, 36, 'word to arrow');
               same(b.seasons[0].box.left - arrow.box.right, 36, 'arrow to season');
               same(
                 b.seasons.map((one) => one.text).join(','),
-                '1,2,3,4,5,6,7,8,9,10,11,12,13,14',
+                Array.from({ length: 14 }, (_, at) => 'Season ' + (at + 1)).join(','),
                 'the seasons',
               );
               b.seasons.forEach(function (one, at) {
                 if (one.cur) {
                   same(one.size, '40px', 'shown season size');
-                  same(one.border, '3px ' + ACCENT, 'shown season underline');
-                  same(one.box.height, 60, 'shown season height');
+                  same(one.border, '4px ' + ACCENT, 'shown season underline');
                   same(b.window.box.bottom >= one.box.bottom, true, 'the underline inside the bar');
                 } else {
-                  same(one.size, '30px', 'season ' + at + ' size');
+                  same(one.size, '32px', 'season ' + at + ' size');
                 }
                 if (at) same(one.box.left - b.seasons[at - 1].box.right, 36, 'gap ' + at);
               });
@@ -2319,7 +2318,6 @@ module.exports = function (h) {
       const view = document.getElementById('show');
       return {
         atSeasons: view.classList.contains('at-seasons'),
-        many: document.getElementById('sh-seasons').classList.contains('many'),
         head: {
           eyebrow: one('#sh-eyebrow'),
           title: one('#sh-title'),
@@ -2335,7 +2333,6 @@ module.exports = function (h) {
         }),
         bar: one('#sh-seasons'),
         window: one('#sh-seasons-window'),
-        word: one('.sh-season-word'),
         arrows: all('.sh-season-arrow'),
         seasons: Array.prototype.map.call(document.querySelectorAll('.sh-season'), function (el) {
           return Object.assign(info(el), { cur: el.classList.contains('cur') });
