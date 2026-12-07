@@ -75,7 +75,7 @@ export async function trending(
   media: Media = 'movie',
   window: 'day' | 'week' = 'week',
 ): Promise<TmdbPage> {
-  return paged(await get(`/trending/${media}/${window}`, { page }), media);
+  return paged(await get(`/trending/${media}/${window}`, { page }), media, 0);
 }
 
 /** What is on a streaming service in this region; `newest` sorts by release date, released so far. */

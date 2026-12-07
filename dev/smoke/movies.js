@@ -324,6 +324,36 @@ module.exports = function (h) {
     })
 
     .then(function () {
+      return step('the TV Top 10 is walked by ▶ to rank 10', async function () {
+        await h.topRow();
+        await press('ArrowDown');
+        await press('ArrowRight', 9);
+        const rank = await page.evaluate(
+          'document.querySelector("#rows .row.on .tile.on .tile-rank").textContent',
+        );
+        assertEqual(rank, '10', 'the numeral on the focused tile');
+        await press('ArrowLeft', 9);
+        await h.topRow();
+      });
+    })
+
+    .then(function () {
+      return step('the Movies Top 10 is walked by ▶ to rank 10', async function () {
+        await openTile('Movies');
+        await waitForRows('Top 10 today');
+        await h.topRow();
+        await press('ArrowDown');
+        await press('ArrowRight', 9);
+        const rank = await page.evaluate(
+          'document.querySelector("#rows .row.on .tile.on .tile-rank").textContent',
+        );
+        assertEqual(rank, '10', 'the numeral on the focused tile');
+        await press('ArrowLeft', 9);
+        await h.topRow();
+      });
+    })
+
+    .then(function () {
       return step(
         'Movies draws the board: Trending over a ranked peek, at its rects and styles',
         async function () {

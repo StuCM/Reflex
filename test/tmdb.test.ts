@@ -230,7 +230,7 @@ test('catalogue dispatch and the vote floor', () => {
             { title: 'no id', vote_count: 9000 },
           ],
         };
-        return fetched({ kind: 'trending' }).then(function (got) {
+        return fetched({ kind: 'genre', id: 878 }).then(function (got) {
           assert.strictEqual(
             got.films
               .map(function (f) {
@@ -239,6 +239,20 @@ test('catalogue dispatch and the vote floor', () => {
               .join(','),
             '2',
             'only titles over the vote floor, and only ones with an id',
+          );
+        });
+      })
+
+      .then(function () {
+        return fetched({ kind: 'trending' }).then(function (got) {
+          assert.strictEqual(
+            got.films
+              .map(function (f) {
+                return f.id;
+              })
+              .join(','),
+            '1,2,3',
+            "trending is TMDB's own ranking, so it has no vote floor, but still needs an id",
           );
         });
       })
