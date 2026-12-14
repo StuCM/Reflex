@@ -265,8 +265,8 @@ module.exports = function (h) {
                 .slice(0, 2)
                 .concat(css(byId('mh-title')).fontSize, css(byId('mh-title')).lineHeight),
               meta: rect(byId('mh-meta')).concat(css(byId('mh-meta')).fontSize),
-              ok: rect(byId('mh-ok').querySelector('.mh-chip')),
-              okText: byId('mh-ok').textContent,
+              ok: rect(byId('mh-keys').querySelector('.lg-pill')),
+              okText: byId('mh-keys').querySelector('.lg-item').textContent,
               desc: rect(byId('mh-desc'))
                 .slice(0, 3)
                 .concat(css(byId('mh-desc')).fontSize, css(byId('mh-desc')).lineHeight),
@@ -298,12 +298,8 @@ module.exports = function (h) {
           same(got.eyebrow, [96, 390, '24px', '600', '3px'], 'eyebrow');
           same(got.title, [96, 429, '112px', '112px'], 'title');
           same([got.meta[0], got.meta[1], got.meta[4]], [96, 557, '28px'], 'meta');
-          same(
-            [got.ok[0] - (got.meta[0] + got.meta[2]), got.ok[1], got.ok[3]],
-            [48, 555, 37],
-            'OK chip 48 after the meta',
-          );
-          same(got.okText, 'OKResume', 'the chip on a part-watched film');
+          same([got.ok[0], got.ok[1], got.ok[3]], [1400, 420, 37], 'OK in the key column');
+          same(got.okText, 'OKResume', 'the key on a part-watched film');
           same(got.desc, [96, 602, 780, '30px', '42px'], 'synopsis');
           same(got.focused, [96, 724, 210, 315], 'focused poster');
           same(got.second, [332, 775, 176, 264], 'second poster');

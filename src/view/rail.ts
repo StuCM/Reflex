@@ -6,7 +6,8 @@ import * as art from '../data/art';
 import { trailerCaption } from '../data/discovery';
 import { railSub, railTitle } from '../rules/labels';
 import { itemAt } from '../rules/rows';
-import { div, put } from './dom';
+import { div, put, svg } from './dom';
+import * as glyphs from './glyphs';
 
 /* The pool hangs its bookkeeping on the elements themselves rather than in a
    parallel array. Underscored so nothing mistakes them for DOM properties. */
@@ -274,6 +275,9 @@ function adopt(rowElement: RailRowElement, row: Row, at: number): void {
   rowElement._row = at;
   rowElement._rowRef = row;
   rowElement._label.textContent = row.title;
+  if (row.id === 'trending') {
+    rowElement._label.insertBefore(svg(glyphs.trending), rowElement._label.firstChild);
+  }
   rowElement.setAttribute('data-row', row.id);
   if (row.kind !== 'merge' && row.sub) rowElement._label.setAttribute('data-sub', row.sub);
   else rowElement._label.removeAttribute('data-sub');
