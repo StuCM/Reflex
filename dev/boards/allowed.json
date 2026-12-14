@@ -6,5 +6,157 @@
     "app": [".tab", ".tab.on"],
     "count": 6,
     "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "Combo.dc.html",
+    "what": "OK Resume and Add to list beside the meta: Home draws them in ComboLegend’s key column",
+    "rect": [400, 550, 400, 45],
+    "app": [],
+    "count": 0,
+    "reason": "Stuart, 2026-12-14: \"Home keys: ComboLegend’s key column. OK Resume and Add to list leave the hero’s inline row and sit in the right-hand key column as ComboLegend.dc.html draws it. Combo’s inline buttons and ComboBadge’s none are overruled.\""
+  },
+  {
+    "board": "Combo.dc.html",
+    "what": "Home’s key column, which Combo does not draw",
+    "rect": [1395, 415, 300, 130],
+    "app": [".lg-pill", ".lg-dot.lg-yellow", ".lg-label"],
+    "count": 5,
+    "reason": "Stuart, 2026-12-14: \"Home keys: ComboLegend’s key column. OK Resume and Add to list leave the hero’s inline row and sit in the right-hand key column as ComboLegend.dc.html draws it. Combo’s inline buttons and ComboBadge’s none are overruled.\""
+  },
+  {
+    "board": "ComboBadge.dc.html",
+    "what": "Home’s key column, which ComboBadge does not draw",
+    "rect": [1395, 415, 300, 130],
+    "app": [".lg-pill", ".lg-dot.lg-yellow", ".lg-label"],
+    "count": 5,
+    "reason": "Stuart, 2026-12-14: \"Home keys: ComboLegend’s key column. OK Resume and Add to list leave the hero’s inline row and sit in the right-hand key column as ComboLegend.dc.html draws it. Combo’s inline buttons and ComboBadge’s none are overruled.\""
+  },
+  {
+    "board": "ComboLegend.dc.html",
+    "what": "the column holds only OK and Add to list, stacked from the top: no Watchlist, Mark watched or Search, so Add to list takes Watchlist’s place",
+    "rect": [1400, 465, 300, 200],
+    "app": [],
+    "count": 0,
+    "reason": "Stuart, 2026-12-14, on the five-key column: \"just show what is necessary\". Home’s column shows only the keys that do something there (OK, and Add to list), with no gaps."
+  },
+  {
+    "board": "ComboLegend.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "ComboBadge.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "Movies.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "MoviesHot.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "TvTrending.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "TvNext.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "MovieDetail.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "MovieFranchise.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "MovieServer.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "Series.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "SeriesSeason.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "SeriesRecap.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "SeriesCast.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "SeriesActor.dc.html",
+    "what": "the tab labels and the underline under the current tab",
+    "rect": [540, 50, 840, 60],
+    "app": [".tab", ".tab.on"],
+    "count": 6,
+    "reason": "095, orchestrator after second block: \"Accepted: the tab bar keeps Home, Movies, TV, Kids, Collections (only Discover goes).\" Without Discover the bar recentres, so every label moves."
+  },
+  {
+    "board": "ComboMenu.dc.html",
+    "what": "the menu tiles: Home, Movies, TV, Collections, Kids, Search, Settings, Servers, opening on Home, where the board has Discover and Streaming and no Home or Servers",
+    "rect": [90, 215, 1560, 230],
+    "app": [".mb-tile.on", ".mb-tile", ".mb-label"],
+    "count": 6,
+    "reason": "Stuart, on the menu: the board’s tiles plus Home and Servers (\"Add Home\"; \"Should also show the servers\"), and Discover and Streaming gone."
   }
 ]

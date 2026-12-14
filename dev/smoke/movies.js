@@ -376,7 +376,7 @@ module.exports = function (h) {
           nearAll(at.focused, [x, 570, 210, 315], 'the focused poster');
           nearAll(at.rest[0], [x + 216 + 34, 621, 176, 264], 'the poster after it');
           assertEqual(at.rest[1][0] - at.rest[0][0], 216, 'the plain stride');
-          assertEqual(at.titles, 'none', 'the titles under the posters');
+          assertEqual(at.titles, 'block', 'the title on the poster');
           at.peek.slice(0, 4).forEach((r, i) => {
             nearAll(r.poster, [246 + 366 * i, 972, 176, 264], 'ranked poster ' + (i + 1));
             assertEqual(r.rank, String(i + 1), 'ranked numeral ' + (i + 1));

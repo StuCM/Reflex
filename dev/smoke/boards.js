@@ -31,7 +31,7 @@ const PAGES = [
   /* Home's full-screen backdrop (Stuart's call) and Combo's theme gradient are
      both a screen-sized picture here, so this cannot tell one from the other. */
   { name: 'Home', board: 'Combo.dc.html', go: home },
-  { name: 'Home, the legend', board: 'ComboLegend.dc.html', go: home },
+  { name: 'Home, the legend', board: 'ComboLegend.dc.html', go: home, check: keyColumn },
   { name: 'Home, the badge', board: 'ComboBadge.dc.html', go: home },
   {
     name: 'the menu',
@@ -42,9 +42,14 @@ const PAGES = [
       await h.waitFor('document.getElementById("browse").classList.contains("menu")', 'the menu');
     },
   },
-  { name: 'Movies', board: 'Movies.dc.html', go: (h) => tile(h, 'Movies', 0) },
+  {
+    name: 'Movies',
+    board: 'Movies.dc.html',
+    go: (h) => tile(h, 'Movies', 0),
+    check: trending,
+  },
   { name: 'Movies, Top 10', board: 'MoviesHot.dc.html', go: (h) => tile(h, 'Movies', 1) },
-  { name: 'TV', board: 'TvTrending.dc.html', go: (h) => tile(h, 'TV', 0) },
+  { name: 'TV', board: 'TvTrending.dc.html', go: (h) => tile(h, 'TV', 0), check: trending },
   { name: 'TV, Top 10', board: 'TvNext.dc.html', go: (h) => tile(h, 'TV', 1) },
   { name: 'a film', board: 'MovieDetail.dc.html', go: saga },
   {
@@ -68,6 +73,7 @@ const PAGES = [
       await h.openChooser('source');
       return undo;
     },
+    check: behindPicker,
   },
   {
     name: 'a series',
@@ -134,41 +140,6 @@ const PAGES = [
    answer moves each to allowed.json or to a fix task. */
 const PENDING = [
   {
-    board: 'ComboLegend.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
-  },
-  {
-    board: 'ComboLegend.dc.html',
-    what: "ComboLegend moves Home's OK Resume / Add to list out of the masthead into a key column (OK Resume, Watchlist, Add to list, Mark watched, Search); the app follows Combo, which keeps them inline. Which board stands?",
-    rect: [400, 410, 1260, 260],
-    app: ['.mh-chip', '.mh-dot', 'span', '#mh-add'],
-    count: 5,
-  },
-  {
-    board: 'ComboBadge.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
-  },
-  {
-    board: 'ComboBadge.dc.html',
-    what: 'ComboBadge draws no OK Resume / Add to list in the masthead; the app follows Combo, which does. Its + badge sits inside a poster, where this collector compares only text, so it is not checked. Which board stands?',
-    rect: [400, 550, 400, 45],
-    app: ['.mh-chip', '.mh-dot', 'span', '#mh-add'],
-    count: 5,
-  },
-  {
-    board: 'ComboMenu.dc.html',
-    what: "the menu's tiles: the app's are Home, Movies, TV, Collections, Kids, Search, Settings, Servers, opening on Home; the board's are Movies, TV, Collections, Discover, Streaming, Kids, Search, Settings, with the third focused. Sizes and spacing match",
-    rect: [90, 215, 1560, 230],
-    app: ['.mb-tile.on', '.mb-tile', '.mb-label'],
-    count: 6,
-  },
-  {
     board: 'ComboMenu.dc.html',
     what: "a tenth poster peeks in at the right edge under the menu; the board's row stops at eight (data)",
     rect: [1900, 770, 20, 275],
@@ -177,13 +148,6 @@ const PENDING = [
   },
   {
     board: 'Movies.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
-  },
-  {
-    board: 'Movies.dc.html',
     what: "the masthead's line: the mock gives this film no service, so there is no logo or name and the meta, OK Details and Add to list sit left of the board's (data)",
     rect: [90, 305, 900, 55],
     app: ['.mh-chip', '.mh-dot', '#mh-meta', 'span', '#mh-add'],
@@ -191,72 +155,16 @@ const PENDING = [
   },
   {
     board: 'Movies.dc.html',
-    what: 'the row heading: the board has a trending icon before "Trending this week" and the app none; its sub-line ("Updated daily") is drawn by ::after, which this collector cannot see',
-    rect: [90, 515, 500, 50],
-    app: ['.row-label'],
-    count: 1,
-  },
-  {
-    board: 'Movies.dc.html',
-    what: "a ninth poster peeks in at the right edge; the board's row stops at seven (data: the mock's row is longer)",
+    what: "a ninth poster peeks in at the right edge, with its title; the board's row stops at seven (data: the mock's row is longer)",
     rect: [1850, 615, 70, 275],
-    app: ['img'],
-    count: 1,
-  },
-  {
-    board: 'Movies.dc.html',
-    what: "poster titles: the board writes each title on its poster; the app's TMDB rows draw none (a real poster carries its own)",
-    rect: [100, 815, 1500, 60],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'Movies.dc.html',
-    what: "the next row's sub-line is drawn by .row-label::after, which this collector cannot see",
-    rect: [280, 925, 350, 45],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'MoviesHot.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
+    app: ['img', '.tile-title'],
+    count: 2,
   },
   {
     board: 'MoviesHot.dc.html',
     what: "the masthead's line: the mock gives this film no service, so there is no logo or name and the meta, OK Details and Add to list sit left of the board's (data)",
     rect: [90, 305, 900, 55],
     app: ['.mh-chip', '.mh-dot', '#mh-meta', 'span', '#mh-add'],
-    count: 6,
-  },
-  {
-    board: 'MoviesHot.dc.html',
-    what: `the row heading's sub-line ("Most watched in your region") is drawn by ::after, which this collector cannot see`,
-    rect: [280, 515, 350, 45],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'MoviesHot.dc.html',
-    what: "poster titles: the board writes each title on its poster; the app's TMDB rows draw none (a real poster carries its own)",
-    rect: [250, 815, 1620, 60],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'MoviesHot.dc.html',
-    what: "the next row's sub-line is drawn by .row-label::after, which this collector cannot see",
-    rect: [580, 925, 220, 45],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'TvTrending.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
     count: 6,
   },
   {
@@ -268,38 +176,10 @@ const PENDING = [
   },
   {
     board: 'TvTrending.dc.html',
-    what: 'the row heading: the board has a trending icon before "Trending this week" and the app none; its sub-line ("Updated daily") is drawn by ::after, which this collector cannot see',
-    rect: [90, 515, 500, 50],
-    app: ['.row-label'],
-    count: 1,
-  },
-  {
-    board: 'TvTrending.dc.html',
-    what: "a ninth poster peeks in at the right edge; the board's row stops at seven (data: the mock's row is longer)",
+    what: "a ninth poster peeks in at the right edge, with its title; the board's row stops at seven (data: the mock's row is longer)",
     rect: [1850, 615, 70, 275],
-    app: ['img'],
-    count: 1,
-  },
-  {
-    board: 'TvTrending.dc.html',
-    what: "poster titles: the board writes each title on its poster; the app's TMDB rows draw none (a real poster carries its own)",
-    rect: [100, 815, 1500, 60],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'TvTrending.dc.html',
-    what: "the next row's sub-line is drawn by .row-label::after, which this collector cannot see",
-    rect: [280, 925, 350, 45],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'TvNext.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
+    app: ['img', '.tile-title'],
+    count: 2,
   },
   {
     board: 'TvNext.dc.html',
@@ -317,31 +197,10 @@ const PENDING = [
   },
   {
     board: 'TvNext.dc.html',
-    what: `the row heading's sub-line ("Most watched in your region") is drawn by ::after, which this collector cannot see`,
-    rect: [280, 515, 350, 45],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'TvNext.dc.html',
-    what: "poster titles: the board writes each title on its poster; the app's TMDB rows draw none (a real poster carries its own)",
-    rect: [250, 815, 1620, 60],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'TvNext.dc.html',
-    what: "the row below, Your next episodes: its sub-line is ::after, unseen here, and the mock's row has six posters where the board's runs off the edge (data)",
+    what: "the row below, Your next episodes: the mock's is shorter than the board's, which runs off the edge, and how much shorter depends on the areas run before (data)",
     rect: [370, 925, 1550, 160],
     app: [],
     count: 0,
-  },
-  {
-    board: 'MovieDetail.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
   },
   {
     board: 'MovieDetail.dc.html',
@@ -373,24 +232,10 @@ const PENDING = [
   },
   {
     board: 'MovieFranchise.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
-  },
-  {
-    board: 'MovieFranchise.dc.html',
     what: "the service badge: the app draws the service's logo picture, the board a placeholder glyph on a tile (data)",
     rect: [90, 290, 56, 56],
     app: ['#dt-logo-img'],
     count: 1,
-  },
-  {
-    board: 'MovieServer.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
   },
   {
     board: 'MovieServer.dc.html',
@@ -408,13 +253,6 @@ const PENDING = [
   },
   {
     board: 'MovieServer.dc.html',
-    what: 'behind the picker the app hides the Source and Audio buttons; the board keeps all four',
-    rect: [460, 475, 165, 65],
-    app: [],
-    count: 0,
-  },
-  {
-    board: 'MovieServer.dc.html',
     what: "the cast faces: the mock has photos where the board draws initials, the first face is a flat fill where the board's is a gradient, the names are the mock's and an eighth face peeks in (data, and the gradient)",
     rect: [100, 640, 1820, 190],
     app: ['.dt-actor-blank', 'img', '.dt-actor-name'],
@@ -426,13 +264,6 @@ const PENDING = [
     rect: [455, 225, 1010, 575],
     app: ['#dt-menu', '.pick-key', '.pick-cap'],
     count: 5,
-  },
-  {
-    board: 'Series.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
   },
   {
     board: 'Series.dc.html',
@@ -464,13 +295,6 @@ const PENDING = [
   },
   {
     board: 'SeriesSeason.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
-  },
-  {
-    board: 'SeriesSeason.dc.html',
     what: "the service badge: the app draws the service's logo picture, the board a placeholder glyph on a tile (data)",
     rect: [90, 290, 56, 56],
     app: ['#sh-logo-img'],
@@ -489,13 +313,6 @@ const PENDING = [
     rect: [90, 960, 1690, 120],
     app: ['.sh-actor-face'],
     count: 1,
-  },
-  {
-    board: 'SeriesRecap.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
   },
   {
     board: 'SeriesRecap.dc.html',
@@ -534,13 +351,6 @@ const PENDING = [
   },
   {
     board: 'SeriesCast.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
-  },
-  {
-    board: 'SeriesCast.dc.html',
     what: "the actor's part and line: the mock's (data)",
     rect: [90, 290, 860, 100],
     app: ['#sh-meta', '#sh-summary'],
@@ -559,13 +369,6 @@ const PENDING = [
     rect: [95, 590, 1830, 280],
     app: ['.sh-actor-face'],
     count: 1,
-  },
-  {
-    board: 'SeriesActor.dc.html',
-    what: 'the tab bar: Discover is gone, so every label moves. Combo has this in allowed.json (095); the same answer is wanted here',
-    rect: [540, 50, 840, 60],
-    app: ['.tab.on', '.tab'],
-    count: 6,
   },
   {
     board: 'SeriesActor.dc.html',
@@ -610,6 +413,56 @@ const PENDING = [
     count: 25,
   },
 ];
+
+/* Each check reads the change positively, as drawn, and answers what is wrong
+   with it or ''. `got` is what the collector saw, so a check can also show it
+   saw something. */
+async function keyColumn(h) {
+  const keys = await h.page.evaluate(
+    'Array.prototype.map.call(document.querySelectorAll("#mh-keys .lg-item"), (item) =>' +
+      ' Math.round(item.getBoundingClientRect().left) + " " + item.textContent).join(", ")',
+  );
+  const inline = await h.page.evaluate('document.getElementById("mh-ok").getClientRects().length');
+  if (keys !== '1400 OKResume, 1400 Add to list' || inline) {
+    return `Home's keys: column "${keys}", ${inline} inline OK chip`;
+  }
+  return '';
+}
+
+async function trending(h, got) {
+  const drawn = await h.page.evaluate(`(() => {
+    const row = document.querySelector('#rows .row.on');
+    const icon = row.querySelector('.row-label svg');
+    const tile = row.querySelector('.tile.on');
+    const art = tile.querySelector('.tile-inner').getBoundingClientRect();
+    const title = tile.querySelector('.tile-title');
+    const r = title.getBoundingClientRect();
+    return {
+      label: row.querySelector('.row-label').textContent,
+      icon: icon ? Math.round(icon.getBoundingClientRect().width) : 0,
+      title: title.textContent,
+      onArt: r.height > 0 && r.left >= art.left && r.right <= art.right && r.bottom <= art.bottom,
+    };
+  })()`);
+  const subs = got.filter((b) => b.label === '.row-label' && /Updated daily/.test(b.text));
+  if (drawn.label !== 'Trending this week' || drawn.icon !== 32 || !drawn.title || !drawn.onArt) {
+    return `the trending row: ${JSON.stringify(drawn)}`;
+  }
+  if (subs.length !== 1) return `the collector saw ${subs.length} "Updated daily" sub-lines`;
+  return '';
+}
+
+async function behindPicker(h, got) {
+  const buttons = await h.page.evaluate(
+    '!document.getElementById("dt-menu").classList.contains("hidden") &&' +
+      ' Array.prototype.map.call(document.querySelectorAll("#dt-actions .dt-act"), (b) =>' +
+      ' b.getClientRects().length ? b.dataset.act : "-").join(" ")',
+  );
+  const seen = got.filter((b) => b.kind === 'picture' && b.label.startsWith('.dt-act'));
+  if (buttons !== 'play start source audio') return `behind the picker: ${buttons}`;
+  if (seen.length !== 4) return `the collector saw ${seen.length} of the four buttons`;
+  return '';
+}
 
 async function home(h) {
   await h.goHome();
@@ -726,6 +579,26 @@ function boxes(words) {
     }
   };
   walk(document);
+  /* A range cannot reach into a pseudo-element, so one with words — a row's
+     sub-line is drawn by ::after — is stood in for by a span styled as it is. */
+  const quiet = document.createElement('style');
+  quiet.textContent = '[data-boards-proxied]::after { content: none !important; }';
+  document.head.appendChild(quiet);
+  const proxies = [];
+  for (const el of elements) {
+    const s = getComputedStyle(el, '::after');
+    const said = /^"(.+)"$/.exec(s.content);
+    if (!said) continue;
+    const proxy = document.createElement('span');
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] !== 'content') proxy.style.setProperty(s[i], s.getPropertyValue(s[i]));
+    }
+    proxy.textContent = said[1];
+    el.setAttribute('data-boards-proxied', '');
+    el.appendChild(proxy);
+    proxies.push(proxy);
+    texts.push({ el, n: proxy.firstChild });
+  }
   /* A text's lines, less any its own overflow hides: a clamped synopsis is the lines it shows. */
   const textBox = (t) => {
     /* The words only: a space either side is no part of what is drawn. */
@@ -824,7 +697,8 @@ function boxes(words) {
   /* Inside a smaller picture, and in its tile, only text counts, on both sides:
      the board's boxes there are its placeholder art, so an icon on a button, a
      badge or a progress bar on a poster has nothing on the board to be compared
-     with. In its tile, or a glow behind the whole page would count as one. */
+     with. In its tile, or a glow behind the whole page would count as one; and
+     drawn after it, or the buttons a modal covers would. */
   const art = (b) =>
     raw.some(
       (p) =>
@@ -833,7 +707,8 @@ function boxes(words) {
         !screen(p) &&
         inside(b, p) &&
         !inside(p, b) &&
-        up(p.el).contains(b.el),
+        up(p.el).contains(b.el) &&
+        !(p.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_PRECEDING),
     );
   const kept = [];
   let backdrop = false;
@@ -847,6 +722,11 @@ function boxes(words) {
     }
   }
   for (const [n, text] of own) n.textContent = text;
+  for (const proxy of proxies) {
+    proxy.parentNode.removeAttribute('data-boards-proxied');
+    proxy.parentNode.removeChild(proxy);
+  }
+  document.head.removeChild(quiet);
   return kept.map(({ kind, rect, label, text }) => ({ kind, rect, label, text }));
 }
 
@@ -1038,8 +918,10 @@ module.exports = function (h) {
           await h.shot(`board-${want.board.replace('.dc.html', '')}`);
           const words = drawn.filter((b) => b.kind === 'text');
           const got = await page.evaluate(boxes, words);
+          const wrong = want.check ? await want.check(h, got) : '';
           if (undo) await undo();
           await h.backToLibrary();
+          if (wrong) throw new Error(wrong);
 
           console.log(
             `        ${want.board}: ${drawn.length} boxes (text/picture/fill ${kinds(drawn)});` +
