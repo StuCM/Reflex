@@ -3,8 +3,9 @@ import * as art from '../data/art';
 import { heroMeta } from '../rules/hero';
 import { railSub, railTitle } from '../rules/labels';
 import { applyDrift } from '../core/ui';
-import { div, must, put, span } from './dom';
+import { div, must, pick, put, span } from './dom';
 import { heroHold, heroOn } from './hud';
+import { legend } from './legend';
 
 export type HeroLook = 'home' | 'board' | 'rail';
 
@@ -54,7 +55,26 @@ put(
   chip('mh-ok', span('mh-chip', 'OK'), okLabel),
   chip('mh-add', span('mh-dot'), 'Add to list'),
 );
-put(masthead, rowElement, titleElement, infoElement, descriptionElement, availElement, castElement);
+const keysElement = part('mh-keys');
+legend(
+  keysElement,
+  [
+    { key: 'ok', label: 'Details' },
+    { key: 'yellow', label: 'Add to list' },
+  ],
+  true,
+);
+const okKeyLabel = pick(keysElement, 'lg-label');
+put(
+  masthead,
+  rowElement,
+  titleElement,
+  infoElement,
+  descriptionElement,
+  availElement,
+  castElement,
+  keysElement,
+);
 
 const wrapper = must('hero-art');
 const layers = [must('hero-art-a'), must('hero-art-b')];
@@ -239,6 +259,7 @@ export function show(item: PlexItem | null, look: HeroLook, frame: HeroFrame): v
   showFacts(item);
   rowElement.textContent = eyebrow(row, item, look);
   okLabel.textContent = item?.viewOffset ? 'Resume' : 'Details';
+  okKeyLabel.textContent = okLabel.textContent;
   masthead.classList.toggle('hero--home', look === 'home');
   masthead.classList.toggle('hero--rail', look === 'rail');
   masthead.classList.toggle('hero--board', look === 'board');

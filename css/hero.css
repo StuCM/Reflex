@@ -97,8 +97,7 @@
   min-height: 44px; margin-top: 16px;
 }
 #masthead.hero--board #mh-meta { margin-top: 0; margin-right: 32px; }
-#masthead.hero--board #mh-service, #masthead.hero--board #mh-ok, #masthead.hero--board #mh-add,
-#masthead.hero--home #mh-ok, #masthead.hero--home #mh-add {
+#masthead.hero--board #mh-service, #masthead.hero--board #mh-ok, #masthead.hero--board #mh-add {
   display: -webkit-flex; display: flex;
   -webkit-align-items: center; align-items: center;
   margin-right: 32px;
@@ -109,8 +108,7 @@
 }
 #mh-logo-img { display: block; width: 44px; height: 44px; }
 #mh-svc-name { margin-left: 14px; font-size: 26px; font-weight: 600; }
-#masthead.hero--board #mh-ok, #masthead.hero--board #mh-add,
-#masthead.hero--home #mh-ok, #masthead.hero--home #mh-add {
+#masthead.hero--board #mh-ok, #masthead.hero--board #mh-add {
   font-size: 24px; color: rgba(255, 255, 255, .78);
 }
 .mh-chip {
@@ -129,10 +127,17 @@
 #masthead.hero--home { top: 390px; left: 96px; width: 1200px; }
 #masthead.hero--home #mh-row { font-size: 24px; }
 #masthead.hero--home #mh-title { font-size: 112px; line-height: 1; }
-#masthead.hero--home #mh-info { min-height: 0; margin-top: 14px; }
+/* The height the OK chip gave it, so the meta and synopsis stay where Combo has them. */
+#masthead.hero--home #mh-info { min-height: 37px; margin-top: 14px; }
 #masthead.hero--home #mh-meta { margin-top: 0; margin-right: 48px; }
 #masthead.hero--home #mh-desc {
   width: 780px; margin-top: 10px; max-height: 84px;
   font-size: 30px; line-height: 1.4; color: #fff;
 }
-#masthead.hero--home #mh-service, #masthead.hero--home #mh-avail, #masthead.hero--home #mh-cast { display: none; }
+#masthead.hero--home #mh-service, #masthead.hero--home #mh-ok, #masthead.hero--home #mh-add,
+#masthead.hero--home #mh-avail, #masthead.hero--home #mh-cast { display: none; }
+
+/* Home's keys: ComboLegend's column at 1400,420, items 20 apart. */
+#mh-keys { display: none; }
+#masthead.hero--home #mh-keys { display: block; top: 30px; right: auto; left: 1304px; white-space: nowrap; }
+#masthead.hero--home #mh-keys .lg-item { margin-bottom: 20px; color: rgba(255, 255, 255, .62); }
