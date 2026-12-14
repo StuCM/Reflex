@@ -20,3 +20,8 @@ dist/
 
 # blume generates this from docs/ on every build.
 .blume/
+.claude/tasks/
+.claude/plans/
+.claude/crew/work/
+.claude/crew/log.jsonl
+.claude/crew/would-deny.jsonl
