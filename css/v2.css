@@ -166,13 +166,14 @@ body.on-browse #bg.hero-on:not(.menu) .glow { opacity: 0; }
 
 /* ---- Movies and TV (Movies.dc.html): the hero stays tall and the rows are the board's ----
    The focused row's posters sit bottom-aligned in 315px, so its label rides 57px
-   above where a resting row's does. The posters carry their own titles here. */
+   above where a resting row's does. */
 .row-label[data-sub]::after {
   content: attr(data-sub); margin-left: 12px;
   font: 400 24px var(--font-body); letter-spacing: 0; text-transform: none;
   color: rgba(255, 255, 255, .55);
 }
 #rows.board .row-label {
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
   height: auto; opacity: .6;
   font: 700 30px var(--font-title); letter-spacing: 0; text-transform: none; color: #fff;
   -webkit-transition: -webkit-transform var(--t-move) var(--ease), opacity var(--t-menu) var(--ease);
@@ -182,12 +183,13 @@ body.on-browse #bg.hero-on:not(.menu) .glow { opacity: 0; }
   opacity: 1;
   -webkit-transform: translateY(-57px); transform: translateY(-57px);
 }
-#rows.board .tile-title, #rows.board .tile-sub { display: none; }
+#rows.board .row-label svg { width: 32px; height: 32px; margin-right: 12px; color: var(--ac); }
+#rows.board .tile-sub { display: none; }
 /* As the board: the focused poster grows from its left and bottom, and every one after it moves over by the 34px it grew. */
 #rows.board .tile-inner { -webkit-transform-origin: 0 100%; transform-origin: 0 100%; }
 #rows.board:not(.f-ring) .tile.after .tile-inner, #rows.board:not(.f-ring) .tile.after .tile-rank,
 #rows.home:not(.f-ring) .tile.after .tile-inner, #rows.home:not(.f-ring) .tile.after .tile-rank,
-#rows.home:not(.f-ring) .tile.after .tile-title {
+#rows.board:not(.f-ring) .tile.after .tile-title, #rows.home:not(.f-ring) .tile.after .tile-title {
   -webkit-transform: translateX(34px); transform: translateX(34px);
 }
 
@@ -202,12 +204,12 @@ body.on-browse #bg.hero-on:not(.menu) .glow { opacity: 0; }
 #rows.home .row:not(.on) { opacity: 0; }
 #rows.home .tile-inner { -webkit-transform-origin: 0 100%; transform-origin: 0 100%; }
 #rows.home:not(.f-ring) .tile.on .tile-inner { -webkit-transform: scale(1.1932); transform: scale(1.1932); }
-#rows.home .tile-title {
+#rows.board .tile-title, #rows.home .tile-title {
   position: absolute; left: 14px; right: 14px; bottom: 90px; z-index: 3;
   height: auto; margin: 0; padding: 0; white-space: normal;
   font: 700 18px/1.05 var(--font-title); letter-spacing: 2px; text-transform: uppercase; color: #fff;
 }
-#rows.home:not(.f-ring) .tile.on .tile-title {
+#rows.board:not(.f-ring) .tile.on .tile-title, #rows.home:not(.f-ring) .tile.on .tile-title {
   right: -20px; font-size: 22px;
   -webkit-transform: none; transform: none;
 }

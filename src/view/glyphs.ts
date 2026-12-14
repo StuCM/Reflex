@@ -131,3 +131,4 @@ function weighted(width: number, path: string): string {
 export const tick = weighted(3.4, 'M5 12.5l4.5 4.5L19 7.5');
 export const chevronLeft = weighted(2.4, 'M15 6l-6 6 6 6');
 export const chevronRight = weighted(2.4, 'M9 6l6 6-6 6');
+export const trending = weighted(2.4, 'M3 17l6-6 4 4 8-8 M15 7h6v6');
