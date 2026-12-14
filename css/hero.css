@@ -57,7 +57,7 @@
 /* The text sits where it sits on the first screen — the title on the same line
    in both states — so stepping into the rows moves the rail, not the writing. */
 #masthead.hero--band {
-  top: 0; left: 0; width: 1920px; height: 320px;
+  top: 0; left: 0; width: 1920px; height: 392px;
   border-bottom: 1px solid var(--soft);
   background: none;
 }
@@ -73,19 +73,17 @@
   margin-top: 0;
   white-space: nowrap; overflow: hidden;
 }
-/* The second column: to the right of the title rather than under it, so the
-   header stays 264px and the rows keep their room. */
 #masthead.hero--band #mh-avail {
   position: absolute; top: 258px; left: var(--sp-edge); width: 760px; margin-top: 0;
   white-space: nowrap; overflow: hidden;
 }
+/* Under the meta line, at the title's left; the header grows to 392 and the
+   viewport still starts at 500. */
 #masthead.hero--band #mh-desc {
-  position: absolute; top: 144px; left: 900px; width: 620px;
-  margin-top: 0; max-height: 96px;
+  position: absolute; top: 302px; left: var(--sp-edge); width: 1100px;
+  margin-top: 0;
 }
-#masthead.hero--band #mh-cast {
-  position: absolute; top: 256px; left: 900px; width: 620px; margin-top: 0;
-}
+#masthead.hero--band #mh-cast { display: none; }
 
 /* ---- the Movies and TV hero (Movies.dc.html) ---- */
 #masthead.hero--board { top: 160px; left: 96px; width: 1300px; }

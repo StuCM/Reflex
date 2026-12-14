@@ -799,6 +799,14 @@ module.exports = function (h) {
                   ),
                   desc: document.getElementById('mh-desc').textContent.trim(),
                   cast: document.getElementById('mh-cast').textContent.trim(),
+                  band: ['mh-title', 'mh-meta', 'mh-desc', 'masthead'].map(function (id) {
+                    var b = document.getElementById(id).getBoundingClientRect();
+                    return {
+                      left: Math.round(b.left),
+                      top: Math.round(b.top),
+                      bottom: Math.round(b.bottom),
+                    };
+                  }),
                 };
               });
             })
@@ -834,6 +842,31 @@ module.exports = function (h) {
               }
               if (!st.desc) throw new Error('the description vanished off the first row');
               if (!st.cast) throw new Error('the key actors vanished off the first row');
+              /* The description is stacked under the title and meta line, not beside them. */
+              var title = st.band[0];
+              var meta = st.band[1];
+              var desc = st.band[2];
+              if (desc.left !== title.left) {
+                throw new Error(
+                  'the band description is at ' +
+                    desc.left +
+                    ', not under the title at ' +
+                    title.left,
+                );
+              }
+              if (desc.top < meta.bottom - 1) {
+                throw new Error(
+                  'the band description starts at ' +
+                    desc.top +
+                    ', above the meta line ends at ' +
+                    meta.bottom,
+                );
+              }
+              if (st.band[3].bottom > st.vpTop) {
+                throw new Error(
+                  'the band reaches ' + st.band[3].bottom + ', into the rows at ' + st.vpTop,
+                );
+              }
               /* One whole row under the header and the next peeking, which is the
                only thing saying there is more below. A 2:3 poster is taller than
                the landscape tile this replaced, so one row is the trade that was
