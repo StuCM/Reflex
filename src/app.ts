@@ -442,7 +442,7 @@ function onKey(event: KeyboardEvent) {
 
   hud.noteKey();
   if (view() === 'browse') {
-    if (code === BLUE) {
+    if (code === BLUE && hud.developmentMode()) {
       hud.toggle();
       event.preventDefault();
       return;

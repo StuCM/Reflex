@@ -78,7 +78,10 @@
     ['Backspace / Esc', 'Back'],
     ['F1', 'red button — search, or audio while playing'],
     ['F2', "Back, using the TV's own keycode 461"],
-    ['F3 / F4 / F6', 'green · yellow · blue — subtitles, quality, chapters'],
+    [
+      'F3 / F4 / F6',
+      'green · yellow · blue — subtitles, quality, chapters; tuning panel (Dev mode)',
+    ],
     ['P / O / S', 'play · pause · stop'],
     [', / .', 'rewind · fast forward (5 min)'],
     ['0 – 9', 'jump to that tenth of the film'],

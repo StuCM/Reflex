@@ -2,6 +2,7 @@
 /* the v2 background and the tuning panel */
 module.exports = function (h) {
   const { press, waitFor, step, page, tilePosters, backdrops, detailLookups } = h;
+  const { sidebarPick, sidebarRows, openSidebar } = h;
 
   const hudText = () => page.evaluate('document.getElementById("hud").textContent');
   const glowX = () => page.evaluate('document.getElementById("g1").style.getPropertyValue("--gx")');
@@ -14,6 +15,7 @@ module.exports = function (h) {
 
   return h
     .ready()
+    .then(() => page.evaluate('localStorage.setItem("reflex.dev", "on")'))
 
     .then(function () {
       return step('the grid keeps a bounded pool and focus reaches item 300', async function () {
@@ -1716,5 +1718,33 @@ module.exports = function (h) {
           assertEqual(await reloaded(0), everything, 'Together deck count');
         },
       );
+    })
+
+    .then(function () {
+      return step('Blue does nothing on browse until Dev mode is on', async function () {
+        await page.evaluate('localStorage.removeItem("reflex.dev")');
+        await press('F6');
+        assertEqual(await page.isVisible('#hud'), false, '#hud with dev mode off');
+        assertEqual(
+          await page.evaluate('document.body.classList.contains("tuning")'),
+          false,
+          'body.tuning with dev mode off',
+        );
+        await openSidebar();
+        const rows = await sidebarRows();
+        assertEqual(rows[rows.length - 1], 'Dev mode: off', 'the last sidebar row');
+        await press('Backspace');
+
+        await sidebarPick('Dev mode: off');
+        await openSidebar();
+        const after = await sidebarRows();
+        assertEqual(after[after.length - 1], 'Dev mode: on', 'the row after choosing it');
+        await press('Backspace');
+        await press('F6');
+        assertEqual(await page.isVisible('#hud'), true, '#hud with dev mode on');
+
+        await sidebarPick('Dev mode: on');
+        assertEqual(await page.isVisible('#hud'), false, '#hud after dev mode off');
+      });
     });
 };
