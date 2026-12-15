@@ -47,7 +47,8 @@ export interface PlaybackSwitch {
 
 export interface PlayOptions {
   item: PlexItem;
-  server: PlexServer;
+  /** Null for a trailer from Plex's own service: nothing to report progress to. */
+  server: PlexServer | null;
   part: PlexPart | undefined;
   url?: string | null;
   audio?: PlexStream | null;
@@ -1233,7 +1234,8 @@ export function play(options: PlayOptions): void {
   lowest = 999;
   startedAt = Date.now();
   /* Without this a missing part is a TypeError inside streamUrl. */
-  const url = options.url || (options.part && streamUrl(options.server, options.part));
+  const url =
+    options.url || (options.part && options.server && streamUrl(options.server, options.part));
   if (!url) {
     fail('This copy has no playable part.');
     return;

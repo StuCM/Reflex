@@ -8,7 +8,7 @@ import { forgetServers, linkPoll, linkStart, signOut } from './api/plex/auth';
 import { hasToken, init as plexInit, state as plexState } from './api/plex/client';
 import { discover as plexDiscover } from './api/plex/discovery';
 import { sections as plexSections } from './api/plex/library';
-import { transcodeUrl as plexTranscodeUrl } from './api/plex/playback';
+import { type Trailer, transcodeUrl as plexTranscodeUrl, trailerFor } from './api/plex/playback';
 import settings from './core/config';
 import { KEY, debug, isBack, message, show as showView, toast, view } from './core/ui';
 import * as cached from './data/cached';
@@ -49,6 +49,10 @@ function toBrowse() {
 
 function toShow() {
   showView('show');
+}
+
+function toDetail() {
+  showView('detail');
 }
 
 /* A film opens its detail page; a show and an episode both open the series
@@ -115,7 +119,7 @@ function openShow(
     },
     onRecap: (video) => {
       showpage.silence();
-      openRecap(video);
+      openRecap(video, toShow);
     },
   });
 }
@@ -130,6 +134,8 @@ const recapFrame = must('recap-frame') as HTMLIFrameElement;
 
 /** Playing in the overlay, or null. */
 let recapVideo: Recap | null = null;
+/** Whatever the overlay opened over, for when it fails. */
+let recapBack: () => void = toShow;
 /** The panel refused it; OK opens the app instead. */
 let recapOffer: Recap | null = null;
 let recapTimer = 0;
@@ -142,8 +148,9 @@ let recapTouched = false;
    timer on it; a cross-origin frame cannot be asked anything else. The cost is
    that a recap which really is playing would be interrupted, hence the flag:
    the offer stands down once the viewer has touched a key. */
-function openRecap(video: Recap) {
+function openRecap(video: Recap, back: () => void) {
   recapVideo = video;
+  recapBack = back;
   recapTouched = false;
   clearTimeout(recapTimer);
   recapTimer = setTimeout(() => {
@@ -177,13 +184,55 @@ function recapFailed(why: string) {
 }
 
 /* webOS only; on the laptop there is no app to hand it to. */
-function launchYouTube(id: string) {
+function launchYouTube(contentTarget: string): boolean {
   const service = window.webOS?.service;
-  if (!service) return;
+  if (!service) return false;
   service.request('luna://com.webos.applicationManager', {
     method: 'launch',
-    parameters: { id: 'youtube.leanback.v4', params: { contentTarget: `v=${id}` } },
+    parameters: { id: 'youtube.leanback.v4', params: { contentTarget } },
   });
+  return true;
+}
+
+/* ---------- trailers ----------
+
+   From Plex's own trailer service, which is plex.tv's and not a media server's:
+   no guard, no decision, no timeline, nothing on anyone's server. */
+
+async function openTrailer(entry: PlexItem, back: () => void, instead: (() => void) | null) {
+  const from = view();
+  let found: Trailer | null = null;
+  try {
+    found = await trailerFor(entry);
+  } catch (error) {
+    debug(`trailer: ${(error as Error).message}`);
+  }
+  /* Left the page while the service was asked: what was pressed no longer applies. */
+  if (view() !== from) return;
+  if (found) playTrailer(found, entry, back);
+  else if (instead) instead();
+  else searchYouTube(entry);
+}
+
+function playTrailer(trailer: Trailer, entry: PlexItem, back: () => void) {
+  showpage.silence();
+  showView('player');
+  player.play({
+    server: null,
+    item: { ratingKey: '', title: `${entry.title ?? ''} · ${trailer.title}` },
+    part: undefined,
+    url: trailer.url,
+    onExit: back,
+    onError: () => {
+      toast('That trailer would not play');
+    },
+  });
+}
+
+function searchYouTube(entry: PlexItem) {
+  const words = entry.year ? `${entry.title} ${entry.year} trailer` : `${entry.title} trailer`;
+  const target = `https://www.youtube.com/tv#/results?search_query=${encodeURIComponent(words)}`;
+  if (!launchYouTube(target)) toast('No trailer for this one');
 }
 
 /* An episode is never a dead end: it opens its series at that episode, so the
@@ -238,8 +287,14 @@ function openDetail(
         );
       });
     },
-    onTrailer: (key) => {
-      openRecap({ id: key, title: `${item.title} trailer`, thumb: '', season: null, length: '' });
+    onTrailer: (entry, instead) => {
+      void openTrailer(entry, toDetail, instead);
+    },
+    onClip: (key) => {
+      openRecap(
+        { id: key, title: `${item.title} trailer`, thumb: '', season: null, length: '' },
+        toDetail,
+      );
     },
     onExit: back || toBrowse,
   });
@@ -515,12 +570,12 @@ function onKeyUp(event: KeyboardEvent) {
 function messageKey(code: number): boolean {
   if (!isBack(code) && code !== KEY.OK) return false;
   /* The offer of the YouTube app: OK takes it, BACK declines, and either way
-     the show page and its recaps are what is behind this message. */
+     the page the overlay opened over is what is behind this message. */
   if (recapOffer) {
     const video = recapOffer;
     recapOffer = null;
-    if (code === KEY.OK) launchYouTube(video.id);
-    showView('show');
+    if (code === KEY.OK) launchYouTube(`v=${video.id}`);
+    recapBack();
     return true;
   }
   if (!hasToken()) doLink();
@@ -671,8 +726,8 @@ void document.fonts.load('500 28px "Space Grotesk"');
 browse.init({
   onOpen: openItem,
   onExit: exitApp,
-  onTrailer: (key, title) => {
-    openRecap({ id: key, title: `${title} trailer`, thumb: '', season: null, length: '' });
+  onTrailer: (entry) => {
+    void openTrailer(entry, toBrowse, null);
   },
 });
 document.addEventListener('keydown', onKey, false);
