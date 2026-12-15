@@ -599,6 +599,44 @@ module.exports = function (h) {
     })
 
     .then(function () {
+      return step(
+        'yellow on a playing series goes to Kids, silences it, and BACK is Home',
+        function () {
+          const kidsUp = '/Popular kids films/.test(document.querySelector("#rows").textContent)';
+          return openShowPage(themed)
+            .then(function () {
+              return waitFor(
+                '!document.getElementById("theme").paused',
+                'the theme playing',
+                10000,
+              );
+            })
+            .then(function () {
+              return press('F4');
+            })
+            .then(function () {
+              return waitFor(
+                kidsUp + ' && document.getElementById("show").classList.contains("hidden")',
+                'the kids rows over the series page',
+                20000,
+              );
+            })
+            .then(themeState)
+            .then(function (st) {
+              if (!st.paused || st.src) throw new Error('the theme followed us to Kids: ' + st.src);
+              return press('Backspace');
+            })
+            .then(function () {
+              return waitFor(
+                '!' + kidsUp + ' && document.getElementById("show").classList.contains("hidden")',
+                'the library, not the series',
+              );
+            });
+        },
+      );
+    })
+
+    .then(function () {
       return step('a series without a theme is silent', function () {
         return openShowPage(silent)
           .then(function () {
@@ -1855,7 +1893,8 @@ module.exports = function (h) {
             .then(board)
             .then(function (b) {
               same(b.moreState, false, 'the posters let go');
-              same(b.actors[0].face.box.width, 220, '▲ returned to the cast');
+              /* The page was kept, not reopened: ▲ lands on the actor it left. */
+              same(b.actors[1].face.box.width, 220, '▲ returned to the second actor');
               return press('ArrowUp');
             })
             .then(settle)

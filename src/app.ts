@@ -19,6 +19,7 @@ import * as servers from './data/servers';
 import * as shows from './data/shows';
 import * as browse from './screen/browse';
 import * as detail from './screen/detail';
+import * as nav from './screen/nav';
 import * as search from './screen/search';
 import * as showpage from './screen/showpage';
 import * as player from './screen/player';
@@ -39,88 +40,97 @@ import * as rail from './view/rail';
    on deck: the film just watched belongs at the front of it. */
 let playedSince = false;
 
-function toBrowse() {
-  showView('browse');
-  browse.render();
-  if (!playedSince) return;
-  playedSince = false;
-  browse.refreshDeck(true);
-}
+const root: nav.Command = {
+  view: 'browse',
+  show: () => {
+    showView('browse');
+  },
+  key: rootKey,
+  keyUp: (code) => {
+    browse.keyUp(code);
+  },
+  restore: () => {
+    showView('browse');
+    browse.render();
+    if (!playedSince) return;
+    playedSince = false;
+    browse.refreshDeck(true);
+  },
+};
 
-function toShow() {
-  showView('show');
-}
-
-function toDetail() {
-  showView('detail');
+function back() {
+  nav.back();
 }
 
 /* A film opens its detail page; a show and an episode both open the series
    page, and an episode chosen there opens the same detail page a film would. */
-function openItem(item: PlexItem | null | undefined, back?: () => void) {
+function openItem(item: PlexItem | null | undefined) {
   if (!item) return;
   if (discovery.isEntry(item)) {
-    openDiscovered(item as DiscoveryEntry, back);
+    openDiscovered(item as DiscoveryEntry);
     return;
   }
   if (item.type === 'show') {
-    openShow(item, undefined, undefined, back);
+    openShow(item);
     return;
   }
   if (item.type === 'episode') {
     openEpisode(item);
     return;
   }
-  openDetail(item, back ?? toBrowse);
+  openDetail(item);
 }
 
 /* A Discovery tile is a film TMDB knows about, which neither server need
    have. Resolving it is one request and resting on it has usually paid for it
    already; a title we do not hold still gets its page, which says so and has
    no Play. */
-function openDiscovered(item: DiscoveryEntry, back?: () => void) {
+function openDiscovered(item: DiscoveryEntry) {
   discovery.resolve(item).then((found) => {
-    if (found) openItem(found, back);
-    else openDetail(item, back ?? toBrowse);
+    if (found) openItem(found);
+    else openDetail(item);
   });
 }
 
-function openShow(
-  entry: PlexItem,
-  at?: { season?: number; episode?: number },
-  actor?: showpage.ActorState,
-  back?: () => void,
-) {
-  showpage.open(entry, {
-    at,
-    actor,
-    onExit: back ?? toBrowse,
-    onOpenTitle: (credit, state) => {
-      showpage.silence();
-      openItem(discovery.entry(credit), () => {
-        openShow(entry, state.at, state, back);
-      });
+/* Returned to, the page is shown as it was left unless another series has
+   since replaced it, and then it is reopened on the same episode and actor. */
+function openShow(entry: PlexItem, at?: { season?: number; episode?: number }) {
+  const open = (actor?: showpage.ActorState) => {
+    showpage.open(entry, {
+      at: actor ? actor.at : at,
+      actor,
+      onExit: back,
+      onOpenTitle: (credit) => {
+        openItem(discovery.entry(credit));
+      },
+      /* `startAt` is 0 only when the hold menu's Play from start was chosen, and
+         undefined otherwise — the difference between starting again and picking
+         up, so it must not be collapsed to `startAt || 0`. */
+      onPlay: (episode, verdict, startAt) => {
+        warnThen(episode, verdict, () => {
+          playChecked(episode, verdict, false, startAt);
+        });
+      },
+      onChoose: (episode) => {
+        openDetail(episode);
+      },
+      onRecap: openRecap,
+    });
+  };
+  nav.push({
+    view: 'show',
+    show: () => {
+      open();
     },
-    /* `startAt` is 0 only when the hold menu's Play from start was chosen, and
-       undefined otherwise — the difference between starting again and picking
-       up, so it must not be collapsed to `startAt || 0`. */
-    onPlay: (episode, verdict, startAt) => {
-      warnThen(episode, verdict, () => {
-        playChecked(episode, verdict, false, startAt, toShow);
-      });
+    key: showpage.key,
+    keyUp: showpage.keyUp,
+    save: showpage.state,
+    restore: (actor) => {
+      if (showpage.current() === entry) showView('show');
+      else open(actor);
     },
-    /* Leaving the page by any route stops its theme. One call per route rather
-       than a listener, because the failure mode is two sources on one ARC
-       link — BACK goes through showpage's own close, and playback stops it in
-       playChecked. */
-    onChoose: (episode) => {
-      showpage.silence();
-      openDetail(episode, toShow);
-    },
-    onRecap: (video) => {
-      showpage.silence();
-      openRecap(video, toShow);
-    },
+    /* Every route out stops the theme: two sources on one ARC link is the failure. */
+    leave: showpage.silence,
   });
 }
 
@@ -134,8 +144,6 @@ const recapFrame = must('recap-frame') as HTMLIFrameElement;
 
 /** Playing in the overlay, or null. */
 let recapVideo: Recap | null = null;
-/** Whatever the overlay opened over, for when it fails. */
-let recapBack: () => void = toShow;
 /** The panel refused it; OK opens the app instead. */
 let recapOffer: Recap | null = null;
 let recapTimer = 0;
@@ -148,9 +156,24 @@ let recapTouched = false;
    timer on it; a cross-origin frame cannot be asked anything else. The cost is
    that a recap which really is playing would be interrupted, hence the flag:
    the offer stands down once the viewer has touched a key. */
-function openRecap(video: Recap, back: () => void) {
+function openRecap(video: Recap) {
+  nav.push({
+    view: 'recap',
+    show: () => {
+      startRecap(video);
+    },
+    key: (code) => {
+      recapTouched = true;
+      if (!isBack(code)) return false;
+      nav.back();
+      return true;
+    },
+    leave: closeRecap,
+  });
+}
+
+function startRecap(video: Recap) {
   recapVideo = video;
-  recapBack = back;
   recapTouched = false;
   clearTimeout(recapTimer);
   recapTimer = setTimeout(() => {
@@ -175,7 +198,7 @@ function closeRecap() {
 function recapFailed(why: string) {
   const video = recapVideo;
   if (!video) return;
-  closeRecap();
+  nav.back();
   recapOffer = video;
   message(
     `This panel ${why}`,
@@ -199,8 +222,8 @@ function launchYouTube(contentTarget: string): boolean {
    From Plex's own trailer service, which is plex.tv's and not a media server's:
    no guard, no decision, no timeline, nothing on anyone's server. */
 
-async function openTrailer(entry: PlexItem, back: () => void, instead: (() => void) | null) {
-  const from = view();
+async function openTrailer(entry: PlexItem, instead: (() => void) | null) {
+  const from = nav.top();
   let found: Trailer | null = null;
   try {
     found = await trailerFor(entry);
@@ -208,24 +231,24 @@ async function openTrailer(entry: PlexItem, back: () => void, instead: (() => vo
     debug(`trailer: ${(error as Error).message}`);
   }
   /* Left the page while the service was asked: what was pressed no longer applies. */
-  if (view() !== from) return;
-  if (found) playTrailer(found, entry, back);
+  if (nav.top() !== from) return;
+  if (found) playTrailer(found, entry);
   else if (instead) instead();
   else searchYouTube(entry);
 }
 
-function playTrailer(trailer: Trailer, entry: PlexItem, back: () => void) {
-  showpage.silence();
-  showView('player');
-  player.play({
-    server: null,
-    item: { ratingKey: '', title: `${entry.title ?? ''} · ${trailer.title}` },
-    part: undefined,
-    url: trailer.url,
-    onExit: back,
-    onError: () => {
-      toast('That trailer would not play');
-    },
+function playTrailer(trailer: Trailer, entry: PlexItem) {
+  inPlayer(() => {
+    player.play({
+      server: null,
+      item: { ratingKey: '', title: `${entry.title ?? ''} · ${trailer.title}` },
+      part: undefined,
+      url: trailer.url,
+      onExit: back,
+      onError: () => {
+        toast('That trailer would not play');
+      },
+    });
   });
 }
 
@@ -245,58 +268,59 @@ function openEpisode(item: PlexItem) {
     (entry) => {
       if (!entry) {
         debug(`no series for ${item.grandparentTitle || item.ratingKey}`);
-        openDetail(item, toBrowse);
+        openDetail(item);
         return;
       }
       openShow(entry, { season: item.parentIndex, episode: item.index });
     },
     (error: Error) => {
       debug(`series: ${error.message}`);
-      openDetail(item, toBrowse);
+      openDetail(item);
     },
   );
 }
 
-function openDetail(
-  item: PlexItem | null | undefined,
-  back?: () => void,
-  actor?: detail.ActorState,
-) {
+/* Returned to after a play, or after another title replaced it, the page is
+   reopened — progress has moved, or the module holds someone else. */
+function openDetail(item: PlexItem | null | undefined) {
   if (!item) return;
-  detail.open(item, {
-    actor,
-    onOpenTitle: (credit, state) => {
-      openItem(discovery.entry(credit), () => {
-        openDetail(item, back, state);
-      });
+  let played = false;
+  const open = (actor?: detail.ActorState) => {
+    detail.open(item, {
+      actor,
+      onOpenTitle: (credit) => {
+        openItem(discovery.entry(credit));
+      },
+      /* `at` is 0 when the page's second play was pressed and undefined when
+         Play was — the difference between starting again and picking up, so it
+         must not be collapsed to `at || 0`. */
+      onPlay: (entry, verdict, isExtra, language, at) => {
+        warnThen(entry, verdict, () => {
+          played = true;
+          playChecked(entry, verdict, isExtra, at, language);
+        });
+      },
+      onTrailer: (entry, instead) => {
+        void openTrailer(entry, instead);
+      },
+      onClip: (key) => {
+        openRecap({ id: key, title: `${item.title} trailer`, thumb: '', season: null, length: '' });
+      },
+      onExit: back,
+    });
+  };
+  nav.push({
+    view: 'detail',
+    show: () => {
+      open();
     },
-    /* `at` is 0 when the page's second play was pressed and undefined when
-       Play was — the difference between starting again and picking up, so it
-       must not be collapsed to `at || 0`. */
-    onPlay: (entry, verdict, isExtra, language, at) => {
-      warnThen(entry, verdict, () => {
-        playChecked(
-          entry,
-          verdict,
-          isExtra,
-          at,
-          () => {
-            openDetail(item, back);
-          },
-          language,
-        );
-      });
+    key: detail.key,
+    save: detail.actorState,
+    restore: (actor) => {
+      if (played || detail.current() !== item) open(actor);
+      else showView('detail');
+      played = false;
     },
-    onTrailer: (entry, instead) => {
-      void openTrailer(entry, toDetail, instead);
-    },
-    onClip: (key) => {
-      openRecap(
-        { id: key, title: `${item.title} trailer`, thumb: '', season: null, length: '' },
-        toDetail,
-      );
-    },
-    onExit: back || toBrowse,
   });
 }
 
@@ -333,20 +357,16 @@ function warnThen(item: PlexItem, verdict: Verdict, play: () => void) {
    guard, so the server will serve it, and a 4K transcode has been warned
    about and accepted.
 
-   `back` and `language` are carried through a switch of audio track, version
-   or quality, because a switch is a restart and losing either to it is what
-   the caller would never see. */
+   `language` is carried through a switch of audio track, version or quality,
+   because a switch is a restart and losing it is what the caller would never
+   see. */
 function playChecked(
   item: PlexItem,
   verdict: Verdict | null | undefined,
   isExtra?: boolean,
   resumeAt?: number,
-  back?: () => void,
   language?: string | null,
 ) {
-  /* Before anything touches the video element: a series theme and playback
-     must never share the ARC link. */
-  showpage.silence();
   if (!verdict || !(verdict.ok || verdict.overridable)) return;
   const metadata = verdict.metadata;
   const server = servers.of(metadata);
@@ -354,11 +374,6 @@ function playChecked(
   /* Only an episode has a next. A film does not, and a trailer or an extra is
      not the thing you sat down to watch. */
   const hasNext = !isExtra && metadata.type === 'episode';
-  const goBack =
-    back ||
-    (() => {
-      openDetail(item, toBrowse);
-    });
   /* A trailer is not the film: resuming it 40 minutes in would be absurd. */
   metadata.viewOffset = isExtra
     ? 0
@@ -367,69 +382,87 @@ function playChecked(
       : resumeAt * 1000;
   debug(`starting at ${Math.round(metadata.viewOffset / 1000)}s`);
   playedSince = true;
-  showView('player');
-  player.play({
-    server,
-    item: metadata,
-    part: verdict.part,
-    audio: verdict.audio,
-    mediaIndex: verdict.mediaIndex || 0,
-    maxBitrate: verdict.maxBitrate || null,
-    /* Set when this stream is being muxed by the server purely so that a chosen
-       audio track is actually the one playing — see screen/player. */
-    forceStream: !!verdict.forceStream,
-    /* By language, not by stream id: another version of the film is a
-       different file with different ids, and "French" is what was chosen. */
-    subLang: language,
-    /* Audio, another version and a quality cap are one move — a different
-       stream, started again from here — so all three go back through the
-       guard rather than any of them getting a path of its own. */
-    onSwitch: (change) => {
-      guard
-        .check(metadata, change.mediaIndex, change.audioId || undefined, {
-          maxBitrate: change.maxBitrate,
-          forceStream: change.forceStream,
-        })
-        .then((switched) => {
-          /* Neither a refusal nor the warning touches the player: stopping
-             playback to deliver a message is worse than not switching. */
-          if (!switched.ok && !switched.overridable) {
-            toast(`Kept as it was — ${guard.label(switched)}`);
-            debug(`switch refused: ${guard.refusal(item, switched)[1]}`);
-            return;
-          }
-          warnThen(item, switched, () => {
-            player.stop('stopped', true);
-            playChecked(item, switched, isExtra, change.at, back, change.subLang);
+  inPlayer(() => {
+    player.play({
+      server,
+      item: metadata,
+      part: verdict.part,
+      audio: verdict.audio,
+      mediaIndex: verdict.mediaIndex || 0,
+      maxBitrate: verdict.maxBitrate || null,
+      /* Set when this stream is being muxed by the server purely so that a chosen
+         audio track is actually the one playing — see screen/player. */
+      forceStream: !!verdict.forceStream,
+      /* By language, not by stream id: another version of the film is a
+         different file with different ids, and "French" is what was chosen. */
+      subLang: language,
+      /* Audio, another version and a quality cap are one move — a different
+         stream, started again from here — so all three go back through the
+         guard rather than any of them getting a path of its own. */
+      onSwitch: (change) => {
+        guard
+          .check(metadata, change.mediaIndex, change.audioId || undefined, {
+            maxBitrate: change.maxBitrate,
+            forceStream: change.forceStream,
+          })
+          .then((switched) => {
+            /* Neither a refusal nor the warning touches the player: stopping
+               playback to deliver a message is worse than not switching. */
+            if (!switched.ok && !switched.overridable) {
+              toast(`Kept as it was — ${guard.label(switched)}`);
+              debug(`switch refused: ${guard.refusal(item, switched)[1]}`);
+              return;
+            }
+            warnThen(item, switched, () => {
+              player.stop('stopped', true);
+              playChecked(item, switched, isExtra, change.at, change.subLang);
+            });
           });
-        });
-    },
-    /* Direct play reads the file itself. Otherwise the server has to serve a
-       converted stream, which means HLS and an actual session on it. */
-    url: verdict.transcode
-      ? plexTranscodeUrl(
-          server,
-          metadata,
-          verdict.mediaIndex || 0,
-          0,
-          (verdict.audio && verdict.audio.id) || null,
-          { maxBitrate: verdict.maxBitrate, forceStream: verdict.forceStream },
-        )
-      : null,
-    transcode: !!verdict.transcode,
-    /* What the player offers when this one ends, and what it does when the
-       offer is taken. Kept apart because finding the next episode costs a
-       request or two and playing it has to go through the guard. */
-    onNext: hasNext ? shows.nextAfter : null,
-    onPlayNext: hasNext
-      ? (episode: PlexItem) => {
-          playNext(episode, goBack);
-        }
-      : null,
-    onExit: goBack,
-    onError: (text: string) => {
-      message('Playback failed', text);
-    },
+      },
+      /* Direct play reads the file itself. Otherwise the server has to serve a
+         converted stream, which means HLS and an actual session on it. */
+      url: verdict.transcode
+        ? plexTranscodeUrl(
+            server,
+            metadata,
+            verdict.mediaIndex || 0,
+            0,
+            (verdict.audio && verdict.audio.id) || null,
+            { maxBitrate: verdict.maxBitrate, forceStream: verdict.forceStream },
+          )
+        : null,
+      transcode: !!verdict.transcode,
+      /* What the player offers when this one ends, and what it does when the
+         offer is taken. Kept apart because finding the next episode costs a
+         request or two and playing it has to go through the guard. */
+      onNext: hasNext ? shows.nextAfter : null,
+      onPlayNext: hasNext
+        ? (episode: PlexItem) => {
+            playNext(episode);
+          }
+        : null,
+      onExit: back,
+      onError: (text: string) => {
+        message('Playback failed', text);
+      },
+    });
+  });
+}
+
+/* A switch or the next episode restarts the player in place rather than stacking a second one. */
+function inPlayer(play: () => void) {
+  const begin = () => {
+    showView('player');
+    play();
+  };
+  if (nav.top()?.view === 'player') {
+    begin();
+    return;
+  }
+  nav.push({
+    view: 'player',
+    show: begin,
+    key: (code) => player.playing() && player.key(code),
   });
 }
 
@@ -438,10 +471,10 @@ function playChecked(
    exists to prevent. A refusal says why and goes back to the series rather than
    leaving a black screen; a 4K transcode asks from there, since the episode
    before it has already been closed. */
-function playNext(episode: PlexItem, back: () => void) {
+function playNext(episode: PlexItem) {
   guard.check(episode).then((verdict) => {
     if (verdict.ok) {
-      playChecked(episode, verdict, false, 0, back);
+      playChecked(episode, verdict, false, 0);
       return;
     }
     if (!verdict.overridable) {
@@ -452,7 +485,7 @@ function playNext(episode: PlexItem, back: () => void) {
     }
     back();
     warnThen(episode, verdict, () => {
-      playChecked(episode, verdict, false, 0, back);
+      playChecked(episode, verdict, false, 0);
     });
   });
 }
@@ -478,20 +511,11 @@ function skipOnRepeat(event: KeyboardEvent) {
 
 function onKey(event: KeyboardEvent) {
   const code = event.keyCode;
+  const top = nav.top();
 
-  if (player.playing()) {
-    if (player.key(code)) event.preventDefault();
-    return;
-  }
-
-  /* The recap overlay sits over the show page, which is still the view: BACK
-     closes it and leaves the rail exactly where it was. */
-  if (recapVideo) {
-    recapTouched = true;
-    if (isBack(code)) {
-      closeRecap();
-      event.preventDefault();
-    }
+  /* The player and the recap overlay own every key while they are up. */
+  if (top && (top.view === 'player' || top.view === 'recap')) {
+    if (top.key(code)) event.preventDefault();
     return;
   }
 
@@ -516,7 +540,7 @@ function onKey(event: KeyboardEvent) {
   }
 
   if (code === KEY.YELLOW && hasToken() && view() !== 'detail') {
-    for (let step = 0; step < 4 && view() !== 'browse'; step++) dispatch(KEY.BACK);
+    nav.home();
     if (view() === 'browse') {
       browse.openKids();
       event.preventDefault();
@@ -524,49 +548,31 @@ function onKey(event: KeyboardEvent) {
     return;
   }
 
-  if (dispatch(code)) event.preventDefault();
+  const handled = view() === 'message' ? messageKey(code) : !!top && top.key(code);
+  if (handled) event.preventDefault();
 }
 
-function dispatch(code: number): boolean {
-  let handled: boolean;
+/* The root's own views: the rail, and the search and devices pages it opens. */
+function rootKey(code: number): boolean {
   switch (view()) {
     case 'search':
-      handled = search.key(code);
-      break;
+      return search.key(code);
     case 'devices':
-      handled = devices.key(code);
-      break;
-    case 'detail':
-      handled = detail.key(code);
-      break;
-    case 'show':
-      handled = showpage.key(code);
-      break;
-    case 'message':
-      handled = messageKey(code);
-      break;
+      return devices.key(code);
     case 'browse':
-      handled = browse.key(code);
-      break;
+      return browse.key(code);
     default:
-      handled = false; // the link screen waits, that is all
+      return false; // the link screen waits, that is all
   }
-  return handled;
 }
 
-/* Release, routed the same way. The show page and the browse rows want it: OK
-   acts on keyup so a hold can open a menu instead. A screen with
-   no keyUp() never hears about it. */
+/* Release goes to the top screen only. The show page and the browse rows want
+   it: OK acts on keyup so a hold can open a menu instead. */
 function onKeyUp(event: KeyboardEvent) {
-  if (player.playing() || recapVideo) return;
-  /* Both, whatever is showing: a hold that opened another page would
-     otherwise leave its screen believing OK is still down. */
-  showpage.keyUp(event.keyCode);
-  browse.keyUp(event.keyCode);
+  nav.top()?.keyUp?.(event.keyCode);
 }
 
-/* Back from a message goes where you came from — the detail page if one is
-   open, which is where a refusal is most likely to have come from. */
+/* A message covers whatever is on top of the stack, and Back uncovers it. */
 function messageKey(code: number): boolean {
   if (!isBack(code) && code !== KEY.OK) return false;
   /* The offer of the YouTube app: OK takes it, BACK declines, and either way
@@ -575,13 +581,9 @@ function messageKey(code: number): boolean {
     const video = recapOffer;
     recapOffer = null;
     if (code === KEY.OK) launchYouTube(`v=${video.id}`);
-    recapBack();
-    return true;
   }
-  if (!hasToken()) doLink();
-  else if (detail.current()) showView('detail');
-  else if (showpage.current()) showView('show');
-  else toBrowse();
+  if (hasToken()) nav.reveal();
+  else doLink();
   return true;
 }
 
@@ -727,9 +729,10 @@ browse.init({
   onOpen: openItem,
   onExit: exitApp,
   onTrailer: (entry) => {
-    void openTrailer(entry, toBrowse, null);
+    void openTrailer(entry, null);
   },
 });
+nav.push(root);
 document.addEventListener('keydown', onKey, false);
 document.addEventListener('keyup', onKeyUp, false);
 plexInit();

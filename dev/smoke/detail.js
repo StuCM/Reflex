@@ -1271,7 +1271,100 @@ module.exports = function (h) {
           franchiseRow,
         );
       })
+
+      .then(function () {
+        return step(
+          'Home, a film, an actor, a title, and three BACKs land on the same Home tile',
+          deepBack,
+        );
+      })
   );
+
+  /* ---- Back is a stack ---- */
+
+  function homeTile() {
+    return page.evaluate(function () {
+      const row = document.querySelector('#rows .row.on');
+      const tile = row && row.querySelector('.tile.on');
+      const item = tile && tile._item;
+      return {
+        row: row ? row.querySelector('.row-label').textContent.trim() : '',
+        title: item ? item.title : '',
+        type: item ? item.type : '',
+        browse: !document.getElementById('browse').classList.contains('hidden'),
+        home: document.getElementById('rows').classList.contains('home'),
+      };
+    });
+  }
+
+  async function deepBack() {
+    await h.goHome();
+    let start = await homeTile();
+    for (let n = 0; n < 8 && start.type !== 'movie'; n++) {
+      // eslint-disable-next-line no-await-in-loop -- one row at a time
+      await press('ArrowDown');
+      // eslint-disable-next-line no-await-in-loop -- one row at a time
+      start = await homeTile();
+    }
+    if (start.type !== 'movie') throw new Error('no film on Home to open');
+    await press('ArrowRight');
+    await page.waitForTimeout(300);
+    const moved = await homeTile();
+    if (moved.type === 'movie') start = moved;
+    else await press('ArrowLeft');
+    await page.waitForTimeout(300);
+
+    await press('Enter');
+    await waitFor(
+      'document.getElementById("dt-title").textContent.trim() === ' + JSON.stringify(start.title),
+      'the page for ' + start.title,
+      20000,
+    );
+    /* The page asks TMDB for the cast ids itself; OK on a face before they land is refused. */
+    await waitFor(
+      'document.querySelectorAll("#dt-cast .dt-actor").length > 1 && (function () {' +
+        ' var tile = document.querySelector("#rows .row.on .tile.on");' +
+        ' var facts = tile && Art.factsFor(tile._item);' +
+        ' return !!(facts && facts.castIds && facts.castIds.length); })()',
+      'the cast and its TMDB ids',
+      15000,
+    );
+    /* TMDB's top four are its own names; a later face is one the Plex roles share. */
+    const faces = await page.evaluate('document.querySelectorAll("#dt-cast .dt-actor").length');
+    await press('ArrowDown');
+    await press('ArrowRight', faces - 1);
+    await press('Enter');
+    await waitFor('!!document.querySelector("#detail .ap .sh-credit.on")', 'an actor', 5000);
+    await press('ArrowRight');
+    const credit = await page.evaluate(
+      'document.querySelector("#detail .ap .sh-credit.on .sh-credit-title").textContent.trim()',
+    );
+    await press('Enter');
+    await waitFor(
+      'document.getElementById("dt-title").textContent.trim() === ' + JSON.stringify(credit),
+      'the page for ' + credit,
+      20000,
+    );
+
+    await press('Backspace');
+    await waitFor(
+      '(document.querySelector("#detail .ap .sh-credit.on .sh-credit-title") || {}).textContent === ' +
+        JSON.stringify(credit),
+      'the actor again, on ' + credit,
+      20000,
+    );
+    await press('Backspace');
+    await waitFor(
+      '!document.querySelector("#detail .ap") &&' +
+        ' !!document.querySelector("#dt-cast .dt-actor.on")',
+      'the cast, with the actor closed',
+      5000,
+    );
+    await press('Backspace');
+    await waitFor('!document.getElementById("browse").classList.contains("hidden")', 'Home');
+    await page.waitForTimeout(300);
+    same(await homeTile(), start, 'the Home tile after three BACKs');
+  }
 
   /* ---- the franchise row (MovieFranchise) ---- */
 

@@ -90,7 +90,7 @@ export interface ActorState {
 interface ShowOptions {
   at?: { season?: number; episode?: number };
   actor?: ActorState;
-  onOpenTitle?: (credit: TmdbFilm, actor: ActorState) => void;
+  onOpenTitle?: (credit: TmdbFilm) => void;
   onExit?: () => void;
   onPlay?: (episode: PlexItem, verdict: Verdict, at?: number) => void;
   onChoose?: (episode: PlexItem) => void;
@@ -1201,14 +1201,7 @@ function personKey(code: number): void {
     focusCredit();
   } else if (code === KEY.OK) {
     const credit = opened.credits[opened.index];
-    const episode = episodes[episodeIndex];
-    if (credit) {
-      options.onOpenTitle?.(credit, {
-        name: opened.name,
-        credit: opened.index,
-        at: { season: episode?.parentIndex, episode: episode?.index },
-      });
-    }
+    if (credit) options.onOpenTitle?.(credit);
   }
 }
 
@@ -1244,15 +1237,7 @@ function moreKey(code: number): void {
     paintHero();
   } else if (code === KEY.OK) {
     const film = more[moreIndex];
-    const episode = episodes[episodeIndex];
-    if (film) {
-      options.onOpenTitle?.(film, {
-        name: '',
-        credit: moreIndex,
-        more: true,
-        at: { season: episode?.parentIndex, episode: episode?.index },
-      });
-    }
+    if (film) options.onOpenTitle?.(film);
   } else if (isBack(code)) {
     close();
   }
@@ -1317,4 +1302,13 @@ export function keyUp(code: number): void {
 
 export function current(): PlexItem | null {
   return show;
+}
+
+/** The episode, actor or More like this poster in focus, to reopen the page on. */
+export function state(): ActorState {
+  const episode = episodes[episodeIndex];
+  const at = { season: episode?.parentIndex, episode: episode?.index };
+  if (zone === 'person' && opened) return { name: opened.name, credit: opened.index, at };
+  if (zone === 'more') return { name: '', credit: moreIndex, more: true, at };
+  return { name: '', credit: 0, at };
 }
