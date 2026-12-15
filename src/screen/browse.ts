@@ -10,6 +10,7 @@ import {
 } from '../api/plex/library';
 import { autoplayLabel, cycleAutoplay } from './player';
 import { cycleTheme, themeLabel } from './showpage';
+import * as hud from '../view/hud';
 import { identity } from '../rules/identity';
 
 import * as deckpick from './deckpick';
@@ -450,6 +451,13 @@ function activate(choice: { kind: string; index?: number; row?: number; type?: s
   if (choice.kind === 'theme') {
     cycleTheme();
     toast(`Theme music: ${themeLabel()}`);
+    render();
+    return;
+  }
+  if (choice.kind === 'dev') {
+    const armed = hud.cycleDevelopment();
+    if (!armed && hud.visible()) hud.toggle();
+    toast(`Dev mode: ${hud.developmentLabel()}`);
     render();
     return;
   }

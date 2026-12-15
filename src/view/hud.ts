@@ -156,6 +156,29 @@ function tick(now: number): void {
   requestAnimationFrame(tick);
 }
 
+/** Dev mode arms the blue key; off by default, kept under its own key because `reflex.tuning` holds the knob indices. */
+export function developmentMode(): boolean {
+  try {
+    return localStorage.getItem('reflex.dev') === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export function cycleDevelopment(): boolean {
+  const armed = !developmentMode();
+  try {
+    localStorage.setItem('reflex.dev', armed ? 'on' : 'off');
+  } catch {
+    /* private mode */
+  }
+  return armed;
+}
+
+export function developmentLabel(): string {
+  return developmentMode() ? 'on' : 'off';
+}
+
 export function visible(): boolean {
   return running;
 }

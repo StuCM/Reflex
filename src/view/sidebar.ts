@@ -7,6 +7,7 @@ import { autoplayLabel } from '../screen/player';
 import { themeLabel } from '../screen/showpage';
 import { KEY, clamp, isBack } from '../core/ui';
 import { fill } from './dom';
+import { developmentLabel } from './hud';
 
 /** The panel less its top padding and a little breathing room. */
 const VIEW_H = 968;
@@ -101,6 +102,7 @@ function modes(): SidebarRow[] {
     { label: 'Panel', kind: 'panel' },
     { label: `Autoplay next: ${autoplayLabel()}`, kind: 'autoplay' },
     { label: `Theme music: ${themeLabel()}`, kind: 'theme' },
+    { label: `Dev mode: ${developmentLabel()}`, kind: 'dev' },
   );
   return out;
 }
