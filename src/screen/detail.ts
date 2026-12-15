@@ -108,7 +108,7 @@ interface DetailOptions {
   /** One of TMDB's YouTube clips. */
   onClip?: (youtubeKey: string) => void;
   actor?: ActorState;
-  onOpenTitle?: (credit: TmdbFilm, actor: ActorState) => void;
+  onOpenTitle?: (credit: TmdbFilm) => void;
 }
 
 /** Enough to reopen the page on the same actor and credit. */
@@ -1009,11 +1009,7 @@ function personKey(code: number): void {
     personView.focusPage(opened.page, opened.index);
   } else if (code === K.OK) {
     const credit = opened.credits[opened.index];
-    if (credit)
-      options.onOpenTitle?.(credit, {
-        name: opened.name,
-        credit: opened.index,
-      });
+    if (credit) options.onOpenTitle?.(credit);
   }
 }
 
@@ -1058,7 +1054,7 @@ function laneSize(lane: number, clipCount: number): number {
 function openPart(): void {
   const member = saga?.parts[index];
   if (!member || index === hereAt()) return;
-  options.onOpenTitle?.(member.film, { name: '', credit: 0 });
+  options.onOpenTitle?.(member.film);
 }
 
 export function key(code: number): boolean {
@@ -1119,8 +1115,11 @@ export function key(code: number): boolean {
   return true; // this page swallows everything else
 }
 
-/* The film currently open, so the message screen knows to come back here
-   rather than dropping to the rail. */
 export function current(): PlexItem | null {
   return item;
+}
+
+/** The actor open in place, to reopen the page on when it is returned to. */
+export function actorState(): ActorState | undefined {
+  return opened ? { name: opened.name, credit: opened.index } : undefined;
 }
