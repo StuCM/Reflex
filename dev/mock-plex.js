@@ -6,7 +6,8 @@
    answers 404 and says so on the console.
 
    Prefixes:
-     /__plextv/...   stands in for https://plex.tv   (Config.plexTvBase)
+     /__plextv/...   stands in for https://plex.tv   (Config.plexTvBase), and for
+                     its trailer service, metadata.provider.plex.tv
      /__plex/...     the "Main" media server
      /__plex2/...    the "Backup" media server, sharing much of the library */
 'use strict';
@@ -675,6 +676,54 @@ function create(opts) {
           };
         }),
       );
+      return true;
+    }
+    return trailerService(req, res, pathname, q);
+  }
+
+  /* ---------- plex.tv's trailer service ----------
+
+     Any title matches, keyed by its letters and digits. Trailer Film 2 has
+     extras but no trailer, and Trailer Film 4's trailer 404s. Everything else,
+     held films included, has the same four clips, of which the plain 1080
+     "Trailer" is the one to pick. */
+
+  function trailerService(req, res, pathname, q) {
+    if (pathname === '/library/metadata/matches') {
+      const key = String(q.title || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+      json(res, 200, container({ Metadata: key ? [{ guid: 'plex://movie/' + key }] : [] }));
+      return true;
+    }
+    const extras = pathname.match(/^\/library\/metadata\/(\w+)\/extras$/);
+    if (extras) {
+      const key = extras[1];
+      const clip = function (title, subtype, height, n) {
+        const part = key === 'trailerfilm4' ? 'missing' : key + '-' + n;
+        return {
+          title: title,
+          subtype: subtype,
+          Media: [{ height: height, Part: [{ key: '/library/parts/' + part + '/file.mp4' }] }],
+        };
+      };
+      const clips =
+        key === 'trailerfilm2'
+          ? [clip('Featurette', 'featurette', 1080, 1)]
+          : [
+              clip('Teaser', 'trailer', 1080, 1),
+              clip('Trailer', 'trailer', 1080, 2),
+              clip('Trailer', 'trailer', 2160, 3),
+              clip('Featurette', 'featurette', 1080, 4),
+            ];
+      json(res, 200, container({ Metadata: clips }));
+      return true;
+    }
+    if (pathname.indexOf('/library/parts/') === 0) {
+      if (pathname.indexOf('/library/parts/missing/') === 0) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('no such trailer');
+      } else streamFile(req, res);
       return true;
     }
     return false;

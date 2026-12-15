@@ -68,8 +68,8 @@ interface BrowseOptions {
   onOpen?: (item: PlexItem) => void;
   onShow?: (item: PlexItem) => void;
   onExit?: () => void;
-  /** Plays a YouTube trailer, as the film page's Trailer does. */
-  onTrailer?: (key: string, title: string) => void;
+  /** Plays a New trailers card's trailer, as the film page's Trailer does. */
+  onTrailer?: (item: PlexItem) => void;
   [key: string]: unknown;
 }
 
@@ -1150,7 +1150,7 @@ const okHold = createHold(openFocused, () => {
 function openFocused() {
   const chosen = focusedItem();
   const trailer = (chosen as DiscoveryEntry | null)?._tmdb?.trailer;
-  if (chosen && trailer && options.onTrailer) options.onTrailer(trailer, chosen.title ?? '');
+  if (chosen && trailer && options.onTrailer) options.onTrailer(chosen);
   else if (chosen && options.onOpen) options.onOpen(chosen);
 }
 

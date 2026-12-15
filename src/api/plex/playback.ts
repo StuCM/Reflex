@@ -1,6 +1,8 @@
 /* The decision call, where to play from, and reporting progress. */
-import { ask, queryString, request, uuid } from './client';
+import { ask, queryString, request, state, uuid } from './client';
+import settings from '../../core/config';
 import * as panel from '../../core/panel';
+import { identity } from '../../rules/identity';
 
 let sessionId: string | null = null;
 function session(): string {
@@ -181,4 +183,71 @@ export function timeline(
     })}`,
     { timeout: 8000 },
   ).catch(() => null);
+}
+
+/* Plex's own trailer service is plex.tv's metadata host, not a media server:
+   read-only, account-level, and nothing on Maverick or Apollo. The dev mock
+   stands in for both hosts under the one plexTvBase. */
+const PROVIDER = settings.plexTvBase.replace('://plex.tv', '://metadata.provider.plex.tv');
+
+export interface Trailer {
+  title: string;
+  url: string;
+}
+
+const trailers = new Map<string, Trailer | null>();
+
+function plexId(guid: string | undefined): string | null {
+  const found = /^plex:\/\/\w+\/(\w+)$/.exec(guid ?? '');
+  return found?.[1] ?? null;
+}
+
+async function provider(path: string): Promise<PlexItem[]> {
+  const body = await request('GET', PROVIDER + path, {
+    token: state.token ?? false,
+    timeout: 8000,
+  });
+  return (body as { MediaContainer?: { Metadata?: PlexItem[] } }).MediaContainer?.Metadata ?? [];
+}
+
+/* A held copy carries its plex:// guid; anything else is matched by title and year. */
+async function plexKey(item: PlexItem): Promise<string | null> {
+  const held = plexId(item.guid);
+  if (held) return held;
+  const type = item.type === 'show' ? 2 : 1;
+  const query = queryString({ type, title: item.title, year: item.year });
+  const [first] = await provider(`/library/metadata/matches?${query}`);
+  return first ? plexId(first.guid) : null;
+}
+
+/* The tallest trailer that fits 1080, and on a tie the one simply called Trailer. */
+function pick(extras: PlexItem[]): Trailer | null {
+  let best: { height: number; plain: boolean; trailer: Trailer } | null = null;
+  for (const clip of extras) {
+    if (clip.subtype !== 'trailer') continue;
+    const plain = clip.title === 'Trailer';
+    for (const media of clip.Media ?? []) {
+      const height = media.height ?? 0;
+      const key = media.Part?.[0]?.key;
+      if (!key || height > 1080) continue;
+      const beats =
+        !best || height > best.height || (height === best.height && plain && !best.plain);
+      if (!beats) continue;
+      const token = queryString({ 'X-Plex-Token': state.token });
+      const url = `${PROVIDER}${key}${key.indexOf('?') < 0 ? '?' : '&'}${token}`;
+      best = { height, plain, trailer: { title: clip.title ?? 'Trailer', url } };
+    }
+  }
+  return best ? best.trailer : null;
+}
+
+/** The trailer Plex's service has for a film or show, asked once per title, hit or miss. */
+export async function trailerFor(item: PlexItem): Promise<Trailer | null> {
+  const id = identity(item);
+  const known = trailers.get(id);
+  if (known !== undefined) return known;
+  const key = await plexKey(item);
+  const found = key ? pick(await provider(`/library/metadata/${key}/extras`)) : null;
+  trailers.set(id, found);
+  return found;
 }

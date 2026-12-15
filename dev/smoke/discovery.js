@@ -5,8 +5,28 @@
    actually rested on or opened. */
 module.exports = function (h) {
   const makeShow = require('../library').makeShow;
-  const { shot, press, waitFor, step, backToLibrary, page, pictures, actionRow, trailerLengths } =
-    h;
+  const {
+    shot,
+    press,
+    waitFor,
+    step,
+    backToLibrary,
+    page,
+    pictures,
+    actionRow,
+    trailerLengths,
+    hasFixture,
+  } = h;
+
+  /* A trailer comes from plex.tv's trailer service and never from a media
+     server; the mock serves the one under /__plextv and the others under
+     /__plex/ and /__plex2/. */
+  const serverAsks = [];
+  const trailerAsks = [];
+  page.on('request', function (r) {
+    if (/\/__plex2?\//.test(r.url())) serverAsks.push(r.url());
+    if (/\/__plextv\/library\//.test(r.url())) trailerAsks.push(r.url());
+  });
 
   /* Every title any server was searched for. This is the cost the TMDB rows
      exist to avoid: one per title you stop on, and never one per title drawn.
@@ -50,7 +70,7 @@ module.exports = function (h) {
      film's page is the control that this collector sees them at all. */
   const metadataReads = [];
   page.on('request', function (r) {
-    if (/\/library\/metadata\//.test(r.url())) metadataReads.push(r.url());
+    if (/\/__plex2?\/library\/metadata\//.test(r.url())) metadataReads.push(r.url());
   });
 
   /* src/pages/home.json, in order. */
@@ -109,7 +129,8 @@ module.exports = function (h) {
   }
 
   /* OK on a title neither server holds: its TMDB page, no Play, a Trailer that
-     loads the recap frame, and nothing asked of Plex. Leaves the rail focused. */
+     plays Plex's in the player, and nothing asked of a media server. Leaves the
+     rail focused. */
   async function unheldPage(title) {
     await settle();
     const reads = metadataReads.length;
@@ -142,11 +163,17 @@ module.exports = function (h) {
     );
     await page.keyboard.press('Enter');
     await waitFor(
-      '/^\\/__ytembed\\/trailer\\d+\\?autoplay=1$/.test(' +
-        'document.getElementById("recap-frame").getAttribute("src"))',
-      'the recap frame to load the TMDB trailer',
+      '/\\/__plextv\\/library\\/parts\\/\\w+-2\\/file\\.mp4\\?/.test(' +
+        'document.getElementById("video").getAttribute("src"))',
+      "the Trailer button to play Plex's trailer",
     );
     await press('Backspace');
+    await waitFor(
+      '!document.getElementById("detail").classList.contains("hidden") &&' +
+        ' document.getElementById("dt-title").textContent.trim() === ' +
+        JSON.stringify(title),
+      'BACK to the page the trailer was played from',
+    );
     if (metadataReads.length !== reads) {
       throw new Error('an unheld page read Plex metadata: ' + metadataReads.slice(reads));
     }
@@ -171,6 +198,15 @@ module.exports = function (h) {
         };
       });
     });
+  }
+
+  /* Along New trailers to the card with this title; the cards step asserts their order. */
+  async function toCard(title) {
+    const cards = ['Trailer Film 1', 'Trailer Film 2', 'Trailer Film 4', 'Trailer Film 5'];
+    const focused = 'document.querySelector("#rows .row.on .tile.on")._item.title';
+    const moves = cards.indexOf(title) - cards.indexOf(await page.evaluate(focused));
+    await press(moves > 0 ? 'ArrowRight' : 'ArrowLeft', Math.abs(moves));
+    await waitFor(focused + ' === ' + JSON.stringify(title), 'the card ' + title);
   }
 
   function same(got, want, what) {
@@ -426,23 +462,121 @@ module.exports = function (h) {
           }
           await shot('home-trailers');
 
+          if (!serverAsks.length) throw new Error('the media server collector has seen nothing');
+          const servers = serverAsks.length;
+          const asks = trailerAsks.length;
           await page.keyboard.press('Enter');
           await waitFor(
-            '!document.getElementById("recap").classList.contains("hidden") &&' +
-              ' document.getElementById("recap-frame").getAttribute("src") ===' +
-              ' "/__ytembed/trailer970001?autoplay=1"',
-            'OK to play the trailer',
+            '/\\/__plextv\\/library\\/parts\\/trailerfilm1-2\\/file\\.mp4\\?X-Plex-Token=/' +
+              '.test(document.getElementById("video").getAttribute("src"))',
+            "OK to play Plex's trailer in the player",
           );
+          if (hasFixture()) {
+            await waitFor(
+              '!document.getElementById("video").paused &&' +
+                ' document.getElementById("video").currentTime > 0',
+              'the trailer to be playing',
+            );
+          }
           same(
             await page.evaluate('document.getElementById("detail").classList.contains("hidden")'),
             true,
             'no film page on the way',
           );
+          if (trailerAsks.length - asks < 3) {
+            throw new Error('the trailer service was asked ' + (trailerAsks.length - asks) + 'x');
+          }
+          same(serverAsks.slice(servers), [], 'media server requests for a Plex trailer');
           await press('Backspace');
           await waitFor(
-            'document.getElementById("recap").classList.contains("hidden")',
-            'the trailer to close',
+            'document.getElementById("video").classList.contains("hidden") &&' +
+              ' !document.getElementById("browse").classList.contains("hidden") &&' +
+              ' document.querySelector("#rows .row.on .tile.on")._item.title === "Trailer Film 1"',
+            'BACK to the card it was played from',
           );
+        },
+      );
+    })
+
+    .then(function () {
+      return step(
+        'no trailer searches YouTube for the title, year and "trailer", and stays on Home',
+        async function () {
+          await toCard('Trailer Film 2');
+          await page.keyboard.press('Enter');
+          await waitFor(
+            '(function(){var t=document.getElementById("toast");' +
+              'return !t.classList.contains("hidden") && t.textContent === "No trailer for this one";})()',
+            'the toast where there is no YouTube app',
+          );
+          /* The TV's Luna bus, stubbed only for this press: it records the launch. */
+          await page.evaluate(function () {
+            window.__launches = [];
+            window.webOS = {
+              service: {
+                request: function (uri, call) {
+                  window.__launches.push({ uri: uri, call: call });
+                },
+              },
+            };
+          });
+          await page.keyboard.press('Enter');
+          await waitFor('window.__launches.length === 1', 'the YouTube app to be launched');
+          const launch = await page.evaluate(function () {
+            const out = window.__launches[0];
+            delete window.webOS;
+            return out;
+          });
+          same(
+            launch,
+            {
+              uri: 'luna://com.webos.applicationManager',
+              call: {
+                method: 'launch',
+                parameters: {
+                  id: 'youtube.leanback.v4',
+                  params: {
+                    contentTarget:
+                      'https://www.youtube.com/tv#/results?search_query=Trailer%20Film%202%202099%20trailer',
+                  },
+                },
+              },
+            },
+            'the YouTube search',
+          );
+          same(
+            await page.evaluate('document.getElementById("browse").classList.contains("hidden")'),
+            false,
+            'still on Home',
+          );
+        },
+      );
+    })
+
+    .then(function () {
+      return step(
+        'a trailer that fails comes back to Home with its rows and the card focused',
+        async function () {
+          await toCard('Trailer Film 4');
+          await page.keyboard.press('Enter');
+          /* The old YouTube overlay took four seconds to give up, then offered its app. */
+          await waitFor(
+            'document.getElementById("video").classList.contains("hidden") &&' +
+              ' document.getElementById("recap").classList.contains("hidden") &&' +
+              ' (!document.getElementById("browse").classList.contains("hidden") ||' +
+              '  !document.getElementById("message").classList.contains("hidden"))',
+            'the trailer to fail',
+            15000,
+          );
+          if (await page.isVisible('#message')) await press('Backspace');
+          await waitFor(
+            '!document.getElementById("browse").classList.contains("hidden") &&' +
+              ' document.querySelectorAll("#rows .row:not(.hidden) .tile:not(.hidden)").length > 8 &&' +
+              ' document.querySelector("#rows .row.on").getAttribute("data-row") === "trailers" &&' +
+              ' document.querySelector("#rows .row.on .tile.on")._item.title === "Trailer Film 4"',
+            'Home as it was, rows drawn and the failed card focused',
+          );
+          await press('ArrowLeft', 2);
         },
       );
     })

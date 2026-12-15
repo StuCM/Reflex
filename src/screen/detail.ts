@@ -103,7 +103,10 @@ interface DetailOptions {
   ) => void;
   onExit?: () => void;
   onShow?: (item: PlexItem) => void;
-  onTrailer?: (youtubeKey: string) => void;
+  /** Plex's trailer for the title, else `instead` — the held copy's own extra — when there is one. */
+  onTrailer?: (item: PlexItem, instead: (() => void) | null) => void;
+  /** One of TMDB's YouTube clips. */
+  onClip?: (youtubeKey: string) => void;
   actor?: ActorState;
   onOpenTitle?: (credit: TmdbFilm, actor: ActorState) => void;
 }
@@ -487,17 +490,16 @@ function resumeAt() {
   return at > 10000 ? Math.floor(at / 1000) : 0;
 }
 
-/* The best trailer: TMDB's, else the held copy's own. */
+/* An episode has no trailer of its own to look up, only whatever extra its copy carries. */
 function playTrailer() {
-  const youtube = art.factsFor(item)?.trailerKey;
-  const onTrailer = options.onTrailer;
-  if (youtube && onTrailer) onTrailer(youtube);
-  else if (extras[0]) start(extras[0].verdict, true);
-  else toast('No trailer for this one');
+  const extra = extras[0];
+  const instead = extra ? () => start(extra.verdict, true) : null;
+  if (item && item.type !== 'episode' && options.onTrailer) options.onTrailer(item, instead);
+  else if (instead) instead();
 }
 
 function hasTrailer(): boolean {
-  return !!((art.factsFor(item)?.trailerKey && options.onTrailer) || extras.length);
+  return item?.type === 'episode' ? extras.length > 0 : !!options.onTrailer;
 }
 
 /* Resume, or Play when there is nothing to resume, then starting again where
@@ -633,15 +635,15 @@ function openAudio() {
    film's backdrop. */
 function clips(): Clip[] {
   const out: Clip[] = [];
-  const onTrailer = options.onTrailer;
+  const onClip = options.onClip;
   const videos = art.factsFor(item)?.videos ?? [];
-  if (onTrailer) {
+  if (onClip) {
     const backdrop = art.hero(item);
     videos.forEach((video) => {
       out.push({
         title: video.name,
         shot: backdrop,
-        run: () => onTrailer(video.key),
+        run: () => onClip(video.key),
       });
     });
   }

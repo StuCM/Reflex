@@ -826,14 +826,22 @@ module.exports = function (h) {
                 return press('F6');
               })
               .then(function () {
+                /* A held copy carries its plex:// guid, so Plex's trailer service is asked by that. */
                 return waitFor(
-                  '/^\\/__ytembed\\/trailer\\d+\\?autoplay=1$/.test(' +
-                    'document.getElementById("recap-frame").getAttribute("src"))',
-                  'blue to load the TMDB trailer',
+                  '/\\/__plextv\\/library\\/parts\\/\\d+-2\\/file\\.mp4\\?/.test(' +
+                    'document.getElementById("video").getAttribute("src"))',
+                  "blue to play Plex's trailer",
                 );
               })
               .then(function () {
                 return press('Backspace');
+              })
+              .then(function () {
+                return waitFor(
+                  '!document.getElementById("detail").classList.contains("hidden") &&' +
+                    ' document.getElementById("video").classList.contains("hidden")',
+                  'BACK to the film page',
+                );
               })
               .then(function () {
                 page.off('request', watch);
